@@ -1,0 +1,166 @@
+import {
+  arrival, footprint, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP,
+  type Action, type Animal, type Bite, type Job, type Area, type Avatar, type Body, type ChatLine, type Entered, type FarmObject, type Move, type NpcId, type Occupancy, type Patch, type Peer, type Plot, type Whereabouts, type PublicArea, type SharedArea,
+} from '@fl/shared';
+
+export interface Farm { id: string; name: string; objects: Record<string, FarmObject>; plots: Record<string, Plot>; animals: Record<string, Animal>; jobs: Record<string, Job> }
+interface Room { key: string; area: Area; farm: Farm | null; occ: Occupancy; members: Map<string, Who>; lines: ChatLine[]; /** Ende der Bootsfahrt */ until?: number }
+/** Fahrt auf dem Kutter von `sea` */ export interface Cruise { sea: string; until: number }
+export interface Who { id: string; name: string; avatar: Avatar; level: number; room: Room; body: Body; dirty: boolean; fixedAt: number; friends: Set<string>; walls: Set<string>; talk: { npc: NpcId; x: number; y: number; at: number } | null; /** Standort beim Auswerfen der Angel */ line: { x: number; y: number; /** gesetzt, bis der Biss gemeldet ist */ bite?: Bite } | null; said: string[] }
+export interface Out {
+  toRoom(key: string, ev: 'world:join' | 'world:leave' | 'world:moves' | 'world:farm' | 'world:look', data: unknown, except?: string): void;
+  /** Meldet einer Person, dass gerade etwas anbeißt. */ bite(id: string, ms: number): void;
+  /** Die Bootsfahrt ist vorbei. */ ashore(id: string): void;
+  fix(id: string, p: { x: number; y: number }): void;
+}
+const PLOT = new Set<Action['type']>(['till', 'plant', 'water', 'harvest', 'clear']), BUILD = new Set<Action['type']>(['place', 'move', 'remove']);
+const REACH = 3.6, TALK_REACH = 3.6, BUILDING_REACH = 3, ASHORE_AGAIN = 5000, PARK_MS = 120_000;
+
+/** Wer ist wo? Lebt im Speicher des Servers und prüft jeden Schritt. */
+export class World {
+  readonly people = new Map<string, Who>();
+  private rooms = new Map<string, Room>(); private parked = new Map<string, { key: string; body: Body; at: number }>(); /** Beginnt bei der Uhrzeit, damit gespeicherte Zeilen auch nach einem Neustart älter sind */ private serial = Date.now(); private all: ChatLine[] = [];
+  constructor(private out: Out) {}
+
+  where(id: string): Whereabouts | null { const w = this.people.get(id); return !w ? null : w.room.area !== 'farm' ? w.room.area : w.room.farm!.id === id ? 'home' : 'visit'; }
+  get(id: string): Who { const w = this.people.get(id); if (!w) throw new RuleError('Du bist nicht angemeldet.'); return w; }
+  peer(w: Who): Peer { const { x, y, dir, anim } = w.body; return { id: w.id, name: w.name, avatar: w.avatar, level: w.level, x, y, dir, anim }; }
+
+  /** Sucht ein gemeinsames Gebiet mit Platz, am liebsten eines mit Freunden darin. */
+  private shared(w: { id: string; friends: Set<string> }, area: PublicArea): Room {
+    const open = [...this.rooms.values()].filter((r) => r.area === area && r.members.size < VILLAGE_CAP), known = (r: Room) => [...r.members.keys()].filter((i) => w.friends.has(i)).length;
+    const best = open.sort((a, b) => known(b) - known(a) || b.members.size - a.members.size)[0];
+    if (best) return best;
+    let n = 1; while (this.rooms.has(`${area}:${n}`)) n++;
+    return this.room(`${area}:${n}`, area, null);
+  }
+  private room(key: string, area: Area, farm: Farm | null): Room {
+    let r = this.rooms.get(key);
+    if (!r) { r = { key, area, farm, occ: farm ? occupancy(farm.objects) : OCCS[area as SharedArea], members: new Map(), lines: [] }; this.rooms.set(key, r); }
+    return r;
+  }
+  /** Setzt jemanden auf eine Farm oder in ein gemeinsames Gebiet. */
+  enter(p: Pick<Who, 'id' | 'name' | 'avatar' | 'level' | 'friends' | 'walls'>, to: Farm | PublicArea | Cruise, now: number, o: { back?: boolean; door?: boolean } = {}): { who: Who; left: string | null; result: Entered } {
+    const old = this.people.get(p.id), park = this.parked.get(p.id);
+    const cruise = typeof to === 'object' && 'sea' in to ? to : null, farm = typeof to === 'object' && !('sea' in to) ? to : null, area: Area = typeof to === 'string' ? to : cruise ? 'sea' : 'farm', own = farm ? `farm:${farm.id}` : cruise ? `sea:${cruise.sea}` : null;
+    let room: Room, body: Body | null = null;
+    if (o.back && old && (own ? old.room.key === own : old.room.area === area)) { room = old.room; body = old.body; }
+    else {
+      if (old) this.drop(old);
+      room = own ? this.room(own, area, farm) : this.shared(p, area as PublicArea);
+      if (o.back && park && now - park.at < PARK_MS && (own ? park.key === own : park.key.startsWith(`${area}:`)) && !isBlocked(room.occ, Math.floor(park.body.x), Math.floor(park.body.y), room.area)) body = { ...park.body, anim: 'idle', at: now, budget: 0 };
+    }
+    // Beim Wiederverbinden geht es kurz über die eigene Farm: den gemerkten Platz erst vergessen, wenn er benutzt wurde
+    if (body || !o.back) this.parked.delete(p.id);
+    body ??= { ...arrival(room.occ, room.area, o.door, old?.room.area), dir: 1, anim: 'idle', at: now, budget: 0 };
+    if (cruise) room.until = cruise.until;
+    const who: Who = { talk: null, line: null, said: old?.said ?? [], ...p, room, body, dirty: false, fixedAt: 0 };
+    const known = room.members.has(p.id);
+    room.members.set(p.id, who); this.people.set(p.id, who);
+    if (!known) this.out.toRoom(room.key, 'world:join', this.peer(who), p.id);
+    const f = room.farm;
+    return { who, left: old && old.room !== room ? old.room.key : null, result: {
+      area: room.area, x: body.x, y: body.y, visit: f && f.id !== p.id ? { id: f.id, name: f.name, objects: f.objects, plots: f.plots, animals: f.animals, jobs: f.jobs } : null,
+      peers: [...room.members.values()].filter((m) => m.id !== p.id).map((m) => this.peer(m)), lines: [...this.all, ...room.lines].filter((l) => !p.walls.has(l.from.id)).sort((a, b) => a.id - b.id),
+    } };
+  }
+  private drop(w: Who) { w.room.members.delete(w.id); this.people.delete(w.id); this.out.toRoom(w.room.key, 'world:leave', w.id); if (!w.room.members.size) this.rooms.delete(w.room.key); }
+  leave(id: string, now: number) {
+    const w = this.people.get(id); if (!w) return;
+    // Wer sitzt, steht nach der Rückkehr neben der Bank
+    const free = w.body.anim === 'sit' ? freeNear(w.room.occ, w.room.area, w.body.x, w.body.y) : null;
+    this.parked.set(id, { key: w.room.key, body: free ? { ...w.body, x: free.x + 0.5, y: free.y + 0.5 } : w.body, at: now }); this.drop(w);
+    if (this.parked.size > 500) for (const [k, p] of this.parked) if (now - p.at > PARK_MS) this.parked.delete(k);
+  }
+  /** Gäste auf der Farm von `owner`. */
+  guests(owner: string): Who[] { return [...(this.rooms.get(`farm:${owner}`)?.members.values() ?? [])].filter((m) => m.id !== owner); }
+
+  move(id: string, m: Move, now: number) {
+    const w = this.people.get(id); if (!w) return;
+    const next = step(w.body, m, now, w.room.occ, w.room.area);
+    if (!next) { if (now - w.fixedAt > 400) { w.fixedAt = now; this.out.fix(id, { x: w.body.x, y: w.body.y }); } return; }
+    w.body = next; w.dirty = true;
+  }
+  /** Bündelt alle Bewegungen seit dem letzten Takt. */
+  tick(now: number) {
+    for (const w of this.people.values()) { const b = w.line?.bite; if (b && now >= b.at) { w.line!.bite = undefined; this.out.bite(w.id, Math.max(0, b.until - now)); } }
+    for (const r of this.rooms.values()) {
+      if (r.until !== undefined && now >= r.until) { r.until = now + ASHORE_AGAIN; for (const id of r.members.keys()) this.out.ashore(id); }
+      const list = [...r.members.values()].filter((w) => w.dirty); if (!list.length) continue;
+      for (const w of list) w.dirty = false;
+      if (r.members.size > 1) this.out.toRoom(r.key, 'world:moves', list.map((w) => [w.id, Math.round(w.body.x * 1000) / 1000, Math.round(w.body.y * 1000) / 1000, w.body.dir, w.body.anim]));
+    }
+  }
+  /** Merkt sich, wann bei dieser Angel etwas anbeißt. Bis dahin weiß das nur der Server. */
+  hook(id: string, bite?: Bite) { const w = this.people.get(id); if (w?.line) w.line.bite = bite; }
+  /** Wem gehört die Farm, auf der jemand gerade neben dem Feld steht? */
+  host(id: string, x: number, y: number): string {
+    const w = this.get(id), f = w.room.farm;
+    if (!f || f.id === id) throw new RuleError('Du bist hier nicht zu Besuch.');
+    if (Math.hypot(x + 0.5 - w.body.x, y + 0.5 - w.body.y) > REACH) throw new RuleError('Dafür stehst du zu weit weg.');
+    return f.id;
+  }
+  /** Prüft, ob die Figur für diese Aktion am richtigen Ort steht. */
+  check(id: string, a: Action, now: number) {
+    const w = this.get(id), home = w.room.farm?.id === id, dist = (x: number, y: number) => Math.hypot(x - w.body.x, y - w.body.y);
+    if (PLOT.has(a.type) || BUILD.has(a.type)) {
+      if (!home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
+      if (PLOT.has(a.type) && 'x' in a && dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.');
+    }
+    // Stall und Betrieb bedient man nur, wenn man davorsteht
+    const at = 'home' in a ? a.home : 'at' in a ? a.at : null;
+    if (at !== null) {
+      const o = home ? w.room.farm!.objects[at] : undefined;
+      if (!o) throw new RuleError(home ? 'Das steht hier nicht mehr.' : 'Das geht nur auf deiner eigenen Farm.');
+      const [fw, fh] = footprint(o.kind, o.rot), clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+      if (dist(clamp(w.body.x, o.x, o.x + fw), clamp(w.body.y, o.y, o.y + fh)) > BUILDING_REACH) throw new RuleError('Dafür stehst du zu weit weg.');
+    }
+    if (a.type === 'expand' && !home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
+    if (a.type === 'gather') { const n = GATHER.get(a.node); if (!n || n.area !== w.room.area || dist(n.x + 0.5, n.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
+    if (a.type === 'cast') { if (a.area !== w.room.area || dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('So weit reicht deine Angel nicht.'); w.line = { x: w.body.x, y: w.body.y }; }
+    if (a.type === 'sail') this.atBoat(id);
+    if (a.type === 'reel') { if (!w.line || dist(w.line.x, w.line.y) > 1) throw new RuleError('Deine Angel ist nicht im Wasser.'); w.line = null; }
+    if (a.type === 'talk') {
+      const farm = w.room.farm?.objects ?? MAPS.village, last = w.talk;
+      let near = !!last && last.npc === a.npc && now - last.at < 60_000 && dist(last.x, last.y) < TALK_REACH;
+      // Die Person kann beim Ansprechen schon ein Stück weitergegangen sein
+      for (let back = 0; !near && back <= 120_000; back += 4000) { const p = npcAt(a.npc, now - back, farm); near = p.area === w.room.area && dist(p.x, p.y) < TALK_REACH; }
+      if (!near) throw new RuleError('Dafür stehst du zu weit weg.');
+      w.talk = { npc: a.npc, x: w.body.x, y: w.body.y, at: now };
+    }
+    if (a.type === 'answer' || a.type === 'gift' || a.type === 'favor' || a.type === 'checkup') {
+      if (w.talk?.npc !== a.npc || dist(w.talk.x, w.talk.y) > 1.5) throw new RuleError('Sprich die Person zuerst an.');
+      w.talk.at = now;
+    }
+  }
+  /** Spenden und Festbelohnungen gibt es nur am Feststand. */
+  atStall(id: string) {
+    const w = this.get(id), o = Object.values(MAPS.fair).find((e) => e.kind === 'fest_stall')!, { x, y } = w.body, near = (v: number, lo: number, len: number) => Math.max(lo, Math.min(lo + len, v)) - v;
+    if (w.room.area !== 'fair' || Math.hypot(near(x, o.x, 3), near(y, o.y, 2)) > BUILDING_REACH) throw new RuleError('Geh dafür zum Feststand auf der Festwiese.');
+  }
+  /** Mieten und zusteigen kann man nur am Anleger. */
+  atBoat(id: string) {
+    const w = this.get(id), o = Object.values(MAPS.beach).find((e) => e.kind === 'cutter')!, [fw, fh] = footprint(o.kind, o.rot), { x, y } = w.body, near = (v: number, lo: number, len: number) => Math.max(lo, Math.min(lo + len, v)) - v;
+    if (w.room.area !== 'beach' || Math.hypot(near(x, o.x, fw), near(y, o.y, fh)) > BUILDING_REACH) throw new RuleError('Geh dafür zum Kutter am Steg der Muschelbucht.');
+  }
+  /** Ist diese Person gerade auf ihrem eigenen Boot? */
+  afloat(id: string) { return this.people.get(id)?.room.key === `sea:${id}`; }
+  /** Übernimmt Änderungen am Spielstand und zeigt sie allen im Gebiet. */
+  applied(id: string, p: Patch, level: number) {
+    const w = this.people.get(id), r = this.rooms.get(`farm:${id}`), merge = <T>(base: Record<string, T>, ch: Record<string, T | null> = {}) => { const out = { ...base }; for (const [k, v] of Object.entries(ch)) if (v === null) delete out[k]; else out[k] = v; return out; };
+    if (r?.farm && [p.objects, p.plots, p.animals, p.jobs].some((e) => Object.keys(e ?? {}).length)) {
+      r.farm = { ...r.farm, objects: merge(r.farm.objects, p.objects), plots: merge(r.farm.plots, p.plots), animals: merge(r.farm.animals, p.animals), jobs: merge(r.farm.jobs, p.jobs) }; if (Object.keys(p.objects ?? {}).length) r.occ = occupancy(r.farm.objects);
+      this.out.toRoom(r.key, 'world:farm', { objects: p.objects ?? {}, plots: p.plots ?? {}, animals: p.animals ?? {}, jobs: p.jobs ?? {} }, id);
+    }
+    if (w && p.player && (w.level !== level || JSON.stringify(w.avatar) !== JSON.stringify(p.player.avatar))) { w.level = level; w.avatar = p.player.avatar; this.out.toRoom(w.room.key, 'world:look', { id, avatar: w.avatar, level }, id); }
+  }
+  /** Zeile für den Gruppenchat. Verteilt wird sie erst, wenn sie gespeichert ist. */
+  note(id: string, text: string, now: number): ChatLine { return { id: ++this.serial, channel: 'group', from: { id, name: this.get(id).name }, text: mild(text), at: now }; }
+  /** Öffentliche Zeile. Liefert, wer sie sehen darf. */
+  say(id: string, channel: 'here' | 'all', text: string, now: number): { line: ChatLine; to: string[] } {
+    const w = this.get(id), line: ChatLine = { id: ++this.serial, channel, from: { id, name: w.name }, text: mild(text), at: now }, log = channel === 'all' ? this.all : w.room.lines;
+    log.push(line); if (log.length > 30) log.shift();
+    w.said.push(text); if (w.said.length > 20) w.said.shift();
+    return { line, to: [...(channel === 'all' ? this.people : w.room.members).values()].filter((o) => !o.walls.has(id)).map((o) => o.id) };
+  }
+}

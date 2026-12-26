@@ -1,0 +1,43 @@
+# FarmVille Life
+
+Gemütliches Social-Farming-Browsergame in isometrischer Pixel-Art. Stand: Phase 7, eigene ausbaubare Farm mit Feldern, Tieren und Betrieben, gemeinsames Dorf mit sechs Bewohnern, Konto, Chat, Freunde, Farmbesuche, Gruppen, Marktplatz, Tausch und Geschenke. Dazu Wald, See, Strand, Obstplantage, Steinbruch und Festwiese, Angeln, Bootsfahrten, vier Jahreszeitenfeste und Erfolge.
+
+## Starten
+
+Voraussetzung: Node.js 22.
+
+    npm install
+    npm run dev
+
+Danach http://localhost:5173 öffnen. Der Spielserver läuft auf Port 3001, die eingebettete Datenbank liegt in `.data/pg`.
+
+Fertiger Build mit einem einzigen Prozess: `npm run build`, dann `npm start` (Port 3001). Online stellen: `docs/11-render.md`.
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm test` | Regel- und Servertests |
+| `npm run typecheck` | Typprüfung |
+| `npm run assets` | alle Grafiken neu erzeugen |
+
+| Umgebungsvariable | Bedeutung |
+| --- | --- |
+| `PORT` | Port des Servers bei `npm start` |
+| `DATABASE_URL` | echtes PostgreSQL statt der eingebetteten Datenbank |
+| `FL_DATA_DIR` | anderer Ordner für die eingebettete Datenbank |
+| `FL_TIME_OFFSET_MS` | nur zum Testen: verschiebt die Serverzeit |
+
+## Steuerung
+
+Klicken oder tippen: hingehen, Werkzeug benutzen oder jemanden ansprechen. Die Straßen am Kartenrand führen in andere Gebiete. Auf Wasser tippen (Farmteich mit der Hand als Werkzeug, Dorf, See, Strand, auf dem Boot): angeln, beim Biss erneut tippen oder Leertaste. Über Felder ziehen: mehrere bearbeiten. WASD oder Pfeile: laufen. E oder Leertaste: Werkzeug. 1 bis 7: Werkzeugwahl. Q: winken. Enter: chatten. R: drehen. Mausrad: zoomen.
+
+## Aufbau
+
+- `packages/shared`: Spielregeln, die Server und Client gemeinsam nutzen
+- `apps/server`: Spielserver, entscheidet über jede Aktion
+- `apps/client`: Spielwelt (Phaser) und Oberfläche (React)
+- `tools/assets`: Generator für alle Grafiken
+- `docs`: Projektplan, Architektur, Assets, Umsetzungsplan
+
+## Noch nicht enthalten
+
+Eine Bestätigung der E-Mail, weil kein Mailversand angebunden ist, und eine Oberfläche zum Bearbeiten von Meldungen. Dafür gibt es im Spiel bewusst keine Knöpfe. Der Spieltitel steht in `GAME_TITLE` (`packages/shared/src/config.ts`) und im `<title>` von `apps/client/index.html`.

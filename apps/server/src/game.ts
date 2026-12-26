@@ -1,0 +1,177 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, count, eq, sql, inArray } from 'drizzle-orm';
+import { boardBoat, helpWater, plotPatch, tripAt, type Trip,
+  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, MAX_PHOTOS, realDay, RuleError, starterFarm,
+  type Action, type Avatar, type Bonds, type NpcId, type FarmState, type Patch, type PhotoMeta, type Player, type FestState, type ItemId,
+} from '@fl/shared';
+import type { Db } from './db';
+import { hashToken, newCode, newToken } from './accounts';
+import { animals, bonds, fests, inventory, jobs, memories, objects, photos, players, plots, sessions } from './schema';
+import type { Farm } from './world';
+
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** Alle Zugriffe auf Spielstände. Jede Änderung läuft in einer Transaktion mit gesperrter Spielerzeile. */
+export class Game {
+  constructor(readonly db: Db) {}
+
+  async create(name: string, avatar: Avatar, now: number): Promise<{ token: string; state: FarmState }> {
+    const token = newToken(), id = randomUUID(), s = starterFarm(now);
+    const state = await this.db.transaction(async (tx) => {
+      await tx.insert(players).values({ id, code: newCode(7), seenAt: now, name, avatar, coins: 150, gems: 5, xp: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, createdAt: now });
+      await tx.insert(sessions).values({ tokenHash: hashToken(token), playerId: id, createdAt: now, seenAt: now });
+      await tx.insert(plots).values(s.plots.map((p) => ({ ...p, playerId: id })));
+      await tx.insert(objects).values(s.objects.map((o) => ({ ...o, id: randomUUID(), playerId: id })));
+      await tx.insert(inventory).values(Object.entries(s.inventory).map(([item, qty]) => ({ playerId: id, item, qty })));
+      return this.read(tx, id);
+    });
+    return { token, state };
+  }
+  load(id: string): Promise<FarmState> { return this.db.transaction((tx) => this.read(tx, id)); }
+  /** Öffentlicher Teil einer Farm, für Besuche. */
+  async farm(id: string): Promise<Farm> {
+    const s = await this.load(id);
+    return { id, name: s.player.name, objects: s.objects, plots: s.plots, animals: s.animals, jobs: s.jobs };
+  }
+  act(id: string, action: Action, now: number): Promise<Patch> {
+    return this.db.transaction(async (tx) => {
+      const patch = applyAction(await this.read(tx, id, true), action, now, randomUUID);
+      await this.write(tx, id, patch);
+      return patch;
+    });
+  }
+  /** Gießt ein Feld auf einer fremden Farm. Beide Zeilen werden in fester Reihenfolge gesperrt. */
+  help(id: string, owner: string, x: number, y: number, now: number): Promise<{ mine: Patch; theirs: Patch }> {
+    return this.db.transaction(async (tx) => {
+      await tx.select({ id: players.id }).from(players).where(inArray(players.id, [id, owner])).orderBy(players.id).for('update');
+      const [row] = await tx.select().from(plots).where(and(eq(plots.playerId, owner), eq(plots.x, x), eq(plots.y, y)));
+      const { plot, patch } = helpWater(row && { x, y, crop: row.crop, progress: row.progress, at: row.at, wetUntil: row.wetUntil }, await this.player(tx, id), now), theirs = { plots: plotPatch(plot) };
+      await this.write(tx, id, patch); await this.write(tx, owner, theirs);
+      return { mine: patch, theirs };
+    });
+  }
+  /** Zusteigen auf dem Kutter eines Freundes. Der Anteil wandert in derselben Transaktion. */
+  board(id: string, host: string, now: number): Promise<{ mine: Patch; theirs: Patch }> {
+    if (id === host) throw new RuleError('Das ist dein eigenes Boot.');
+    return this.db.transaction(async (tx) => {
+      await tx.select({ id: players.id }).from(players).where(inArray(players.id, [id, host])).orderBy(players.id).for('update');
+      const r = boardBoat(await this.player(tx, id), await this.player(tx, host), now);
+      await this.write(tx, id, r.mine); await this.write(tx, host, r.theirs);
+      return r;
+    });
+  }
+  /** Laufende Fahrten dieser Personen. */
+  async trips(ids: string[], now: number): Promise<{ id: string; name: string; trip: Trip }[]> {
+    if (!ids.length) return [];
+    const rows = await this.db.select({ id: players.id, name: players.name, life: players.life }).from(players).where(inArray(players.id, ids));
+    return rows.flatMap(({ id, name, life }) => { const trip = tripAt({ ...NEW_LIFE, ...life }, now); return trip?.host === id ? [{ id, name, trip }] : []; });
+  }
+  /** Stand des Dorfziels beim laufenden Fest. */
+  async fest(now: number): Promise<FestState | null> {
+    const f = festAt(now); if (!f) return null;
+    const [row] = await this.db.select().from(fests).where(eq(fests.key, f.key));
+    return row ?? { key: f.key, points: 0, people: 0 };
+  }
+  /** Spende ins Dorfziel: Lager und gemeinsamer Topf ändern sich zusammen oder gar nicht. */
+  festGive(id: string, item: ItemId, qty: number, now: number): Promise<{ patch: Patch; fest: FestState }> {
+    return this.db.transaction(async (tx) => {
+      const { patch, points, key: k, first } = festGive(await this.read(tx, id, true), item, qty, now), people = first ? 1 : 0;
+      await this.write(tx, id, patch);
+      const [fest] = await tx.insert(fests).values({ key: k, points, people }).onConflictDoUpdate({ target: fests.key, set: { points: sql`${fests.points} + ${points}`, people: sql`${fests.people} + ${people}` } }).returning();
+      return { patch, fest };
+    });
+  }
+  festClaim(id: string, step: number, now: number): Promise<Patch> {
+    return this.db.transaction(async (tx) => {
+      const s = await this.read(tx, id, true), f = festAt(now), [row] = f ? await tx.select().from(fests).where(eq(fests.key, f.key)) : [];
+      const patch = festClaim(s, step, row?.points ?? 0, now); await this.write(tx, id, patch);
+      return patch;
+    });
+  }
+  async photos(id: string): Promise<PhotoMeta[]> {
+    return this.db.select({ id: photos.id, at: photos.at, data: photos.data, shared: photos.shared }).from(photos).where(eq(photos.playerId, id)).orderBy(asc(photos.at));
+  }
+  savePhoto(id: string, data: string, now: number): Promise<{ photo: PhotoMeta; patch: Patch }> {
+    return this.db.transaction(async (tx) => {
+      const player = await this.player(tx, id, true);
+      const [{ n }] = await tx.select({ n: count() }).from(photos).where(eq(photos.playerId, id));
+      if (n >= MAX_PHOTOS) throw new RuleError(`Dein Album ist voll (${MAX_PHOTOS} Fotos). Lösche zuerst eines.`);
+      const photo = { id: randomUUID(), at: now, data, shared: false };
+      await tx.insert(photos).values({ ...photo, playerId: id });
+      countStat(player, 'photo', 1, now);
+      await this.write(tx, id, { player });
+      return { photo, patch: { player } };
+    });
+  }
+  async deletePhoto(id: string, photoId: string): Promise<null> {
+    await this.db.delete(photos).where(and(eq(photos.playerId, id), eq(photos.id, photoId)));
+    return null;
+  }
+  async sharePhoto(id: string, photoId: string, shared: boolean): Promise<null> {
+    await this.db.update(photos).set({ shared }).where(and(eq(photos.playerId, id), eq(photos.id, photoId)));
+    return null;
+  }
+  async addPlayTime(id: string, seconds: number) {
+    if (seconds > 0) await this.db.update(players).set({ playSeconds: sql`${players.playSeconds} + ${seconds}` }).where(eq(players.id, id));
+  }
+
+  private async player(tx: Tx, id: string, lock = false): Promise<Player> {
+    const q = tx.select().from(players).where(eq(players.id, id)), [row] = await (lock ? q.for('update') : q);
+    if (!row) throw new RuleError('Dieses Konto gibt es nicht mehr.');
+    // Nur Spielwerte weitergeben. Anmeldedaten bleiben in accounts.ts.
+    const { name, avatar, coins, gems, xp, stats, claimed, daily, playSeconds, createdAt, store, life } = row;
+    return { id, name, avatar, coins, gems, xp, stats, claimed, daily, playSeconds, createdAt, store, life: { ...NEW_LIFE, ...life } };
+  }
+  /** Nur innerhalb einer Transaktion. Mit `lock` wird die Spielerzeile gesperrt. */
+  async read(tx: Tx, id: string, lock = false): Promise<FarmState> {
+    const player = await this.player(tx, id, lock);
+    const ps = await tx.select().from(plots).where(eq(plots.playerId, id));
+    const os = await tx.select().from(objects).where(eq(objects.playerId, id));
+    const inv = await tx.select().from(inventory).where(eq(inventory.playerId, id));
+    const as = await tx.select().from(animals).where(eq(animals.playerId, id)), js = await tx.select().from(jobs).where(eq(jobs.playerId, id));
+    const known: Bonds = {};
+    for (const { playerId: _, npc, ...b } of await tx.select().from(bonds).where(eq(bonds.playerId, id))) known[npc] = { ...b, memories: {} };
+    for (const { playerId: _, npc, ...m } of await tx.select().from(memories).where(eq(memories.playerId, id))) { const b = known[npc]; if (b) b.memories[`${m.kind}:${m.ref}`] = m; }
+    return {
+      animals: Object.fromEntries(as.map(({ playerId: _, ...a }) => [a.id, a])), jobs: Object.fromEntries(js.map(({ playerId: _, ...j }) => [j.id, j])),
+      bonds: known, player, plots: Object.fromEntries(ps.map(({ playerId: _, ...p }) => [key(p.x, p.y), p])),
+      objects: Object.fromEntries(os.map(({ playerId: _, ...o }) => [o.id, o])), inventory: Object.fromEntries(inv.map((i) => [i.item, i.qty])),
+    };
+  }
+  async write(tx: Tx, id: string, p: Patch) {
+    if (p.player) {
+      const { name, avatar, coins, gems, xp, stats, claimed, daily, store, life } = p.player;
+      await tx.update(players).set({ name, avatar, coins, gems, xp, stats, claimed, daily, store, life }).where(eq(players.id, id));
+    }
+    for (const [k, v] of Object.entries(p.plots ?? {})) {
+      const [x, y] = k.split(',').map(Number);
+      if (!v) await tx.delete(plots).where(and(eq(plots.playerId, id), eq(plots.x, x), eq(plots.y, y)));
+      else await tx.insert(plots).values({ ...v, playerId: id }).onConflictDoUpdate({ target: [plots.playerId, plots.x, plots.y], set: { crop: v.crop, progress: v.progress, at: v.at, wetUntil: v.wetUntil } });
+    }
+    for (const [oid, v] of Object.entries(p.objects ?? {})) {
+      if (!v) await tx.delete(objects).where(and(eq(objects.playerId, id), eq(objects.id, oid)));
+      else await tx.insert(objects).values({ ...v, playerId: id }).onConflictDoUpdate({ target: objects.id, set: { kind: v.kind, x: v.x, y: v.y, rot: v.rot } });
+    }
+    for (const [aid, v] of Object.entries(p.animals ?? {})) {
+      if (!v) await tx.delete(animals).where(and(eq(animals.playerId, id), eq(animals.id, aid)));
+      else await tx.insert(animals).values({ ...v, playerId: id }).onConflictDoUpdate({ target: animals.id, set: { name: v.name, food: v.food, care: v.care, progress: v.progress, at: v.at, well: v.well } });
+    }
+    for (const [jid, v] of Object.entries(p.jobs ?? {})) {
+      if (!v) await tx.delete(jobs).where(and(eq(jobs.playerId, id), eq(jobs.id, jid)));
+      else await tx.insert(jobs).values({ ...v, playerId: id }).onConflictDoNothing();
+    }
+    for (const [n, v] of Object.entries(p.bonds ?? {})) {
+      const npc = n as NpcId, { memories: ms, ...b } = v!;
+      await tx.insert(bonds).values({ ...b, npc, playerId: id }).onConflictDoUpdate({ target: [bonds.playerId, bonds.npc], set: b });
+      const old = new Map((await tx.select().from(memories).where(and(eq(memories.playerId, id), eq(memories.npc, npc)))).map((m) => [`${m.kind}:${m.ref}`, m]));
+      for (const [k, m] of Object.entries(ms)) {
+        const was = old.get(k);
+        if (was?.count === m.count && was.at === m.at) continue;
+        await tx.insert(memories).values({ ...m, npc, playerId: id }).onConflictDoUpdate({ target: [memories.playerId, memories.npc, memories.kind, memories.ref], set: { value: m.value, count: m.count, at: m.at } });
+      }
+    }
+    for (const [item, qty] of Object.entries(p.inventory ?? {})) {
+      await tx.insert(inventory).values({ playerId: id, item, qty }).onConflictDoUpdate({ target: [inventory.playerId, inventory.item], set: { qty } });
+    }
+  }
+}

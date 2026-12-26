@@ -1,0 +1,943 @@
+import Phaser from 'phaser';
+import {
+  activeFavors, seasonHint, ANIMALS, applyAction, ITEM_IDS, isWork, jobsAt, moodOf, recipe, BORDER, favorOf, AREAS, areaName, BIG_LAKE, duneY, SHORE, shoreY, exitAt, EXITS, gate, GATHER, isNode, itemName, LAG as FISH_LAG, LAND_STEP, leaving, MAPS, nodeDef, nodeState, SIZE, festAt, isPlace, levelOf, met, NPC_IDS, npcAt, NPCS, outAgain, PLACES, canPlace, connections, CROPS, findPath, footprint, gameTime, hash, isBlocked, isPath, isRipe, isWet, key, LAKE_DY, MAP_SIZE, objectDef, Occupancy, occupancy, ripeAt, RuleError, SPAWN, stageOf, terrainAt, weatherOf,
+  type Action, type Animal, type Area, type Job as WorkJob, type Entered, type Face, type FarmObject, type Goto, type Move, type Peer, type NpcId, type NpcPose, type FarmState, type Gain, type ObjectKind, type Exit, type Plot, type Pt, type Season, type Weather,
+} from '@fl/shared';
+import { avatarPos, on, peers } from '../bus';
+import { act, enterWorld, help, send, sendMood, sendMove } from '../net/session';
+import { atHome, get, now, set, setSettings, toast, useStore } from '../store';
+import { duration, hhmm } from '../ui/format';
+import type { Atlas } from './assets';
+import { AvatarSprite } from './Avatar';
+import { Herd } from './Herd';
+import { DEPTH, isoX, isoY, toTile } from './iso';
+import { sfx } from './sfx';
+
+type Img = Phaser.GameObjects.Image;
+interface View { sig: string; obj: FarmObject; imgs: Img[]; shadow?: Img; glows: Img[]; sway?: string; seed: number; tall: boolean; /** Mühlenflügel */ sails?: Img; /** Zeichen für Fertiges */ mark?: Img; markY: number; busy: boolean }
+interface PlotView { sig: string; soil: Img; crop?: Img; shadow?: Img; base: string; sway: boolean }
+interface Job { goals: Pt[]; face?: Pt; run: () => Promise<boolean | void> | void; mark?: Pt }
+/** Dorfbewohner in der Szene. `chase` holt nach einem Gespräch den Tagesablauf wieder ein. */
+interface Folk { id: NpcId; me: AvatarSprite; pose: NpcPose; on: boolean; chase: Pt[]; mark: Img; icon: string }
+/** Mitspieler. `trail` sammelt gemeldete Stellen, gezeigt wird mit kurzem Abstand und dadurch ruhig. */
+interface Mate { id: string; name: string; me: AvatarSprite; trail: (Move & { t: number })[] }
+interface Bubble { who: AvatarSprite; box: Phaser.GameObjects.Container; h: number; until: number }
+const LAG = 200, FRIEND = '#ffd7e6', OTHER = '#d9f0ff';
+const TEMPO: Partial<Record<string, number>> = { use: 4.5, harvest: 3.2, water: 2.2, hammer: 1.25, wave: 1.5, fish: 1.3 };
+const NO_PLOTS: Record<string, Plot> = {}, NO_ANIMALS: Record<string, Animal> = {}, NO_JOBS: Record<string, WorkJob> = {};
+const SWAY = new Set<ObjectKind>(['oak', 'apple', 'birch', 'pine']);
+/** Sammelstellen mit eigenem Bild je Jahreszeit */
+const BY_SEASON = new Set<ObjectKind>(['berrybush', 'cherry_tree', 'apple_tree', 'plum_tree', 'hive']);
+const SEASONAL = new Set<ObjectKind>(['bush', 'hydrangea', 'planter', 'flowers_red', 'flowers_yellow', 'flowers_blue']);
+/** Fundstücke am Strand sehen in jeder Jahreszeit gleich aus */
+const PLAIN = new Set<ObjectKind>(['shells', 'driftwood']);
+const WATERS: Partial<Record<Area, string>> = { farm: 'Farmteich', village: 'Dorfsee', lake: 'Spiegelsee', beach: 'Muschelbucht', sea: 'Offenes Meer' };
+/** Tempo des Kutters in Kacheln je Sekunde. Gezeigt wird es, indem das Wasser vorbeizieht. */
+const FLUTTER = [0xfff3b0, 0xf7b3cf, 0xa9d8f5, 0xffffff, 0xffc987];
+const CRUISE = 0.7, SEA_TILE = 8, SHORE_TOP = 8, SHORE_END = 24;
+const SPEED = 3.3, RADIUS = 0.2;
+
+export class FarmScene extends Phaser.Scene {
+  private atlas!: Atlas; private me!: AvatarSprite; private occ = new Occupancy();
+  private views = new Map<string, View>(); private plotViews = new Map<string, PlotView>();
+  private forest: { img: Img; name: string; seed: number }[] = []; private forestShadows: Img[] = [];
+  private grass!: Phaser.GameObjects.TileSprite; private pond!: Img; private grid!: Phaser.GameObjects.Graphics; private mark!: Phaser.GameObjects.Graphics; private queueMark!: Phaser.GameObjects.Graphics;
+  private ghost: Img[] = []; private ghostAt: Pt | null = null;
+  private night!: Phaser.GameObjects.Rectangle; private drops: { i: Img; x: number; y: number; v: number }[] = [];
+  /** Meer und Brandung, mit der Lage in Kacheln */ private waves: { i: Img; kind: 'sea' | 'shore'; x: number; y: number }[] = []; private drift = 0;
+  private critters: { i: Img; x: number; y: number; a: number; night: boolean }[] = [];
+  private season!: Season; private weather: Weather | '' = ''; private dark = 0;
+  private path: Pt[] = []; private jobs: Job[] = []; private running = false; private seat: Pt | null = null;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>; private follow = true;
+  private press: { x: number; y: number; sx: number; sy: number; mode: 'tap' | 'pan' | 'paint'; type?: Action['type'] } | null = null; private pinch = 0;
+  private last: { objects: unknown; plots: unknown; animals: unknown; season: Season | null } = { objects: null, plots: null, animals: null, season: null }; private herd!: Herd; private land = 0; private nodes = ''; private exit: Exit = EXITS.farm[0];
+  /** Ausgeworfene Angel */ private line: { /** Bis dahin zappelt der Schwimmer, null solange nichts beißt */ until: number | null; busy: boolean } | null = null; private rings!: Phaser.GameObjects.Graphics;
+  private area: Area = 'farm'; private moving = false; private scenery: Img[] = []; private folk = new Map<NpcId, Folk>(); private seek: NpcId | null = null; private seekAt: Pt | null = null;
+  private mates = new Map<string, Mate>(); private bubbles: Bubble[] = []; private sent: Move | null = null; private sendTimer = 0; private wardrobe: Promise<unknown> = Promise.resolve();
+  private frameTimer = 0; private slowTimer = 0; private smokeTimer = 0; private off: (() => void)[] = [];
+
+  constructor() { super('farm'); }
+  private get objects(): Record<string, FarmObject> { return this.area === 'farm' ? this.farmObjects : MAPS[this.area]; }
+  /** Breite des Gebiets in Kacheln, mit gekauftem Land */ private get wide() { return SIZE + this.land * LAND_STEP; }
+  /** Eigene Farm oder die, auf der man zu Besuch ist */ private get farmObjects() { return get().visit?.objects ?? get().state!.objects; }
+  private get home() { return this.area === 'farm' && atHome(get()); }
+  private get plots(): Record<string, Plot> { return this.area === 'farm' ? (get().visit?.plots ?? get().state!.plots) : NO_PLOTS; }
+  private get animals(): Record<string, Animal> { return this.area === 'farm' ? (get().visit?.animals ?? get().state!.animals) : NO_ANIMALS; }
+  private get works(): Record<string, WorkJob> { return this.area === 'farm' ? (get().visit?.jobs ?? get().state!.jobs) : NO_JOBS; }
+  private blocked(x: number, y: number) { return isBlocked(this.occ, x, y, this.area); }
+  preload() {
+    this.load.image('world', '/assets/world.png'); this.load.json('world', '/assets/world.json');
+    for (const s of ['spring', 'summer', 'autumn', 'winter']) this.load.image(`grass_${s}`, `/assets/grass_${s}.png`);
+    for (let i = 0; i < 4; i++) for (const k of ['sea', 'shore']) this.load.image(`${k}_${i}`, `/assets/${k}_${i}.png`);
+    for (const i of [...ITEM_IDS, 'coin', 'gem', 'xp', 'marks', 'heart', 'talk', 'favor', 'favor_ready']) this.load.image(`i_${i}`, `/assets/icons/${i}.png`);
+  }
+  create() {
+    this.atlas = this.cache.json.get('world') as Atlas;
+    const t = this.textures.get('world');
+    for (const [n, [x, y, w, h]] of Object.entries(this.atlas.frames)) t.add(n, 0, x, y, w, h);
+    this.makeTextures();
+    this.season = gameTime(now()).season;
+    this.occ = occupancy(this.objects); const M = 26, W = (MAP_SIZE + 2 * M) * 64, H = (MAP_SIZE + 2 * M) * 32;
+    this.grass = this.add.tileSprite(-W / 2, -M * 32, W, H, `grass_${this.season}`).setOrigin(0).setDepth(DEPTH.grass);
+    this.pond = this.sprite('pond.0', 0, 0).setDepth(DEPTH.pond); this.area = 'farm'; this.moving = true; set({ area: 'farm', talk: null, visit: null });
+    this.grid = this.add.graphics().setDepth(DEPTH.mark - 1); this.queueMark = this.add.graphics().setDepth(DEPTH.mark); this.mark = this.add.graphics().setDepth(DEPTH.mark + 1); this.rings = this.add.graphics().setDepth(DEPTH.pond + 2);
+    this.night = this.add.rectangle(-W / 2, -M * 32, W, H, 0xffffff).setOrigin(0).setDepth(DEPTH.night).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.buildForest();
+    const s = get().state!;
+    this.me = new AvatarSprite(this, s.player.name);
+    this.me.x = SPAWN.x; this.me.y = SPAWN.y;
+    void this.me.dress(s.player.avatar);
+    const cam = this.cameras.main;
+    cam.setZoom(get().settings.zoom).setRoundPixels(true).centerOn(isoX(this.me.x, this.me.y), isoY(this.me.x, this.me.y) - 24);
+    this.me.setScaleFor(cam.zoom);
+    for (let i = 0; i < 9; i++) this.critters.push({ i: this.add.image(0, 0, i < 5 ? 'butterfly0' : 'firefly').setDepth(i < 5 ? 900 : DEPTH.glow).setTint(i < 5 ? FLUTTER[i] : 0xffffff), x: 6 + hash(i, 1) * 20, y: 6 + hash(i, 2) * 20, a: hash(i, 3) * 6, night: i >= 5 });
+    this.herd = new Herd(this, (i, n) => this.reframe(i, n));
+    this.sync(true);
+    for (const id of NPC_IDS) { const n = NPCS[id], me = new AvatarSprite(this, n.name); me.setShown(false); me.setScaleFor(cam.zoom); this.folk.set(id, { id, me, pose: npcAt(id, now(), this.farmObjects), on: false, chase: [], mark: this.add.image(0, 0, 'i_talk').setDepth(DEPTH.ui).setOrigin(0.5, 1).setVisible(false), icon: '' }); }
+    this.setupInput();
+    this.off.push(
+      useStore.subscribe((a, b) => {
+        if (a.social !== b.social) for (const m of this.mates.values()) m.me.tint(this.isFriend(m.id) ? FRIEND : OTHER);
+        if (a.visit !== b.visit && a.state === b.state) this.sync();
+        if (a.state !== b.state) { if (a.state && b.state && a.state.player.avatar !== b.state.player.avatar) void this.me.dress(a.state.player.avatar); this.sync(); }
+        if (a.levelUp && !b.levelUp) this.me.feel('surprised', 3000);
+        if (a.tool !== b.tool || a.deco !== b.deco) { this.ghostAt = null; this.jobs = []; this.drawHover(); }
+        if (a.selected !== b.selected) this.drawHover();
+        if (a.settings.grid !== b.settings.grid) this.drawGrid();
+        if (a.settings.zoom !== b.settings.zoom) this.applyZoom();
+      }),
+      on('gains', (g) => this.showGains(g)), on('center', () => { this.follow = true; }), on('wave', () => this.wave()), on('mood', (m) => { if (this.me.dir > 3 && !get().talk) this.me.dir = 1; this.feel(m.face, m.ms); }),
+      on('travel', (a) => void this.travel(a)), on('rejoin', () => void this.rejoin()), on('flush', () => this.report(true)),
+      on('join', (p) => { if (!this.moving) this.addMate(p); }), on('leave', (id) => this.dropMate(id)), on('fix', (p) => this.putBack(p)),
+      on('moves', (l) => { const t = performance.now(); for (const [id, x, y, dir, anim] of l) this.trace(id, { x, y, dir, anim }, t); }),
+      on('look', (m) => { const e = this.mates.get(m.id); if (e) this.wardrobe = this.wardrobe.then(() => e.me.dress(m.avatar)); }), on('peerMood', (m) => this.mates.get(m.id)?.me.feel(m.face, m.ms)),
+      on('say', (m) => { const who = m.id === get().state!.player.id ? this.me : this.mates.get(m.id)?.me; if (who) this.say(who, m.text); }),
+      on('visit', (id) => this.approach(id, true)), on('reel', () => void this.reel()), on('bite', (b) => this.bite(b.ms)), on('npcMood', (m) => this.folk.get(m.npc)?.me.feel(m.face, m.ms)),
+      on('walkTo', (p) => { this.jobs = []; this.seek = null; this.follow = true; this.walkTo(p); }),
+      on('shoot', (o) => { const k = this.scale.width / this.game.canvas.clientWidth; this.game.renderer.snapshotArea(o.x * k, o.y * k, o.w * k, o.h * k, (im) => {
+        const c = document.createElement('canvas'); c.width = 480; c.height = 360; const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; g.drawImage(im as HTMLImageElement, 0, 0, 480, 360);
+        o.done(c.toDataURL('image/jpeg', 0.86));
+      }); }),
+    );
+    this.events.once('shutdown', () => this.off.forEach((f) => f()));
+    this.events.once('destroy', () => this.off.forEach((f) => f()));
+    this.drawGrid(); void this.rejoin();
+  }
+
+  // ---------- Aufbau ----------
+  private makeTextures() {
+    const make = (n: string, w: number, h: number, f: (g: CanvasRenderingContext2D) => void) => { if (this.textures.exists(n)) return; const c = this.textures.createCanvas(n, w, h)!; f(c.getContext()); c.refresh(); };
+    make('blob', 26, 13, (g) => { g.fillStyle = 'rgba(38,32,74,0.35)'; for (let y = 0; y < 13; y++) { const w = Math.round(Math.sqrt(1 - ((y - 6) / 6.5) ** 2) * 13); g.fillRect(13 - w, y, w * 2, 1); } });
+    make('glow', 128, 128, (g) => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,205,120,0.75)'); r.addColorStop(0.4, 'rgba(255,175,90,0.28)'); r.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+    make('rain', 2, 9, (g) => { g.fillStyle = 'rgba(190,225,255,0.75)'; g.fillRect(1, 0, 1, 5); g.fillRect(0, 4, 1, 5); });
+    make('snow', 3, 3, (g) => { g.fillStyle = 'rgba(255,255,255,0.95)'; g.fillRect(0, 0, 3, 3); g.clearRect(0, 0, 1, 1); g.clearRect(2, 2, 1, 1); });
+    make('puff', 9, 9, (g) => { g.fillStyle = '#ece8ee'; g.beginPath(); for (let y = 0; y < 9; y++) { const w = Math.round(Math.sqrt(1 - ((y - 4) / 4.6) ** 2) * 4.5); g.fillRect(4 - w, y, w * 2 + 1, 1); } });
+    make('drop', 2, 3, (g) => { g.fillStyle = '#8fd0ee'; g.fillRect(0, 0, 2, 3); });
+    make('butterfly0', 7, 5, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 3, 3); g.fillRect(4, 0, 3, 3); g.fillRect(1, 3, 2, 2); g.fillRect(4, 3, 2, 2); g.fillStyle = '#4a3340'; g.fillRect(3, 0, 1, 5); });
+    make('butterfly1', 7, 5, (g) => { g.fillStyle = '#fff'; g.fillRect(2, 0, 1, 4); g.fillRect(4, 0, 1, 4); g.fillStyle = '#4a3340'; g.fillRect(3, 0, 1, 5); });
+    for (const f of [0, 1]) make(`gull${f}`, 17, 9, (g) => { const px = (c: string, l: number[][]) => { g.fillStyle = c; for (const [x, y, w, h] of l) g.fillRect(x, y, w, h); }; px('#ffffff', f ? [[0, 5, 3, 1], [2, 4, 3, 1], [4, 3, 3, 2], [10, 3, 3, 2], [12, 4, 3, 1], [14, 5, 3, 1], [6, 3, 5, 3]] : [[1, 1, 3, 1], [3, 2, 3, 1], [5, 3, 2, 2], [10, 3, 2, 2], [11, 2, 3, 1], [13, 1, 3, 1], [6, 3, 5, 3]]); px('#8d97a6', f ? [[0, 6, 2, 1], [15, 6, 2, 1]] : [[0, 0, 2, 1], [15, 0, 2, 1]]); px('#f0a03c', [[8, 6, 1, 2]]); });
+    make('firefly', 5, 5, (g) => { g.fillStyle = 'rgba(230,255,140,0.35)'; g.fillRect(1, 0, 3, 5); g.fillRect(0, 1, 5, 3); g.fillStyle = '#f6ffb8'; g.fillRect(2, 2, 1, 1); });
+  }
+  private sprite(name: string, x: number, y: number): Img {
+    const f = this.atlas.frames[name];
+    return this.add.image(x, y, 'world', name).setOrigin(f[4] / f[2], f[5] / f[3]);
+  }
+  private reframe(i: Img, name: string) { const f = this.atlas.frames[name]; i.setFrame(name, true, false).setOrigin(f[4] / f[2], f[5] / f[3]); }
+  /** Gibt die Sammelstelle gerade etwas her? */
+  private full(id: string) { return !GATHER.has(id) || nodeState(id, get().state!.player.life.gathered, now()).ready; }
+  /** Bildname eines Objekts samt Jahreszeit, Verbindung und Drehung. */
+  private frameOf(o: Pick<FarmObject, 'kind' | 'x' | 'y' | 'rot'>, occ = this.occ): string {
+    const k = o.kind, s = this.season;
+    if (k === 'pine') return `pine.${s === 'winter' ? 'winter' : 'spring'}.0`;
+    if (SWAY.has(k)) return `${k}.${s}.0`;
+    if (SEASONAL.has(k)) return `${k}.${s}`;
+    const cold = s === 'winter' ? 'winter' : 'spring';
+    if (k === 'cliff' || k === 'mine') return `${k}.${cold}`;
+    if (k === 'fest_stall') return `${k}.${s}`;
+    if (k === 'fest_center') return `${k}.${s}${festAt(now()) ? '' : '.empty'}`;
+    if (PLAIN.has(k)) return `${k}${this.full((o as FarmObject).id) ? '' : '.empty'}`;
+    if (isNode(k)) { const id = (o as FarmObject).id, full = this.full(id); return k === 'find' ? `find.${s}` : `${k}.${BY_SEASON.has(k) ? s : cold}${full ? '' : '.empty'}`; }
+    if (k === 'rock') return s === 'winter' ? 'rock.winter' : 'rock.spring';
+    if (isPath(k) || k === 'fence') return `${k}.${connections(occ, o)}`;
+    if (k === 'gate') return connections(occ, o) & 5 ? 'gate.y' : 'gate.x';
+    return k === 'bench' ? `bench.${o.rot % 2}` : k;
+  }
+  /** Zerlegt große Objekte in 16 Pixel breite Streifen mit eigener Tiefe. So stimmt die Verdeckung an jeder Hauskante. */
+  private strips(name: string, o: { x: number; y: number }, w: number, h: number): Img[] {
+    const cx = o.x + w / 2, cy = o.y + h / 2, sx = isoX(cx, cy), sy = isoY(cx, cy);
+    if (w === 1 && h === 1) return [this.sprite(name, sx, sy).setDepth(cx + cy)];
+    const [fx, fy, fw, fh, ox, oy] = this.atlas.frames[name], t = this.textures.get('world'), out: Img[] = [];
+    for (let a = -Math.ceil(ox / 16) * 16; a < fw - ox; a += 16) {
+      const l = Math.max(0, a + ox), r = Math.min(fw, a + 16 + ox);
+      if (r <= l) continue;
+      const n = `${name}|${a}`;
+      if (!t.has(n)) t.add(n, 0, fx + l, fy, r - l, fh);
+      const c = Math.max(-h + 0.05, Math.min(w - 0.05, (a + 8) / 32 + (w - h) / 2)), back = Math.abs(c), front = 2 * Math.min(w, h + c) - c;
+      out.push(this.add.image(sx + l - ox, sy - oy, 'world', n).setOrigin(0).setDepth(o.x + o.y + (front + back) / 2));
+    }
+    return out;
+  }
+  private buildForest() {
+    for (const i of [...this.scenery, ...this.forestShadows, ...this.forest.map((f) => f.img)]) i.destroy();
+    this.scenery = []; this.forest = []; this.forestShadows = []; this.waves = [];
+    const { area } = this, dy = area === 'village' ? LAKE_DY : 0, still = (i: Img) => { this.scenery.push(i); }, lake = area === 'lake'; this.land = this.occ.land;
+    const gulls = area === 'sea' || area === 'beach'; this.critters.slice(0, 5).forEach((c, k) => c.i.setTint(gulls ? 0xffffff : FLUTTER[k]));
+    if (gulls) {
+      const wave = (kind: 'sea' | 'shore', x: number, y: number, ox: number) => { const i = this.add.image(isoX(x, y), isoY(x, y), `${kind}_0`).setDepth(DEPTH.grass + 1); i.setOrigin(ox / i.width, 0); this.waves.push({ i, kind, x, y }); this.scenery.push(i); };
+      for (let x = -32; x < 64; x += SEA_TILE) for (let y = area === 'sea' ? -32 : SHORE_END; y < 64; y += SEA_TILE) wave('sea', x, y, SEA_TILE * 32);
+      if (area === 'beach') for (let x = -2 * SHORE; x < 4 * SHORE; x += SHORE) wave('shore', x, SHORE_TOP, (SHORE_END - SHORE_TOP) * 32);
+    }
+    this.pond.setVisible(lake || area === 'farm' || area === 'village').setPosition(lake ? isoX(16.5, 17.5) : isoX(24, 22 + dy), lake ? isoY(16.5, 17.5) : isoY(24, 22 + dy)); this.paintWater(0);
+    if (area === 'sea') return;
+    const R = 12, W = this.wide, lo = -R, seed = { farm: 21, village: 22, forest: 23, lake: 24, quarry: 25, fair: 26, orchard: 27, beach: 28 }[area];
+    const woods: ObjectKind[] = { forest: ['pine', 'oak', 'pine', 'oak', 'birch', 'pine', 'bush'], lake: ['birch', 'pine', 'birch', 'oak', 'bush', 'birch'], quarry: ['pine', 'pine', 'rock', 'birch', 'pine', 'rock'], orchard: ['birch', 'oak', 'bush', 'birch', 'hydrangea', 'oak'] }[area as string] as ObjectKind[] ?? ['oak', 'pine', 'birch', 'pine', 'oak', 'apple', 'bush'];
+    for (let x = lo; x < W + R; x++) for (let y = lo; y < SIZE + R; y++) {
+      if ((x >= BORDER && x < W - BORDER && y >= BORDER && y < SIZE - BORDER) || exitAt(x, y, area, 1) || this.occ.has(key(x, y))) continue;
+      const h = hash(x, y, seed), near = (x === W - BORDER && y >= BORDER - 1 && y < SIZE - 2) || (y === SIZE - BORDER && x >= BORDER - 1 && x < W - 2), px = x + 0.3 + hash(x, y, 1) * 0.4, py = y + 0.3 + hash(x, y, 2) * 0.4;
+      const sand = area === 'beach' && py > duneY(px) - 0.5;
+      if (h > (sand ? 0.3 : near ? 0.75 : 0.5) || (area === 'beach' && py > shoreY(px) - 1.2)) continue;
+      const kinds: ObjectKind[] = sand ? ['palm', 'palm', 'rock', 'palm', 'bush'] : near ? ['bush', 'bush', 'hydrangea', 'flowers_yellow', 'rock'] : woods;
+      const kind = kinds[Math.floor(hash(x, y, 3) * kinds.length)], name = this.frameOf({ kind, x, y, rot: 0 });
+      this.forestShadows.push(this.sprite(`${name}#s`, isoX(px, py), isoY(px, py)).setDepth(DEPTH.shadow));
+      this.forest.push({ img: this.sprite(name, isoX(px, py), isoY(px, py)).setDepth(px + py), name: kind, seed: Math.floor(h * 1000) });
+    }
+    for (const e of EXITS[area]) for (let i = -18; i < BORDER; i++) { const v = e.side === 'n' || e.side === 'w' ? i : SIZE - 1 - i, up = e.side === 'n' || e.side === 's', x = up ? e.at : v, y = up ? v : e.at; still(this.sprite(up ? 'path_dirt.5' : 'path_dirt.10', isoX(x, y), isoY(x, y)).setDepth(DEPTH.path)); }
+    if (lake) {
+      BIG_LAKE.forEach(([cx, cy, rx, ry], k) => { for (let i = 0; i < 22; i++) { const a = i * 0.2856 + hash(i, k, 4) * 0.2, x = cx + Math.cos(a) * rx * 0.97, y = cy + Math.sin(a) * ry * 0.97, [ox, oy, px, py] = BIG_LAKE[1 - k]; if (hash(i, k, 5) > 0.62 || ((x - ox) / px) ** 2 + ((y - oy) / py) ** 2 < 1.1 || (Math.abs(y - 17.5) < 1.6 && x < 15) || (Math.abs(x - 18.5) < 1.6 && y < 12)) continue; still(this.sprite('reeds', isoX(x, y), isoY(x, y)).setDepth(x + y)); } });
+      if (this.season !== 'winter') for (const [x, y, n] of [[20.5, 11.5, 'lily.1'], [22, 12.6, 'lily.0'], [23.6, 19.5, 'lily.1'], [10.8, 22.6, 'lily.0'], [12.2, 23.8, 'lily.1'], [14.2, 12.4, 'lily.0'], [19.6, 21.4, 'lily.1']] as const) still(this.sprite(n, isoX(x, y), isoY(x, y)).setDepth(DEPTH.pond + 1));
+    }
+    if (area !== 'farm' && area !== 'village') return;
+    if (this.season !== 'winter') for (const [x, y, n] of [[23.2, 20.4, 'lily.1'], [25.6, 21.9, 'lily.0'], [22.1, 23.9, 'lily.1'], [24.8, 19.2, 'lily.0']] as const) still(this.sprite(n, isoX(x, y + dy), isoY(x, y + dy)).setDepth(DEPTH.pond + 1));
+    for (const [x, y] of [[21.0, 21.2], [26.9, 19.2], [23.4, 17.75], [20.2, 24.6], [27.3, 22.6]]) still(this.sprite('reeds', isoX(x, y + dy), isoY(x, y + dy)).setDepth(x + y + dy));
+  }
+
+  private paintWater(f: number) { for (const w of this.waves) w.i.setTexture(`${w.kind}_${f % 4}`); this.reframe(this.pond, `${this.area === 'lake' ? 'lake' : 'pond'}.${this.season === 'winter' ? 'ice' : f % 4}`); }
+
+  // ---------- Zustand -> Bild ----------
+  private sync(all = false) {
+    const s = get().state;
+    if (!s) return;
+    const fresh = all || this.last.season !== this.season;
+    const { objects, plots, animals } = this, moved = fresh || objects !== this.last.objects || Object.keys(plots).length !== Object.keys((this.last.plots ?? {}) as object).length;
+    // Sammelstellen und Festschmuck ändern sich auch ohne neue Objekte
+    const nodes = this.nodeSig(), stale = nodes !== this.nodes; this.nodes = nodes;
+    if (fresh || stale || objects !== this.last.objects) this.syncObjects(objects);
+    if (fresh || plots !== this.last.plots) this.syncPlots(plots);
+    if (moved || animals !== this.last.animals) this.herd.sync(animals, objects, this.occ, plots);
+    this.last = { objects, plots, animals, season: this.season }; this.markWorks();
+    this.drawHover();
+  }
+  private nodeSig() { return this.area === 'farm' ? '' : `${!!festAt(now())}${Object.values(this.objects).filter((o) => isNode(o.kind) && this.full(o.id)).map((o) => o.id).join()}`; }
+  private syncObjects(objects: Record<string, FarmObject>) {
+    this.occ = occupancy(objects);
+    if (this.occ.land !== this.land) { this.buildForest(); this.drawGrid(); }
+    const kill = (v: View) => [...v.imgs, ...v.glows, ...(v.shadow ? [v.shadow] : []), ...(v.mark ? [v.mark] : [])].forEach((i) => i.destroy());
+    for (const [id, v] of this.views) if (!objects[id]) { kill(v); this.views.delete(id); }
+    for (const o of Object.values(objects)) {
+      const name = this.frameOf(o), hidden = o.kind === 'find' && !this.full(o.id), sig = `${name}:${o.x}:${o.y}:${hidden}`, old = this.views.get(o.id);
+      if (old?.sig === sig) { old.obj = o; continue; }
+      if (old) kill(old);
+      const [w, h] = footprint(o.kind, o.rot), sx = isoX(o.x + w / 2, o.y + h / 2), sy = isoY(o.x + w / 2, o.y + h / 2);
+      const v: View = { sig, obj: o, imgs: [], glows: [], seed: Math.floor(hash(o.x, o.y) * 100), tall: o.kind !== 'ship' && this.atlas.frames[name][5] > 55, markY: sy - this.atlas.frames[name][5] - 2, busy: false };
+      if (isPath(o.kind)) v.imgs = [this.sprite(name, isoX(o.x, o.y), isoY(o.x, o.y)).setDepth(DEPTH.path)];
+      else {
+        v.imgs = this.strips(name, o, w, h);
+        if (o.kind === 'mill') { v.sails = this.sprite('sails.0', sx, sy).setDepth(o.x + o.y + 2.05); v.imgs.push(v.sails); }
+        if (isWork(o.kind)) v.mark = this.add.image(sx, v.markY, 'i_flour').setOrigin(0.5, 1).setDepth(DEPTH.ui).setVisible(false);
+        if (o.kind === 'ship') v.imgs.forEach((i) => i.setDepth(DEPTH.path));
+        if (o.kind === 'jetty') v.imgs[0].setDepth(DEPTH.path + 1);
+        if (this.atlas.frames[`${name}#s`]) v.shadow = this.sprite(`${name}#s`, sx, sy).setDepth(DEPTH.shadow);
+        if (SWAY.has(o.kind) && (this.season !== 'winter' || o.kind === 'pine')) v.sway = name.slice(0, -1);
+        for (const [lx, ly, r] of this.atlas.meta[name]?.lights ?? []) v.glows.push(this.add.image(sx + lx, sy + ly, 'glow').setScale(r / 64).setDepth(DEPTH.glow).setBlendMode(Phaser.BlendModes.ADD).setAlpha(this.dark));
+      }
+      if (hidden) [...v.imgs, ...v.glows, ...(v.shadow ? [v.shadow] : [])].forEach((i) => i.setAlpha(0).setVisible(false));
+      this.views.set(o.id, v);
+    }
+    if (this.me && !this.seat && !this.moving) this.unstick();
+  }
+  /** Läuft die Arbeit, raucht der Schornstein und dreht sich die Mühle. Über Fertigem steht die Ware. */
+  private markWorks() {
+    const t = now(), works = this.works, own = this.home;
+    for (const [id, v] of this.views) {
+      if (!v.mark) continue;
+      const l = jobsAt(works, id), done = own && l.find((j) => j.end <= t); v.busy = l.some((j) => j.start <= t && j.end > t);
+      v.mark.setVisible(!!done); if (done) v.mark.setTexture(`i_${recipe(done.recipe).makes}`);
+    }
+  }
+  private syncPlots(plots: Record<string, Plot>) {
+    const t = now();
+    for (const [k, v] of this.plotViews) if (!plots[k]) { v.soil.destroy(); v.crop?.destroy(); v.shadow?.destroy(); this.plotViews.delete(k); }
+    for (const [k, p] of Object.entries(plots)) {
+      const wet = isWet(p, t), stage = p.crop ? stageOf(p, t) : -1, sig = `${wet}:${p.crop}:${stage}`, sx = isoX(p.x + 0.5, p.y + 0.5), sy = isoY(p.x + 0.5, p.y + 0.5);
+      let v = this.plotViews.get(k);
+      if (v?.sig === sig) continue;
+      if (!v) { v = { sig: '', soil: this.sprite('soil.dry', sx, sy).setDepth(DEPTH.soil + (p.x + p.y) / 100), base: '', sway: false }; this.plotViews.set(k, v); }
+      this.reframe(v.soil, wet ? 'soil.wet' : 'soil.dry');
+      const base = p.crop ? `${p.crop}.${stage}.` : '';
+      if (base !== v.base) {
+        const grew = !!v.base && !!base; v.crop?.destroy(); v.shadow?.destroy(); v.crop = v.shadow = undefined;
+        if (base) {
+          v.crop = this.sprite(`${base}0`, sx, sy).setDepth(p.x + p.y + 1); v.shadow = this.sprite(`${base}0#s`, sx, sy).setDepth(DEPTH.shadow);
+          if (grew) this.tweens.add({ targets: v.crop, scaleY: { from: 0.7, to: 1 }, duration: 260, ease: 'Back.out' });
+        }
+        v.base = base; v.sway = stage > 1;
+      }
+      v.sig = sig;
+    }
+  }
+  private setSeason(s: Season) {
+    this.season = s; this.grass.setTexture(`grass_${s}`);
+    this.forest.forEach((f, i) => { const n = this.frameOf({ kind: f.name as ObjectKind, x: 0, y: 0, rot: 0 }); this.reframe(f.img, n); this.reframe(this.forestShadows[i], `${n}#s`); });
+    this.sync();
+  }
+
+  // ---------- Schleife ----------
+  update(_t: number, dms: number) {
+    const dt = Math.min(dms, 60) / 1000, cam = this.cameras.main;
+    if (!this.moving) { this.move(dt); this.work(); this.checkGate(); } this.fishing(); this.me.update(dms); this.moveFolk(dms, dt); this.moveMates(dms); if (!this.moving) this.seekNpc();
+    this.herd.update(dms, now(), this.home, cam.zoom);
+    for (const v of this.views.values()) { if (v.sails && v.busy) this.reframe(v.sails, `sails.${Math.floor(this.time.now / 95) % 6}`); if (v.mark?.visible) v.mark.setScale(cam.zoom > 2 ? 2 / cam.zoom : 1).setY(v.markY - Math.abs(Math.sin(this.time.now / 380 + v.seed)) * 4); }
+    if ((this.sendTimer += dms) >= 100) { this.sendTimer = 0; this.report(); }
+    avatarPos.x = this.me.x; avatarPos.y = this.me.y;
+    if (this.follow) {
+      const v = cam.midPoint, tx = isoX(this.me.x, this.me.y), ty = isoY(this.me.x, this.me.y) - 24 + (get().talk ? (cam.height * 0.16) / cam.zoom : 0), k = 1 - Math.exp(-dt * 7);
+      cam.centerOn(v.x + (tx - v.x) * k, v.y + (ty - v.y) * k);
+    }
+    if ((this.frameTimer += dms) > 420) {
+      this.frameTimer = 0; const f = Math.floor(this.time.now / 420);
+      const still = this.season === 'winter';
+      for (const e of this.forest) if (SWAY.has(e.name as ObjectKind) && (!still || e.name === 'pine')) this.reframe(e.img, `${e.name}.${e.name === 'pine' && !still ? 'spring' : this.season}.${(f + e.seed) % 4}`);
+      for (const v of this.views.values()) if (v.sway) this.reframe(v.imgs[0], `${v.sway}${(f + v.seed) % 4}`);
+      for (const [, v] of this.plotViews) if (v.sway && v.crop) this.reframe(v.crop, `${v.base}${f % 2}`);
+      this.paintWater(f);
+    }
+    if ((this.slowTimer += dms) > 500) { this.slowTimer = 0; this.slow(); }
+    for (const v of this.views.values()) if (v.tall) {
+      const f = this.atlas.frames[v.sig.split(':')[0]], [w, h] = footprint(v.obj.kind, v.obj.rot), dx = isoX(this.me.x, this.me.y) - isoX(v.obj.x + w / 2, v.obj.y + h / 2) + f[4], dy = isoY(this.me.x, this.me.y) - 20 - isoY(v.obj.x + w / 2, v.obj.y + h / 2) + f[5];
+      const hide = !(this.seat && v.obj.kind === 'beach_chair') && this.me.x + this.me.y < v.obj.x + v.obj.y + (w + h) / 2 && dx > 4 && dx < f[2] - 4 && dy > 0 && dy < f[3], a = hide ? 0.45 : 1;
+      if (Math.abs(v.imgs[0].alpha - a) > 0.01) v.imgs.forEach((i) => i.setAlpha(i.alpha + (a - i.alpha) * Math.min(1, dt * 9)));
+    }
+    // Beim Angeln treibt der Kutter nur
+    if (this.area === 'sea') { this.drift = (this.drift + dt * CRUISE * (this.line ? 0.15 : 1)) % SEA_TILE; const d = Math.round(this.drift * 16); for (const w of this.waves) w.i.setPosition(isoX(w.x, w.y) - d * 2, isoY(w.x, w.y) - d); }
+    this.ambience(dms, dt);
+    this.queueMark.clear();
+    for (const j of this.jobs) if (j.mark) this.diamond(this.queueMark, j.mark.x, j.mark.y, 1, 1, 0xfff0a8, 0.8, 0.12);
+  }
+  /** Alles, was sich nur langsam ändert: Reife, Tageszeit, Wetter, Jahreszeit. */
+  private slow() {
+    const s = get().state, t = now(), g = gameTime(t);
+    if (!s) return;
+    if (g.season !== this.season) this.setSeason(g.season);
+    this.syncPlots(this.plots); if (this.nodeSig() !== this.nodes) this.sync(); this.markFolk(s); this.markWorks();
+    const w = weatherOf(g.dayIndex);
+    if (w !== this.weather) this.setWeather(w);
+    const c = g.clock, day = [255, 255, 255], ev = [255, 206, 168], ni = [104, 116, 196], mo = [255, 226, 214], stops: [number, number[]][] = [[0, ni], [4.5, ni], [6, mo], [8, day], [17, day], [19.5, ev], [21.5, ni], [24, ni]];
+    let i = 1; while (stops[i][0] < c) i++;
+    const [a, A] = stops[i - 1], [b, B] = stops[i], k = (c - a) / (b - a), dim = w === 'sun' ? 1 : w === 'rain' ? 0.84 : 0.93, col = A.map((v, j) => Math.round((v + (B[j] - v) * k) * (j === 2 ? Math.min(1, dim * 1.06) : dim)));
+    this.night.setFillStyle(Phaser.Display.Color.GetColor(col[0], col[1], col[2]));
+    this.dark = Math.max(0, Math.min(1, (225 - (A[0] + (B[0] - A[0]) * k)) / 90));
+    for (const v of this.views.values()) if (v.obj.kind !== 'find' || this.full(v.obj.id)) for (const l of v.glows) l.setAlpha(this.dark).setVisible(this.dark > 0.02);
+    this.updateTip();
+  }
+  private setWeather(w: Weather) {
+    this.weather = w; this.drops.forEach((d) => d.i.destroy()); this.drops = [];
+    if (w === 'rain' || w === 'snow') for (let i = 0; i < (w === 'rain' ? 170 : 130); i++) this.drops.push({ i: this.add.image(0, 0, w).setDepth(DEPTH.weather), x: Math.random(), y: Math.random(), v: 0.7 + Math.random() * 0.6 });
+  }
+  private ambience(dms: number, dt: number) {
+    const v = this.cameras.main.worldView, rain = this.weather === 'rain';
+    for (const d of this.drops) {
+      d.y += (dt * d.v * (rain ? 620 : 42)) / v.height; d.x += (dt * (rain ? -130 : Math.sin(this.time.now / 900 + d.v * 40) * 22)) / v.width;
+      d.x -= Math.floor(d.x); d.y -= Math.floor(d.y);
+      d.i.setPosition(Math.round(v.x + d.x * v.width), Math.round(v.y + d.y * v.height));
+    }
+    const gulls = this.area === 'sea' || this.area === 'beach', flutter = (gulls || this.season !== 'winter') && !rain;
+    for (const c of this.critters) {
+      c.a += (Math.random() - 0.5) * 5 * dt; const sp = c.night ? 0.35 : gulls ? 2.4 : 0.9;
+      c.x += Math.cos(c.a) * sp * dt; c.y += Math.sin(c.a) * sp * dt;
+      if (c.x < 5 || c.y < 5 || c.x > 27 || c.y > 27) c.a = Math.atan2(16 - c.y, 16 - c.x);
+      c.i.setPosition(isoX(c.x, c.y), isoY(c.x, c.y) - (gulls && !c.night ? 120 : 20) - Math.sin(this.time.now / 300 + c.x) * 5).setVisible(flutter && !(c.night && gulls) && (c.night ? this.dark > 0.5 : this.dark < 0.2));
+      if (c.night) c.i.setAlpha(0.4 + 0.6 * Math.abs(Math.sin(this.time.now / 700 + c.y * 3))); else if (gulls) c.i.setTexture(Math.floor(this.time.now / 260 + c.y) % 5 < 2 ? 'gull0' : 'gull1'); else c.i.setTexture(Math.floor(this.time.now / 110 + c.x) % 2 ? 'butterfly0' : 'butterfly1');
+    }
+    if ((this.smokeTimer += dms) > 620) {
+      this.smokeTimer = 0;
+      for (const w of this.views.values()) {
+        const sm = this.atlas.meta[w.sig.split(':')[0]]?.smoke; if (!sm || (isWork(w.obj.kind) && !w.busy)) continue;
+        const [fw, fh] = footprint(w.obj.kind, w.obj.rot), p = this.add.image(isoX(w.obj.x + fw / 2, w.obj.y + fh / 2) + sm[0], isoY(w.obj.x + fw / 2, w.obj.y + fh / 2) + sm[1], 'puff').setDepth(890).setAlpha(0.8).setScale(0.6);
+        this.tweens.add({ targets: p, y: p.y - 46, x: p.x + 14 + Math.random() * 10, alpha: 0, scale: 1.7, duration: 3200, onComplete: () => p.destroy() });
+      }
+    }
+  }
+
+  // ---------- Dorfbewohner ----------
+  private moveFolk(dms: number, dt: number) {
+    const s = get().state;
+    if (!s) return;
+    const t = now(), talk = get().talk;
+    for (const f of this.folk.values()) {
+      const p = (f.pose = npcAt(f.id, t, this.farmObjects)), held = talk === f.id || (this.seek === f.id && f.on && Math.hypot(f.me.x - this.me.x, f.me.y - this.me.y) < 3), on = held || (p.area === this.area && !p.inside);
+      if (on !== f.on) { f.on = on; f.chase = []; f.me.setShown(on); if (on) { f.me.x = p.x; f.me.y = p.y; void f.me.dress(NPCS[f.id].look); } }
+      if (!on) { f.mark.setVisible(false); continue; }
+      const gap = Math.hypot(p.x - f.me.x, p.y - f.me.y);
+      if (held) { f.chase = []; if (!f.me.bias) { f.me.face(this.me.x - f.me.x, this.me.y - f.me.y); f.me.play('idle'); } }
+      else if (gap > 0.4 && !(p.seated && gap < 1.3) && !(f.me.bias && gap < 1.3)) {
+        // Nach einem Gespräch zügig zurück in den Tagesablauf, auf echten Wegen
+        f.me.bias = 0; f.me.lift = 0;
+        if (!f.chase.length) {
+          const at = { x: Math.floor(f.me.x), y: Math.floor(f.me.y) }, to = { x: Math.floor(p.x), y: Math.floor(p.y) }, r = gap > 1.2 && findPath(MAP_SIZE, (x, y) => this.blocked(x, y), () => 1, at, [to]);
+          f.chase = r && r.length ? r.map((e) => ({ x: e.x + 0.5, y: e.y + 0.5 })) : [{ x: p.x, y: p.y }];
+        }
+        let left = 3.4 * dt;
+        while (left > 0 && f.chase.length) { const q = f.chase[0], dx = q.x - f.me.x, dy = q.y - f.me.y, l = Math.hypot(dx, dy); if (l > 0.02) f.me.face(dx, dy); if (l <= left) { f.me.x = q.x; f.me.y = q.y; left -= l; f.chase.shift(); } else { f.me.x += (dx / l) * left; f.me.y += (dy / l) * left; left = 0; } }
+        f.me.tempo = 1; f.me.play('walk');
+      } else {
+        f.chase = []; f.me.x = p.x; f.me.y = p.y; f.me.dir = p.dir; f.me.bias = p.seated ? 0.9 : 0; f.me.lift = p.seated ? 1 : 0;
+        f.me.tempo = TEMPO[p.anim] ?? 1; f.me.play(p.anim);
+      }
+      f.me.rest(held ? undefined : p.face); f.me.update(dms);
+      const z = this.cameras.main.zoom, k = z > 2 ? 2 / z : 1;
+      f.mark.setVisible(!!f.icon && !held).setPosition(Math.round(isoX(f.me.x, f.me.y)), Math.round(isoY(f.me.x, f.me.y) - 84 - Math.abs(Math.sin(this.time.now / 380)) * 4)).setScale(k);
+    }
+  }
+  /** Zeichen über den Köpfen: unbekannt, neuer Auftrag, Auftrag kann abgegeben werden. */
+  private markFolk(s: FarmState) {
+    const errands = new Set(activeFavors(s.bonds).map((e) => e.visit)), level = levelOf(s.player.xp);
+    for (const f of this.folk.values()) {
+      const b = s.bonds[f.id], v = favorOf(f.id, b, level, s.inventory);
+      f.icon = errands.has(f.id) || v?.state === 'ready' ? 'favor_ready' : !met(b) ? 'talk' : v?.state === 'offer' ? 'favor' : '';
+      if (f.icon) f.mark.setTexture(`i_${f.icon}`);
+    }
+  }
+  private folkAt(wx: number, wy: number): Folk | null {
+    let best: Folk | null = null;
+    for (const f of this.folk.values()) { if (!f.on) continue; const dx = wx - isoX(f.me.x, f.me.y), dy = wy - isoY(f.me.x, f.me.y); if (Math.abs(dx) < 17 && dy > -66 && dy < 5 && (!best || f.me.x + f.me.y > best.me.x + best.me.y)) best = f; }
+    return best;
+  }
+  private approach(id: NpcId, travel = false) {
+    const p = npcAt(id, now(), this.farmObjects);
+    if (p.inside) { toast(`${NPCS[id].name} ${p.text}.`); return; }
+    this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.path = []; this.follow = true; this.seek = id; this.seekAt = null;
+    if (p.area !== this.area && travel) void this.travel({ to: p.area === 'farm' ? 'home' : p.area });
+  }
+  /** Geht der gesuchten Person nach, bis man voreinander steht. */
+  private seekNpc() {
+    const id = this.seek;
+    if (!id || this.me.busy || this.running) return;
+    const f = this.folk.get(id)!, name = NPCS[id].name;
+    if (!f.on) { this.seek = null; this.path = []; toast(f.pose.inside ? `${name} ist gerade ins Haus gegangen.` : `${name} ist nicht mehr hier.`); return; }
+    const x = Math.floor(f.me.x), y = Math.floor(f.me.y), far = Math.hypot(f.me.x - this.me.x, f.me.y - this.me.y), counter = this.blocked(x, y + 1) && !this.blocked(x, y + 2) && this.occ.get(key(x, y + 1))?.kind !== 'bench';
+    const start = () => { this.path = []; this.seek = null; this.me.face(f.me.x - this.me.x, f.me.y - this.me.y); this.me.play('idle'); sfx('talk'); set({ talk: id, hover: null }); };
+    if (far < 1.35 && !counter) { start(); return; }
+    if (this.seekAt && Math.abs(this.seekAt.x - x) + Math.abs(this.seekAt.y - y) < 1) { if (!this.path.length) start(); return; }
+    this.standUp(); this.seekAt = { x, y };
+    let goals: Pt[] = [];
+    if (counter) { for (let i = -1; i < 2; i++) if (!this.blocked(x + i, y + 2)) goals.push({ x: x + i, y: y + 2 }); }
+    else for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((i || j) && !this.blocked(x + i, y + j)) goals.push({ x: x + i, y: y + j });
+    // Nicht dorthin stellen, wo schon jemand steht
+    const free = goals.filter((g) => ![...this.folk.values()].some((o) => o.on && o.id !== id && Math.hypot(o.me.x - g.x - 0.5, o.me.y - g.y - 0.5) < 0.7));
+    if (free.length) goals = free;
+    const at = { x: Math.floor(this.me.x), y: Math.floor(this.me.y) }, r = goals.some((g) => g.x === at.x && g.y === at.y) ? [] : findPath(MAP_SIZE, (a, b) => this.blocked(a, b), () => 1, at, goals);
+    if (!r) { this.seek = null; toast(`Zu ${name} komme ich gerade nicht hin.`, { bad: true }); return; }
+    this.path = r.map((e) => ({ x: e.x + 0.5, y: e.y + 0.5 }));
+  }
+  /** Was man an einer Haustür erfährt. */
+  private knock(kind: string) {
+    if (!isPlace(kind)) return;
+    const { npc, door, name } = PLACES[kind], p = npcAt(npc, now(), this.farmObjects), n = NPCS[npc].name, here = p.inside && Math.hypot(p.x - door.x - 0.5, p.y - door.y - 0.5) < 0.5;
+    toast(here ? `${name}: ${n} ${p.text} und kommt gegen ${hhmm(outAgain(npc, now()))} Uhr heraus.` : `${name}: Niemand macht auf. ${n} ${p.text}.`);
+  }
+
+  // ---------- Gebiete ----------
+  private checkGate() {
+    const e = leaving(this.me.x, this.me.y, this.area); if (!e) return;
+    this.exit = e;
+    if (this.locked(e.to)) { const { inner } = gate(e); this.path = [{ x: inner.x + 0.5, y: inner.y + 0.5 }]; const { arrive } = gate(e); this.me.x = arrive.x; this.me.y = arrive.y; this.jobs = []; toast(`${areaName(e.to)} öffnet sich ab Stufe ${this.locked(e.to)}.`, { icon: 'lock' }); return; }
+    void this.travel({ to: e.to === 'farm' ? 'home' : e.to });
+  }
+  /** Nötige Stufe, falls das Gebiet noch verschlossen ist */
+  private locked(a: Area) { const need = a === 'farm' ? 1 : AREAS[a].level; return levelOf(get().state!.player.xp) < need ? need : 0; }
+  private async travel(to: Goto) {
+    const v = get().visit;
+    if (this.moving || (to.to === 'visit' ? v?.id === to.id : to.to === 'home' ? this.home : this.area === to.to)) return;
+    this.moving = true; this.dropLine(); this.standUp(); this.path = []; this.jobs = []; this.hoverPointer = null; set({ card: null });
+    const cam = this.cameras.main, dark = new Promise<void>((r) => { cam.once('camerafadeoutcomplete', () => r()); cam.fadeOut(240, 43, 31, 58); });
+    const [e] = await Promise.all([enterWorld(to), dark]);
+    if (!this.scene.isActive()) return;
+    if (e) this.arrive(e);
+    else { this.seek = null; if (leaving(this.me.x, this.me.y, this.area)) { const { arrive } = gate(this.exit); this.me.x = arrive.x; this.me.y = arrive.y; } this.unstick(); this.moving = false; }
+    cam.fadeIn(260, 43, 31, 58);
+  }
+  /** Betritt das aktuelle Gebiet auf dem Server neu: beim Start und nach einer Unterbrechung. */
+  private async rejoin() {
+    const v = get().visit, to: Goto = v ? { to: 'visit', id: v.id, back: true } : { to: this.area === 'farm' ? 'home' : this.area, back: true };
+    this.moving = true; this.dropLine(); this.path = []; this.jobs = [];
+    const e = (await enterWorld(to)) ?? (v ? await enterWorld({ to: 'home' }) : this.area === 'sea' ? await enterWorld({ to: 'beach' }) : undefined);
+    if (!this.scene.isActive()) return;
+    if (e) this.arrive(e, true); else if (get().online) this.time.delayedCall(2500, () => { if (get().online && this.moving) void this.rejoin(); });
+  }
+  private arrive(e: Entered, quiet = false) {
+    const farm = e.area === 'farm', same = quiet && e.area === this.area && e.visit?.id === get().visit?.id, cam = this.cameras.main;
+    for (const id of [...this.mates.keys()]) this.dropMate(id);
+    this.standUp(); this.area = e.area; set({ area: e.area, visit: e.visit, hover: null, ...(same ? {} : { tool: 'hand' as const, deco: null, selected: null }) });
+    if (!same) {
+      for (const f of this.folk.values()) { f.on = false; f.chase = []; f.me.setShown(false); f.mark.setVisible(false); }
+      this.occ = occupancy(this.objects); this.buildForest(); this.sync(true); this.drawGrid();
+    }
+    if (!same || Math.hypot(e.x - this.me.x, e.y - this.me.y) > 0.3) { this.me.x = e.x; this.me.y = e.y; this.follow = true; cam.centerOn(isoX(e.x, e.y), isoY(e.x, e.y) - 24); }
+    this.unstick(); this.sent = null; this.moving = false;
+    for (const p of peers.values()) this.addMate(p);
+    if (quiet) return;
+    // Ein paar Schritte hinein, auf ein Fleckchen, auf dem noch niemand steht
+    const hello = () => toast(e.visit ? `Zu Besuch bei ${e.visit.name}` : farm ? 'Deine Farm' : areaName(e.area), { icon: e.area === 'farm' ? 'home' : AREAS[e.area].icon });
+    // Vom Boot oder an Bord: ein freies Plätzchen gleich daneben
+    if (!EXITS[e.area].some((x) => { const { arrive } = gate(x); return Math.hypot(arrive.x - e.x, arrive.y - e.y) < 5; })) {
+      const free = [[0, 0], [1, 0], [-1, 0], [0, 1], [2, 0], [1, 1]].map(([a, b]) => ({ x: e.x + a, y: e.y + b })).filter((p) => !this.solid(p.x, p.y) && ![...peers.values()].some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 0.8));
+      // Zufällig, weil beim Anlegen alle im selben Moment aussteigen
+      if (free.length) this.path = [free[Math.floor(Math.random() * free.length)]]; hello(); return;
+    }
+    const near = EXITS[e.area].map((x) => ({ g: gate(x), side: x.side })).sort((p, q) => Math.hypot(p.g.arrive.x - e.x, p.g.arrive.y - e.y) - Math.hypot(q.g.arrive.x - e.x, q.g.arrive.y - e.y))[0], { inner } = near.g, taken = (p: Pt) => [...peers.values()].some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 0.8), up = near.side === 'n' || near.side === 's', s = near.side === 'n' || near.side === 'w' ? 1 : -1;
+    const spots = [2, 1, 3].flatMap((d) => [0, -1, 1].map((i) => ({ x: inner.x + 0.5 + (up ? i : s * (d - 1)), y: inner.y + 0.5 + (up ? s * (d - 1) : i) }))).filter((p) => !this.solid(p.x, p.y));
+    if (!this.blocked(inner.x, inner.y) && spots.length) this.path = [spots.find((p) => !taken(p)) ?? spots[0]];
+    hello();
+  }
+
+  // ---------- Mitspieler ----------
+  private isFriend(id: string) { return !!get().social?.friends.some((f) => f.id === id); }
+  /** Mimik zeigen, auch bei den anderen. */
+  private feel(face: Face, ms: number) { this.me.feel(face, ms); sendMood(face, ms); }
+  /** Meldet die eigene Stelle, wenn sich etwas geändert hat. */
+  private report(force = false) {
+    if (this.moving) return;
+    const { x, y, dir } = this.me, m: Move = { x, y, dir, anim: this.seat ? 'sit' : this.me.current === 'sit' ? 'idle' : this.me.current }, l = this.sent;
+    if (l && l.x === x && l.y === y && (force || (l.dir === dir && l.anim === m.anim))) return;
+    this.sent = m; sendMove(m);
+  }
+  private putBack(p: Pt) { if (this.moving) return; this.seat = null; this.me.bias = this.me.lift = 0; this.me.x = p.x; this.me.y = p.y; this.path = []; this.jobs = []; this.seek = null; this.sent = null; this.unstick(); }
+  private unstick() { if (!this.solid(this.me.x, this.me.y)) return; const p = this.freeNear(this.me.x, this.me.y); if (p) { this.me.x = p.x + 0.5; this.me.y = p.y + 0.5; this.path = []; } }
+  private addMate(p: Peer) {
+    if (this.mates.has(p.id)) return;
+    const me = new AvatarSprite(this, p.name, true), { x, y, dir, anim } = p;
+    me.x = x; me.y = y; me.dir = dir; me.setScaleFor(this.cameras.main.zoom); me.tint(this.isFriend(p.id) ? FRIEND : OTHER);
+    this.mates.set(p.id, { id: p.id, name: p.name, me, trail: [{ x, y, dir, anim, t: 0 }] });
+    // Nacheinander anziehen, damit ein volles Dorf nicht ruckelt
+    this.wardrobe = this.wardrobe.then(() => (this.mates.get(p.id)?.me === me ? me.dress(p.avatar) : undefined)).catch(() => undefined);
+  }
+  private dropMate(id: string) { const m = this.mates.get(id); if (!m) return; this.bubbles = this.bubbles.filter((b) => b.who !== m.me || (b.box.destroy(), false)); m.me.destroy(); this.mates.delete(id); }
+  private trace(id: string, p: Move, t: number) {
+    const m = this.mates.get(id); if (!m) return;
+    const l = m.trail[m.trail.length - 1];
+    if (t - l.t > 160) m.trail.push({ ...l, t: t - 100 }); // stand eine Weile still
+    m.trail.push({ ...p, t }); if (m.trail.length > 40) m.trail.shift();
+  }
+  private moveMates(dms: number) {
+    const t = performance.now() - LAG;
+    for (const { me, trail } of this.mates.values()) {
+      while (trail.length > 1 && trail[1].t <= t) trail.shift();
+      const a = trail[0], b = trail[1], k = b ? Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t))) : 0, far = b && Math.hypot(b.x - a.x, b.y - a.y) > 4, s = b && k > 0 ? b : a;
+      me.x = b && !far ? a.x + (b.x - a.x) * k : a.x; me.y = b && !far ? a.y + (b.y - a.y) * k : a.y; me.dir = s.dir;
+      const sit = s.anim === 'sit'; me.bias = sit ? 0.9 : 0; me.lift = sit ? 1 : 0; me.play(s.anim); me.update(dms);
+    }
+    for (const b of this.bubbles) { const k = 1 / this.cameras.main.zoom; b.box.setPosition(Math.round(isoX(b.who.x, b.who.y)), Math.round(isoY(b.who.x, b.who.y) - 72 - b.who.lift - 24 * k)).setScale(k); }
+    this.bubbles = this.bubbles.filter((b) => b.until > this.time.now || (b.box.destroy(), false));
+  }
+  private mateAt(wx: number, wy: number): Mate | null {
+    let best: Mate | null = null;
+    for (const m of this.mates.values()) { const dx = wx - isoX(m.me.x, m.me.y), dy = wy - isoY(m.me.x, m.me.y); if (Math.abs(dx) < 15 && dy > -66 && dy < 5 && (!best || m.me.x + m.me.y > best.me.x + best.me.y)) best = m; }
+    return best;
+  }
+  /** Sprechblase über einer Figur. */
+  private say(who: AvatarSprite, text: string) {
+    this.bubbles = this.bubbles.filter((b) => b.who !== who || (b.box.destroy(), false));
+    const t = this.add.text(0, 0, text, { fontFamily: '"Jersey 10"', fontSize: '44px', color: '#4a2c2a', wordWrap: { width: 460, useAdvancedWrap: true }, align: 'center' }).setScale(0.5).setOrigin(0.5, 1), w = Math.ceil(t.displayWidth / 2) + 10, h = Math.ceil(t.displayHeight) + 8, g = this.add.graphics();
+    g.fillStyle(0x4a2c2a).fillRect(-w - 3, -h - 8, w * 2 + 6, h).fillRect(-w, -h - 11, w * 2, h + 6).fillRect(-6, -6, 12, 6).fillRect(-3, 0, 6, 3);
+    g.fillStyle(0xfffaf0).fillRect(-w, -h - 8, w * 2, h).fillRect(-3, -8, 6, 6);
+    this.bubbles.push({ who, box: this.add.container(0, 0, [g, t.setY(-12)]).setDepth(DEPTH.ui + 2), h, until: this.time.now + 3500 + text.length * 55 });
+  }
+  /** Bei Freunden darf man trockene Felder gießen. */
+  private canHelp(x: number, y: number) { const v = get().visit, p = this.plots[key(x, y)]; return !!v && this.area === 'farm' && !!p?.crop && !isRipe(p, now()) && !isWet(p, now()) && this.isFriend(v.id); }
+  private helpAt(x: number, y: number) {
+    const goals: Pt[] = [];
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((i || j) && !this.blocked(x + i, y + j)) goals.push({ x: x + i, y: y + j });
+    this.follow = true;
+    this.jobs.push({ goals: goals.length ? goals : [{ x, y }], face: { x, y }, mark: { x, y }, run: async () => {
+      if (!this.canHelp(x, y)) return;
+      const anim = this.me.perform('water'); this.time.delayedCall(250, () => { sfx('water'); this.splash(x, y); });
+      const [ok] = await Promise.all([help(x, y), anim]); if (ok) this.feel('laugh', 2000); return ok;
+    } });
+  }
+
+  // ---------- Bewegung ----------
+  private solid(x: number, y: number) { return this.blocked(Math.floor(x), Math.floor(y)); }
+  private freeNear(x: number, y: number): Pt | null {
+    let best: Pt | null = null, bd = 1e9;
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const a = Math.floor(x) + i, b = Math.floor(y) + j, d = i * i + j * j; if (d < bd && !this.blocked(a, b)) { bd = d; best = { x: a, y: b }; } }
+    return best;
+  }
+  private standUp() { if (!this.seat) return; this.me.x = this.seat.x; this.me.y = this.seat.y; this.me.bias = 0; this.me.lift = 0; this.seat = null; this.me.play('idle'); }
+  private walkTo(p: Pt): boolean {
+    this.standUp();
+    const at = { x: Math.floor(this.me.x), y: Math.floor(this.me.y) }, plots = this.plots;
+    const r = findPath(MAP_SIZE, (x, y) => this.blocked(x, y), (x, y) => (plots[key(x, y)] ? 2.2 : isPath(this.occ.get(key(x, y))?.kind ?? 'house') ? 0.85 : 1), at, [p]);
+    if (!r) return false;
+    this.path = r.map((e) => ({ x: e.x + 0.5, y: e.y + 0.5 }));
+    if (!r.length) this.path = [{ x: p.x + 0.5, y: p.y + 0.5 }];
+    return true;
+  }
+  private move(dt: number) {
+    if (this.me.busy) return;
+    const typing = document.activeElement instanceof HTMLInputElement, k = this.keys, d = (...n: string[]) => (!typing && n.some((e) => k[e].isDown) ? 1 : 0);
+    const h = d('D', 'RIGHT') - d('A', 'LEFT'), v = d('S', 'DOWN') - d('W', 'UP');
+    if ((h || v) && !get().panel && !get().phone && !get().talk) {
+      this.dropLine(); this.standUp(); this.seek = null; this.path = []; this.jobs = []; this.follow = true;
+      let dx = v + h, dy = v - h; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+      const sp = SPEED * dt, R = RADIUS, free = (x: number, y: number) => ![[-R, -R], [R, -R], [-R, R], [R, R]].some(([a, b]) => this.solid(x + a, y + b));
+      if (free(this.me.x + dx * sp, this.me.y)) this.me.x += dx * sp;
+      if (free(this.me.x, this.me.y + dy * sp)) this.me.y += dy * sp;
+      this.me.face(dx, dy); this.me.play('walk'); return;
+    }
+    if (this.path.length) {
+      this.dropLine(); let left = SPEED * dt;
+      while (left > 0 && this.path.length) {
+        const p = this.path[0], dx = p.x - this.me.x, dy = p.y - this.me.y, l = Math.hypot(dx, dy);
+        if (l > 0.02) this.me.face(dx, dy);
+        if (l <= left) { this.me.x = p.x; this.me.y = p.y; left -= l; this.path.shift(); } else { this.me.x += (dx / l) * left; this.me.y += (dy / l) * left; left = 0; }
+      }
+      this.me.play('walk');
+    } else this.me.play(this.seat ? 'sit' : this.line ? 'fish' : 'idle');
+  }
+  /** Arbeitet die Warteschlange ab: hingehen, hinschauen, handeln. */
+  private work() {
+    if (this.running || this.path.length || this.me.busy || !this.jobs.length) return;
+    const j = this.jobs[0], at = { x: Math.floor(this.me.x), y: Math.floor(this.me.y) };
+    if (!this.seat && j.goals.some((g) => g.x === at.x && g.y === at.y)) {
+      this.running = true;
+      if (j.face) this.me.face(j.face.x + 0.5 - this.me.x, j.face.y + 0.5 - this.me.y);
+      void Promise.resolve(j.run()).then((ok) => { this.running = false; if (this.jobs[0] === j) this.jobs.shift(); if (ok === false) this.jobs = []; });
+      return;
+    }
+    this.standUp();
+    let best: Pt[] | null = null;
+    const r = findPath(MAP_SIZE, (x, y) => this.blocked(x, y), (x, y) => (this.plots[key(x, y)] ? 1.6 : 1), { x: Math.floor(this.me.x), y: Math.floor(this.me.y) }, j.goals);
+    if (r) best = r;
+    if (!best) { this.jobs.shift(); toast('Da komme ich nicht hin.', { bad: true }); return; }
+    this.path = (best.length ? best : [at]).map((e) => ({ x: e.x + 0.5, y: e.y + 0.5 }));
+  }
+  private wave() { if (this.me.busy) return; this.standUp(); this.path = []; this.jobs = []; if (this.me.dir > 3) this.me.dir = 1; this.feel('laugh', 2000); void this.me.perform('wave', 3); }
+
+  // ---------- Angeln ----------
+  private isWater(t: Pt) { return !!WATERS[this.area] && (this.area !== 'farm' || get().tool === 'hand') && terrainAt(t.x, t.y, this.area, this.land) === 'water' && !['jetty', 'cutter', 'ship'].includes(this.occ.get(key(t.x, t.y))?.kind ?? ''); }
+  /** Sucht die nächste Stelle am Ufer oder Steg und wirft dort aus. */
+  private fishAt(t: Pt) {
+    if (!met(get().state!.bonds.ben)) { toast('Dafür brauchst du eine Angel. Ben im Dorf leiht dir eine.', { icon: 'fish' }); return; }
+    let best: { w: Pt; goals: Pt[] } | null = null, bd = 1e9;
+    for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) {
+      const w = { x: t.x + i, y: t.y + j }, d = i * i + j * j; if (d >= bd || !this.isWater(w) || this.occ.has(key(w.x, w.y))) continue;
+      const goals: Pt[] = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if ((a || b) && !this.blocked(w.x + a, w.y + b)) goals.push({ x: w.x + a, y: w.y + b });
+      if (goals.length) { best = { w, goals }; bd = d; }
+    }
+    if (!best) return;
+    const { w, goals } = best; this.follow = true; this.path = [];
+    this.jobs = [{ goals, face: w, mark: w, run: async () => {
+      await this.me.perform('use'); sfx('water');
+      if (await send({ type: 'cast', area: this.area, ...w }) && !this.moving) { this.line = { until: null, busy: false }; set({ fishing: 'wait' }); }
+    } }];
+  }
+  private dropLine() { if (!this.line) return; this.line = null; this.rings.clear(); set({ fishing: null }); }
+  /** Den Biss meldet der Server erst, wenn es so weit ist. */
+  private bite(ms: number) { const l = this.line; if (!l || l.until !== null) return; const a = (this.me.dir * Math.PI) / 4; l.until = performance.now() + ms; set({ fishing: 'bite' }); sfx('bite'); this.feel('surprised', 1500); this.splash(this.me.x + Math.cos(a) * 0.8 - 0.5, this.me.y + Math.sin(a) * 0.8 - 0.5); }
+  private fishing() {
+    const l = this.line; if (!l) return;
+    const hit = l.until !== null, a = (this.me.dir * Math.PI) / 4, x = this.me.x + Math.cos(a) * 0.8, y = this.me.y + Math.sin(a) * 0.8, sx = isoX(x, y), sy = isoY(x, y), p = (this.time.now % (hit ? 420 : 1700)) / (hit ? 420 : 1700);
+    this.rings.clear();
+    // Im Winter wird durch ein Eisloch geangelt
+    if (this.season === 'winter' && this.area !== 'beach' && this.area !== 'sea') this.rings.fillStyle(0xe8f4fa).fillEllipse(sx, sy, 34, 17).fillStyle(0x2f5f8a).fillEllipse(sx, sy + 1, 28, 13);
+    this.rings.lineStyle(1, 0xffffff, (1 - p) * (hit ? 0.95 : 0.55)).strokeEllipse(sx, sy, 6 + p * (hit ? 34 : 18), 3 + p * (hit ? 17 : 9));
+    if (l.until !== null && performance.now() > l.until + FISH_LAG + 100) void this.reel();
+  }
+  private async reel() {
+    const l = this.line; if (!l || l.busy) return;
+    l.busy = true; const r = (await send({ type: 'reel' }))?.caught; this.dropLine();
+    if (!r) return;
+    void this.me.perform('use'); sfx(r.fish ? 'harvest' : 'water'); this.feel(r.fish ? 'laugh' : 'sad', 2500); if (r.fish && this.me.dir > 2) this.me.dir = 1;
+    toast(r.fish ? `${itemName(r.fish)} gefangen!${r.first ? ' Das ist deine erste Begegnung mit dieser Art.' : ''}` : { early: 'Zu früh gezogen. Warte, bis der Schwimmer taucht.', late: 'Zu spät, der Fisch ist weg.', full: 'Dein Lager ist voll. Der Fisch darf wieder schwimmen.', ok: '' }[r.why], { icon: r.fish ?? 'fish' });
+  }
+
+  // ---------- Werkzeuge ----------
+  private actionAt(x: number, y: number): Action | null {
+    if (!this.home) return null;
+    const { tool, seed } = get(), p = this.plots[key(x, y)];
+    switch (tool) {
+      case 'hoe': return { type: 'till', x, y };
+      case 'seeds': return { type: 'plant', x, y, crop: seed };
+      case 'can': return { type: 'water', x, y };
+      case 'sickle': return { type: p?.crop ? 'harvest' : 'clear', x, y };
+      case 'basket': return { type: 'harvest', x, y, area: true };
+      case 'hand': return p?.crop ? { type: 'harvest', x, y } : null;
+      default: return null;
+    }
+  }
+  /** Prüft mit denselben Regeln wie der Server, ob eine Aktion möglich ist. */
+  private check(a: Action | null): string | null {
+    if (!a) return '';
+    try { applyAction(get().state!, a, now(), () => 'x'); return null; } catch (e) { return e instanceof RuleError ? e.message : 'Das geht gerade nicht.'; }
+  }
+  private enqueue(x: number, y: number) {
+    const a = this.actionAt(x, y);
+    if (!a || this.jobs.length > 60 || this.jobs.some((j) => j.mark?.x === x && j.mark?.y === y)) return;
+    const goals: Pt[] = [];
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((i || j) && !this.blocked(x + i, y + j)) goals.push({ x: x + i, y: y + j });
+    this.follow = true;
+    this.jobs.push({
+      goals: goals.length ? goals : [{ x, y }], face: { x, y }, mark: { x, y },
+      run: async () => {
+        if (this.check(a)) return;
+        const [anim, s] = ({ till: ['hoe', 'hoe'], water: ['water', 'water'], harvest: ['harvest', 'harvest'], clear: ['harvest', 'hoe'], plant: ['use', 'plant'] } as const)[a.type as 'till' | 'water' | 'harvest' | 'clear' | 'plant'];
+        const done = this.me.perform(anim);
+        this.time.delayedCall(anim === 'use' ? 90 : 250, () => { sfx(s); if (a.type === 'water') this.splash(x, y); });
+        const [ok] = await Promise.all([act(a), done]);
+        if (!ok) this.feel('sad', 2500); else if (a.type === 'harvest') this.feel('laugh', 2200);
+        // Nach dem letzten Auftrag zur Kamera drehen, damit man die Mimik sieht.
+        if ((!ok || a.type === 'harvest') && this.jobs.length <= 1 && this.me.dir > 2) this.me.dir = 1;
+        return ok;
+      },
+    });
+  }
+  /** Auf fremden Farmen darf man sich nur hinsetzen. */
+  private usable(o: FarmObject) { const u = objectDef(o.kind).use; return !!u && (o.kind !== 'find' || this.full(o.id)) && (u === 'sit' || this.area !== 'farm' || this.home); }
+  private useObject(o: FarmObject) {
+    const use = objectDef(o.kind).use!, [w, h] = footprint(o.kind, o.rot), goals: Pt[] = [];
+    this.seek = null;
+    if (use === 'door') { if (isPlace(o.kind)) { const { door } = PLACES[o.kind]; this.path = []; this.jobs = [{ goals: [door], face: { x: door.x, y: door.y - 1 }, run: async () => { await this.me.perform('use'); sfx('click'); this.knock(o.kind); } }]; } return; }
+    for (let i = -1; i <= w; i++) for (let j = -1; j <= h; j++) if ((i === -1 || j === -1 || i === w || j === h) && !this.blocked(o.x + i, o.y + j)) goals.push({ x: o.x + i, y: o.y + j });
+    if (use === 'gather') { this.gather(o, goals); return; }
+    const front = goals.filter((g) => (use === 'sit' && o.rot % 2 ? g.x === o.x + w : g.y === o.y + h) && (use === 'sit' || Math.abs(g.x + 0.5 - o.x - w / 2) < 1.6));
+    this.path = [];
+    this.jobs = [{
+      goals: front.length ? front : goals, face: { x: o.x + w / 2 - 0.5, y: o.y + h / 2 - 0.5 },
+      run: async () => {
+        if (use === 'sit') {
+          this.seat = { x: this.me.x, y: this.me.y };
+          const along = o.rot % 2 ? this.me.y - o.y : this.me.x - o.x, u = Math.max(0.55, Math.min(1.45, along));
+          if (o.rot % 2) { this.me.x = o.x + 0.52; this.me.y = o.y + u; this.me.dir = 0; } else { this.me.x = o.x + u; this.me.y = o.y + 0.52; this.me.dir = 2; }
+          this.me.bias = 0.9; this.me.lift = 1; return;
+        }
+        await this.me.perform('use');
+        sfx('click');
+        if (use === 'tasks') set({ phone: 'tasks' }); else if (use === 'sign') set({ phone: 'map' }); else set({ panel: use, building: use === 'stable' || use === 'work' ? o.id : null, ...(use === 'shop' ? { shopTab: 'sell' as const } : {}) });
+      },
+    }];
+  }
+  private gather(o: FarmObject, goals: Pt[]) {
+    if (!isNode(o.kind)) return;
+    const a: Action = { type: 'gather', node: o.id }, def = nodeDef(o.kind), why = this.check(a);
+    if (why) { toast(this.nodeTip(o) || why, { bad: true }); return; }
+    this.path = []; this.follow = true;
+    this.jobs = [{ goals, face: { x: o.x, y: o.y }, mark: { x: o.x, y: o.y }, run: async () => {
+      const anim = this.me.perform(def.anim, def.anim === 'hammer' ? 2 : 1); this.time.delayedCall(260, () => sfx(def.anim === 'hammer' ? 'hoe' : 'harvest'));
+      await anim; const ok = await act(a); this.feel(ok ? 'laugh' : 'sad', 1800); if (this.me.dir > 2) this.me.dir = 1; return ok;
+    } }];
+  }
+  /** Was es an einer Sammelstelle zu holen gibt oder wann wieder. */
+  private nodeTip(o: FarmObject) {
+    if (!isNode(o.kind)) return '';
+    const s = nodeState(o.id, get().state!.player.life.gathered, now());
+    return s.ready ? nodeDef(o.kind).verb : s.why === 'season' ? seasonHint(o.kind) : `Wieder da in ${duration(s.at - now())}`;
+  }
+  /** Oberstes Objekt unter dem Zeiger, pixelgenau. */
+  private objectAt(wx: number, wy: number, pick: (o: FarmObject) => boolean): FarmObject | null {
+    let best: FarmObject | null = null, bd = -1e9;
+    for (const v of this.views.values()) {
+      if (!pick(v.obj) || !v.imgs[0].visible) continue;
+      const n = v.sig.split(':')[0], f = this.atlas.frames[n], [w, h] = footprint(v.obj.kind, v.obj.rot), path = isPath(v.obj.kind), cx = path ? v.obj.x : v.obj.x + w / 2, cy = path ? v.obj.y : v.obj.y + h / 2;
+      const px = Math.floor(wx - isoX(cx, cy) + f[4]), py = Math.floor(wy - isoY(cx, cy) + f[5]), d = path ? -500 : v.obj.x + v.obj.y + (w + h) / 2;
+      if (px < 0 || py < 0 || px >= f[2] || py >= f[3] || d < bd || !this.textures.getPixelAlpha(px, py, 'world', n)) continue;
+      best = v.obj; bd = d;
+    }
+    return best;
+  }
+
+  // ---------- Eingabe ----------
+  private setupInput() {
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT', false) as typeof this.keys;
+    this.input.addPointer(1);
+    this.input.mouse?.disableContextMenu();
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      if (this.input.pointer1.isDown && this.input.pointer2.isDown) { this.press = null; this.pinch = this.pinchDist(); return; }
+      if (p.rightButtonDown()) { if (get().deco) set({ deco: null }); this.press = null; return; }
+      const t = this.tileAt(p), a = this.actionAt(t.x, t.y), paint = get().tool !== 'hand' && get().tool !== 'deco' && a && this.check(a) === null;
+      this.press = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY, mode: paint ? 'paint' : 'tap', type: a?.type };
+      if (paint) { if (!this.running && this.jobs.length === 0) this.path = []; this.enqueue(t.x, t.y); }
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.pinch && this.input.pointer1.isDown && this.input.pointer2.isDown) { const d = this.pinchDist(); if (d / this.pinch > 1.35) { this.zoomBy(1); this.pinch = d; } else if (d / this.pinch < 0.74) { this.zoomBy(-1); this.pinch = d; } return; }
+      const q = this.press;
+      if (q && p.isDown) {
+        if (q.mode === 'paint') {
+          // Zwischen zwei Mausmeldungen können mehrere Kacheln liegen: den Strich lückenlos abgehen.
+          const n = Math.max(1, Math.ceil(Phaser.Math.Distance.Between(q.x, q.y, p.x, p.y) / 12)), from = { x: q.x, y: q.y };
+          for (let i = 1; i <= n; i++) { const t = this.tileAt({ x: from.x + (p.x - from.x) * i / n, y: from.y + (p.y - from.y) * i / n }), a = this.actionAt(t.x, t.y); if (a?.type === q.type && a && this.check(a) === null) this.enqueue(t.x, t.y); }
+          q.x = p.x; q.y = p.y;
+        }
+        else if (q.mode === 'pan' || Math.hypot(p.x - q.x, p.y - q.y) > 9) { q.mode = 'pan'; this.follow = false; const c = this.cameras.main; c.setScroll(q.sx - (p.x - q.x) / c.zoom, q.sy - (p.y - q.y) / c.zoom); this.clampCam(); }
+      }
+      if (!p.wasTouch || q?.mode === 'paint') this.hoverPointer = p;
+      this.drawHover();
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (!this.input.pointer2.isDown) this.pinch = 0; const q = this.press; this.press = null; if (q?.mode === 'tap') this.tap(p); });
+    this.input.on('gameout', () => { this.hoverPointer = null; this.drawHover(); });
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { if (this.time.now - this.wheelAt > 180) { this.wheelAt = this.time.now; this.zoomBy(dy < 0 ? 1 : -1); } });
+    const kb = this.input.keyboard!, tools = ['hand', 'hoe', 'seeds', 'can', 'sickle', 'basket', 'deco'] as const;
+    kb.on('keydown', (e: KeyboardEvent) => {
+      if (document.activeElement instanceof HTMLInputElement || get().panel || get().phone || get().talk || e.repeat) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= 7 && this.home) set({ tool: tools[n - 1], deco: null, selected: null });
+      else if (e.key === 'q' || e.key === 'Q') this.wave();
+      else if (e.key === 'r' || e.key === 'R') { const d = get().deco; if (d && (objectDef(d.kind).rots ?? 1) > 1) set({ deco: { ...d, rot: (d.rot + 1) % 2 } }); }
+      else if (e.key === ' ' || e.key === 'e' || e.key === 'E') this.useFront();
+    });
+  }
+  private hoverPointer: Phaser.Input.Pointer | null = null; private wheelAt = 0;
+  private pinchDist() { const a = this.input.pointer1, b = this.input.pointer2; return Math.hypot(a.x - b.x, a.y - b.y); }
+  private zoomBy(d: number) { setSettings({ zoom: Math.max(1, Math.min(4, get().settings.zoom + d)) }); }
+  private applyZoom() { const c = this.cameras.main, m = { x: c.midPoint.x, y: c.midPoint.y }; c.setZoom(get().settings.zoom); c.centerOn(m.x, m.y); this.me.setScaleFor(c.zoom); for (const f of this.folk.values()) f.me.setScaleFor(c.zoom); for (const m of this.mates.values()) m.me.setScaleFor(c.zoom); }
+  private clampCam() { const c = this.cameras.main, m = { x: c.scrollX + c.width / 2, y: c.scrollY + c.height / 2 }, t = toTile(m.x, m.y), k = (v: number, max: number) => Math.max(BORDER, Math.min(max - BORDER, v)), x = k(t.x, this.wide), y = k(t.y, SIZE); if (x !== t.x || y !== t.y) c.centerOn(isoX(x, y), isoY(x, y)); }
+  private tileAt(p: Pt): Pt { const w = this.cameras.main.getWorldPoint(p.x, p.y), t = toTile(w.x, w.y); return { x: Math.floor(t.x), y: Math.floor(t.y) }; }
+  /** Werkzeug auf die Kachel vor der Figur anwenden (Tastatur). */
+  private useFront() {
+    if (this.line) { void this.reel(); return; }
+    if (this.me.busy || this.running) return;
+    const near = [...this.folk.values()].filter((f) => f.on).map((f) => ({ f, d: Math.hypot(f.me.x - this.me.x, f.me.y - this.me.y) })).filter((e) => e.d < 2.3).sort((p, q) => p.d - q.d)[0];
+    if (near && get().tool === 'hand') { this.approach(near.f.id); return; }
+    const a = (this.me.dir * Math.PI) / 4, x = Math.floor(this.me.x + Math.cos(a) * 0.95), y = Math.floor(this.me.y + Math.sin(a) * 0.95), o = this.occ.get(key(x, y));
+    if (get().tool === 'hand' && o && this.usable(o)) { this.useObject(o); return; }
+    if (this.canHelp(x, y)) { this.helpAt(x, y); return; }
+    if (this.isWater({ x, y })) { this.fishAt({ x, y }); return; }
+    const c = this.actionAt(x, y), why = this.check(c);
+    if (why === null) this.enqueue(x, y); else if (why) toast(why, { bad: true });
+  }
+  private tap(p: Phaser.Input.Pointer) {
+    const s = get(), w = this.cameras.main.getWorldPoint(p.x, p.y), t = this.tileAt(p);
+    if (s.talk || this.moving) return;
+    if (this.line) { void this.reel(); return; }
+    const who = s.tool === 'hand' ? this.folkAt(w.x, w.y) : null, mate = s.tool === 'hand' ? this.mateAt(w.x, w.y) : null;
+    if (mate && !(who && who.me.x + who.me.y > mate.me.x + mate.me.y)) { sfx('click'); set({ card: mate.id, hover: null }); return; }
+    if (who) { this.approach(who.id); return; }
+    const pet = s.tool === 'hand' && this.home ? this.herd.at(w.x, w.y) : null, stable = pet && this.objects[pet.a.home];
+    if (stable) { sfx('click'); this.useObject(stable); return; }
+    this.seek = null;
+    const road = this.onRoad(t); if (road) { this.jobs = []; this.follow = true; this.walkTo(gate(road).edge); return; }
+    if (s.tool === 'deco') {
+      if (s.deco) { this.placeDeco(t, p.wasTouch); return; }
+      const o = this.objectAt(w.x, w.y, (e) => e.kind !== 'marker');
+      set({ selected: o?.id ?? null }); if (o) sfx('click');
+      return;
+    }
+    if (this.canHelp(t.x, t.y)) { this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.path = []; this.helpAt(t.x, t.y); return; }
+    const o = this.objectAt(w.x, w.y, (e) => this.usable(e));
+    if (o && s.tool === 'hand') { this.useObject(o); return; }
+    if (this.isWater(t)) { this.fishAt(t); return; }
+    const a = this.actionAt(t.x, t.y), why = this.check(a);
+    if (why === null) { this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.path = []; this.enqueue(t.x, t.y); return; }
+    if (this.plots[key(t.x, t.y)] && s.tool !== 'hand') { toast(why, { bad: true }); return; }
+    if (o) { this.useObject(o); return; }
+    this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.follow = true;
+    if (!this.blocked(t.x, t.y)) this.walkTo(t);
+  }
+  /** Landstraße am Kartenrand: führt in ein anderes Gebiet. */
+  private onRoad(t: Pt) { return exitAt(t.x, t.y, this.area, 1); }
+  private placeDeco(t: Pt, touch: boolean) {
+    const { deco: d, state } = get(), [w, h] = footprint(d!.kind, d!.rot), x = t.x - Math.floor((w - 1) / 2), y = t.y - Math.floor((h - 1) / 2);
+    // Auf dem Touchscreen zeigt der erste Tipp die Vorschau, der zweite bestätigt
+    if (touch && !(this.ghostAt && t.x >= this.ghostAt.x && t.y >= this.ghostAt.y && t.x < this.ghostAt.x + w && t.y < this.ghostAt.y + h)) { this.ghostAt = { x, y }; this.drawHover(); toast('Tippe noch einmal, um es hier aufzustellen.'); return; }
+    const at = touch ? this.ghostAt! : { x, y }, a: Action = d!.moveId ? { type: 'move', id: d!.moveId, ...at, rot: d!.rot } : { type: 'place', kind: d!.kind, ...at, rot: d!.rot }, why = this.check(a);
+    void state;
+    if (why) { toast(why, { bad: true }); sfx('bad'); return; }
+    this.ghostAt = null;
+    void act(a).then((ok) => { if (!ok) return; sfx('place'); if (d!.moveId) set({ deco: null }); });
+  }
+
+  // ---------- Anzeige ----------
+  private diamond(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, color: number, line: number, fill: number) {
+    const q = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => new Phaser.Math.Vector2(isoX(a, b), isoY(a, b)));
+    if (fill) g.fillStyle(color, fill).fillPoints(q, true);
+    if (line) g.lineStyle(1, color, line).strokePoints(q, true, true);
+  }
+  private drawGrid() {
+    this.grid.clear(); if (!get().settings.grid) return;
+    for (let x = BORDER; x < this.wide - BORDER; x++) for (let y = BORDER; y < SIZE - BORDER; y++) if (terrainAt(x, y, this.area, this.land) === 'grass') this.diamond(this.grid, x, y, 1, 1, 0xffffff, 0.16, 0);
+  }
+  private drawHover() {
+    if (!this.mark || !this.me) return;
+    this.mark.clear(); this.ghost.forEach((g) => g.destroy()); this.ghost = [];
+    const s = get(), p = this.hoverPointer;
+    if (!s.state) return;
+    const sel = s.selected ? s.state.objects[s.selected] : null;
+    if (sel && !s.deco) { const [w, h] = footprint(sel.kind, sel.rot); this.diamond(this.mark, sel.x, sel.y, w, h, 0xfff0a8, 1, 0.3); }
+    for (const v of this.views.values()) if (v.imgs[0].isTinted) v.imgs.forEach((i) => i.clearTint());
+    if (s.deco) {
+      const [w, h] = footprint(s.deco.kind, s.deco.rot), t = p ? this.tileAt(p) : null, at = this.ghostAt ?? (t && { x: t.x - Math.floor((w - 1) / 2), y: t.y - Math.floor((h - 1) / 2) });
+      if (!at) return;
+      const ok = canPlace(s.state, s.deco.kind, at.x, at.y, s.deco.rot, s.deco.moveId);
+      this.diamond(this.mark, at.x, at.y, w, h, ok ? 0xc8ff9a : 0xff7a6a, 1, 0.35);
+      const n = this.frameOf({ ...s.deco, ...at }), path = isPath(s.deco.kind);
+      const gx = isoX(at.x + w / 2, at.y + h / 2), gy = isoY(at.x + w / 2, at.y + h / 2);
+      this.ghost = [...(s.deco.kind === 'mill' ? [this.sprite('sails.0', gx, gy).setDepth(951).setAlpha(0.75)] : []), this.sprite(n, isoX(at.x + (path ? 0 : w / 2), at.y + (path ? 0 : h / 2)), isoY(at.x + (path ? 0 : w / 2), at.y + (path ? 0 : h / 2))).setDepth(path ? DEPTH.mark : 950).setAlpha(0.75).setTint(ok ? 0xffffff : 0xff9a8a)];
+      return;
+    }
+    if (!p) { if (s.hover) set({ hover: null }); return; }
+    const t = this.tileAt(p), w = this.cameras.main.getWorldPoint(p.x, p.y);
+    const who = s.tool === 'hand' ? this.folkAt(w.x, w.y) : null;
+    if (who || (s.tool === 'hand' && (this.mateAt(w.x, w.y) || this.canHelp(t.x, t.y) || (this.isWater(t) && !this.objectAt(w.x, w.y, (e) => this.usable(e))) || this.herd.at(w.x, w.y))) || (s.tool !== 'deco' && this.onRoad(t))) { this.game.canvas.style.cursor = 'pointer'; this.updateTip(null); return; }
+    const o = s.tool === 'deco' ? this.objectAt(w.x, w.y, (e) => e.kind !== 'marker') : s.tool === 'hand' ? this.objectAt(w.x, w.y, (e) => this.usable(e)) : null;
+    if (o) this.views.get(o.id)?.imgs.forEach((i) => i.setTint(0xfff0b8));
+    else if (s.tool !== 'deco') {
+      const why = this.check(this.actionAt(t.x, t.y)), plot = this.plots[key(t.x, t.y)];
+      if (why === null) { if (s.tool === 'basket') this.diamond(this.mark, t.x - 1, t.y - 1, 3, 3, 0xc8ff9a, 0.6, 0.12); this.diamond(this.mark, t.x, t.y, 1, 1, 0xc8ff9a, 1, 0.3); }
+      else if (s.tool !== 'hand' && plot) this.diamond(this.mark, t.x, t.y, 1, 1, 0xff9a8a, 0.9, 0.15);
+      else if (!this.blocked(t.x, t.y)) this.diamond(this.mark, t.x, t.y, 1, 1, 0xffffff, 0.55, 0.08);
+    }
+    this.game.canvas.style.cursor = o || (this.plots[key(t.x, t.y)] && s.tool === 'hand') ? 'pointer' : 'default';
+    this.updateTip(o);
+  }
+  private updateTip(o?: FarmObject | null) {
+    const p = this.hoverPointer, s = get();
+    if (!p || !s.state || s.deco || this.press?.mode === 'pan') { if (s.hover) set({ hover: null }); return; }
+    const t = this.tileAt(p), plot = this.plots[key(t.x, t.y)], k = this.game.canvas.clientWidth / this.scale.width;
+    let title = '', text = '';
+    const w = this.cameras.main.getWorldPoint(p.x, p.y), who = s.tool === 'hand' ? this.folkAt(w.x, w.y) : null, mate = s.tool === 'hand' ? this.mateAt(w.x, w.y) : null;
+    if (mate) { title = mate.name; text = `Stufe ${peers.get(mate.id)?.level ?? 1}${this.isFriend(mate.id) ? ', befreundet' : ''}`; }
+    else if (who) { title = met(s.state.bonds[who.id]) ? `${NPCS[who.id].name}, ${NPCS[who.id].job}` : 'Unbekanntes Gesicht'; text = who.pose.text; }
+    else if (s.tool === 'hand' && this.herd.at(w.x, w.y)) { const { a } = this.herd.at(w.x, w.y)!, m = moodOf(a, now()), d = ANIMALS[a.kind]; title = `${a.name}, ${d.name}`; text = m.ready ? 'Hat etwas für dich' : m.food <= 0 ? 'Hat Hunger' : m.readyAt ? `Fertig in ${duration(m.readyAt - now())}` : 'Wird bald hungrig'; }
+    else if (s.tool !== 'deco' && this.onRoad(t)) { const { to } = this.onRoad(t)!; title = to === 'farm' ? 'Zu deiner Farm' : `Nach: ${areaName(to)}`; if (this.locked(to)) text = `Ab Stufe ${this.locked(to)}`; }
+    else if (!o && s.tool === 'hand' && this.isWater(t)) { title = WATERS[this.area]!; text = met(s.state.bonds.ben) ? (this.season === 'winter' && this.area !== 'beach' && this.area !== 'sea' ? 'Eisloch schlagen und angeln' : 'Angel auswerfen') : 'Ben im Dorf leiht dir eine Angel'; }
+    else if (o) { const HINT = { wardrobe: 'Kleidung wechseln', storage: 'Lager öffnen', shop: 'Kaufen und verkaufen', sit: 'Hinsetzen', tasks: 'Aufgaben ansehen', door: 'Anklopfen', stable: 'Tiere versorgen', work: this.workTip(o.id), gather: this.nodeTip(o), sign: 'Karte ansehen', fest: 'Spenden und Belohnungen', boat: 'Aufs Meer hinausfahren' }, d = objectDef(o.kind); title = d.name; text = s.tool === 'hand' && d.use ? HINT[d.use] : ''; }
+    else if (o === undefined && s.hover && !plot) return;
+    else if (plot) [title, text] = this.plotTip(plot);
+    if (!title) { if (s.hover) set({ hover: null }); return; }
+    if (s.hover?.title !== title || s.hover.text !== text || s.hover.x !== p.x * k || s.hover.y !== p.y * k) set({ hover: { x: p.x * k, y: p.y * k, title, text } });
+  }
+  private workTip(id: string) { const l = jobsAt(this.works, id), t = now(), last = l[l.length - 1]; return !last ? 'Etwas herstellen' : last.end <= t ? 'Fertig zum Abholen' : `Arbeitet noch ${duration(last.end - t)}`; }
+  private plotTip(p: Plot): [string, string] {
+    const t = now(), wet = isWet(p, t);
+    if (!p.crop) return ['Acker', wet ? 'Nass. Bereit zum Säen.' : 'Bereit zum Säen.'];
+    return [CROPS[p.crop].name, isRipe(p, t) ? 'Reif zum Ernten!' : `Reif in ${duration(ripeAt(p) - t)}${wet ? '' : this.canHelp(p.x, p.y) ? '. Antippen und gießen helfen' : ' – gießen hilft'}`];
+  }
+  private splash(x: number, y: number) {
+    for (let i = 0; i < 12; i++) {
+      const tx = isoX(x + 0.5, y + 0.5) + (Math.random() - 0.5) * 40, ty = isoY(x + 0.5, y + 0.5) + (Math.random() - 0.5) * 18, d = this.add.image(tx + (isoX(this.me.x, this.me.y) - tx) * 0.4, ty - 26, 'drop').setDepth(x + y + 1.5);
+      this.tweens.add({ targets: d, x: tx, y: ty, duration: 220 + Math.random() * 160, ease: 'Quad.in', onComplete: () => d.destroy() });
+    }
+  }
+  private showGains(gains: Gain[]) {
+    gains.forEach((g, n) => {
+      const f = g.npc && this.folk.get(g.npc);
+      if (g.npc && !f?.on) return;
+      const who = f ? f.me : this.me, bx = g.x === undefined ? isoX(who.x, who.y) : isoX(g.x + 0.5, g.y! + 0.5), by = g.x === undefined ? isoY(who.x, who.y) - 70 : isoY(g.x + 0.5, g.y! + 0.5) - 24;
+      ([[g.item, g.qty], ['coin', g.coins], ['gem', g.gems], ['xp', g.xp], ['marks', g.marks], ['heart', g.points]] as [string | undefined, number | undefined][]).filter(([i, q]) => i && q).forEach(([i, q], r) => {
+        const icon = this.add.image(-10, 0, `i_${i}`), txt = this.add.text(4, 0, `+${q}`, { fontFamily: '"Jersey 10"', fontSize: '32px', color: i === 'xp' ? '#d6efff' : '#fff7d6', stroke: '#4a2c2a', strokeThickness: 8 }).setOrigin(0, 0.5).setScale(0.5);
+        const c = this.add.container(bx, by - r * 18, [icon, txt]).setDepth(DEPTH.ui + 1).setAlpha(0).setScale(this.cameras.main.zoom > 2 ? 0.7 : 1);
+        this.tweens.chain({ targets: c, tweens: [{ alpha: 1, y: c.y - 10, duration: 160, delay: n * 60 + r * 90 }, { y: c.y - 34, duration: 800 }, { alpha: 0, y: c.y - 42, duration: 220 }], onComplete: () => c.destroy() });
+      });
+    });
+  }
+}

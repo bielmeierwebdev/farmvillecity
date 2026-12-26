@@ -1,0 +1,39 @@
+import { ABOARD, EXITS, PIER, exitTo, gate, isBlocked, SPAWN, type Area, type Occupancy } from './map';
+import { objectDef } from './objects';
+import type { Pt } from './path';
+import type { Move } from './social';
+import { key } from './state';
+
+/** Laufgeschwindigkeit in Kacheln je Sekunde. */
+export const WALK_SPEED = 3.3;
+export function freeNear(occ: Occupancy, area: Area, x: number, y: number): Pt | null {
+  let best: Pt | null = null, bd = 1e9;
+  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const a = Math.floor(x) + i, b = Math.floor(y) + j, d = i * i + j * j; if (d < bd && !isBlocked(occ, a, b, area)) { bd = d; best = { x: a, y: b }; } }
+  return best;
+}
+const mid = (p: Pt | null, or: Pt): Pt => (p ? { x: p.x + 0.5, y: p.y + 0.5 } : or);
+/** Ankunftspunkt: an der Straße, über die man kommt, zu Hause auf Wunsch vor der Tür. */
+export function arrival(occ: Occupancy, area: Area, door = false, from?: Area): Pt {
+  if (door) return isBlocked(occ, Math.floor(SPAWN.x), Math.floor(SPAWN.y), area) ? mid(freeNear(occ, area, SPAWN.x, SPAWN.y), SPAWN) : { ...SPAWN };
+  if (area === 'sea') return { ...ABOARD };
+  if (area === 'beach' && from === 'sea') return { ...PIER };
+  const { inner, arrive } = gate((from && exitTo(area, from)) ?? EXITS[area][0]);
+  return isBlocked(occ, inner.x, inner.y, area) ? mid(freeNear(occ, area, inner.x, inner.y), { x: inner.x + 0.5, y: inner.y + 0.5 }) : arrive;
+}
+/** Stand einer Figur, wie ihn der Server führt. `budget` ist die Strecke, die sie noch gehen darf. */
+export interface Body extends Move { at: number; budget: number }
+const MAX_BUDGET = 8, SEAT_REACH = 2.2;
+/** Prüft einen gemeldeten Schritt auf Tempo und Hindernisse. Liefert den neuen Stand oder null. */
+export function step(b: Body, m: Move, now: number, occ: Occupancy, area: Area): Body | null {
+  const budget = Math.min(MAX_BUDGET, b.budget + (Math.max(0, now - b.at) / 1000) * WALK_SPEED * 1.25), d = Math.hypot(m.x - b.x, m.y - b.y);
+  const hit = (x: number, y: number) => isBlocked(occ, Math.floor(x), Math.floor(y), area), next = (left: number): Body => ({ ...m, at: now, budget: left });
+  if (m.anim === 'sit') { const o = occ.get(key(Math.floor(m.x), Math.floor(m.y))); return o && objectDef(o.kind).use === 'sit' && d <= SEAT_REACH ? next(budget) : null; }
+  if (hit(m.x, m.y)) return b.anim !== 'sit' && d < 0.01 ? next(budget) : null;
+  if (b.anim === 'sit') return d <= SEAT_REACH ? next(budget) : null;
+  // Etwas wurde auf die Figur gestellt: sie darf zur nächsten freien Stelle ausweichen
+  if (hit(b.x, b.y)) return d < 9 ? next(0) : null;
+  if (d > budget + 0.05) return null;
+  const R = 0.2, n = Math.ceil(d / 0.1);
+  for (let i = 1; i < n; i++) { const x = b.x + ((m.x - b.x) * i) / n, y = b.y + ((m.y - b.y) * i) / n; if (hit(x - R, y - R) && hit(x + R, y - R) && hit(x - R, y + R) && hit(x + R, y + R)) return null; }
+  return next(Math.max(0, budget - d));
+}

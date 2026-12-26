@@ -1,0 +1,26 @@
+# Bauplan für Render: ein Spielserver und eine Datenbank, beide kostenlos.
+# Schritte und Grenzen des Gratis-Tarifs: docs/11-render.md
+services:
+  - type: web
+    name: sonnental
+    runtime: node
+    region: frankfurt
+    plan: free
+    # Räume und Positionen liegen im Speicher eines Prozesses, deshalb genau einer
+    numInstances: 1
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sonnental-db
+          property: connectionString
+
+databases:
+  - name: sonnental-db
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: '18'
+    # Nur der Spielserver darf an die Datenbank
+    ipAllowList: []

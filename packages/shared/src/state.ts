@@ -1,0 +1,49 @@
+import type { Avatar } from './avatar';
+import type { Bonds, Reward } from './bonds';
+import type { NpcId } from './npcs';
+import type { CropId } from './crops';
+import type { FarmObject } from './objects';
+import type { Animal } from './animals';
+import type { Job } from './works';
+import type { Cast, FishId } from './fishing';
+import type { Trip } from './boat';
+
+export interface Plot { x: number; y: number; crop: CropId | null; /** wirksame Wachstumszeit bis `at` */ progress: number; at: number; wetUntil: number }
+export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Feld bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest';
+export type Counters = Partial<Record<StatKey, number>>;
+/** Langzeitstand: Sammelstellen, Angel, Wochenaufgaben, Erfolge und Feste. */
+export interface Life {
+  /** Sammelstelle und wann sie zuletzt geleert wurde */ gathered: Record<string, number>; cast: Cast | null; /** gefangene Arten */ fish: Partial<Record<FishId, number>>; /** Fänge in der laufenden Stunde */ haul: { hour: number; n: number };
+  week: { week: number; counts: Counters; claimed: string[] }; trophies: string[]; title: string | null;
+  /** bezahlte Bootsfahrt */ trip: Trip | null;
+  marks: number; fest: { key: string; counts: Counters; claimed: string[]; given: number };
+}
+export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
+export interface Player {
+  id: string; name: string; avatar: Avatar; coins: number; gems: number; xp: number;
+  stats: Counters; claimed: string[]; daily: { day: number; counts: Counters; claimed: string[] };
+  playSeconds: number; createdAt: number; /** Ausbaustufen des Lagers */ store: number; life: Life;
+}
+export interface FarmState { player: Player; plots: Record<string, Plot>; objects: Record<string, FarmObject>; inventory: Record<string, number>; animals: Record<string, Animal>; /** Aufträge in den Betrieben */ jobs: Record<string, Job>; /** Beziehungen zu den Bewohnern */ bonds: Bonds }
+export interface PhotoMeta { id: string; at: number; data: string; /** im Profil für Freunde sichtbar */ shared: boolean }
+export interface Gain { x?: number; y?: number; item?: string; qty?: number; coins?: number; gems?: number; xp?: number; marks?: number; /** Freundschaft: Person und Punkte */ npc?: NpcId; points?: number }
+/** Geänderte Teile. `null` bedeutet entfernt. */
+export interface Patch {
+  player?: Player; plots?: Record<string, Plot | null>; objects?: Record<string, FarmObject | null>; inventory?: Record<string, number>; bonds?: Bonds; animals?: Record<string, Animal | null>; jobs?: Record<string, Job | null>;
+  /** Rückmeldung für Effekte in der Spielwelt */
+  gains?: Gain[];
+  levelUp?: number;
+  /** Neues Herz bei jemandem */ heartUp?: { npc: NpcId; hearts: number; reward: Reward };
+  /** Botengänge, die gerade ihr Ziel erreicht haben */ arrived?: string[];
+  /** Ergebnis beim Einholen der Angel */ caught?: { fish: FishId | null; why: 'ok' | 'early' | 'late' | 'full'; first?: boolean };
+}
+export const key = (x: number, y: number) => `${x},${y}`;
+export function mergePatch(s: FarmState, p: Patch): FarmState {
+  const merge = <T>(base: Record<string, T>, ch?: Record<string, T | null>) => {
+    if (!ch || !Object.keys(ch).length) return base;
+    const out = { ...base };
+    for (const [k, v] of Object.entries(ch)) if (v === null) delete out[k]; else out[k] = v as T;
+    return out;
+  };
+  return { player: p.player ?? s.player, plots: merge(s.plots, p.plots), objects: merge(s.objects, p.objects), animals: merge(s.animals, p.animals), jobs: merge(s.jobs, p.jobs), inventory: { ...s.inventory, ...p.inventory }, bonds: { ...s.bonds, ...p.bonds } };
+}

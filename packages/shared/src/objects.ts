@@ -1,0 +1,70 @@
+import type { Season } from './time';
+
+export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard';
+export interface ObjectDef {
+  name: string; w: number; h: number; category: ObjectCategory;
+  /** blockiert das Laufen */ solid: boolean;
+  price?: number; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
+  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
+}
+const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
+  ({ name, w: 1, h: 1, category, solid: category !== 'path', price, ...extra });
+
+const site = (name: string, w = 1, h = 1, use?: ObjectDef['use']): ObjectDef => ({ name, w, h, category: 'building', solid: true, use });
+const fest = (name: string, marks: number, season: Season): ObjectDef => ({ name, w: 1, h: 1, category: 'decor', solid: true, marks, fest: season });
+
+export const OBJECTS = {
+  house: { name: 'Farmhaus', w: 5, h: 4, category: 'building', solid: true, use: 'wardrobe' },
+  house2: { name: 'Haus mit Veranda', w: 5, h: 4, category: 'building', solid: true, use: 'wardrobe' }, house3: { name: 'Gutshaus', w: 5, h: 4, category: 'building', solid: true, use: 'wardrobe' },
+  /** Zeigt, wie weit das Grundstück reicht */ marker: { name: 'Grenzstein', w: 1, h: 1, category: 'building', solid: true },
+  barn: { name: 'Scheune', w: 5, h: 5, category: 'building', solid: true, use: 'storage' },
+  stall: { name: 'Hofladen', w: 3, h: 2, category: 'building', solid: true, use: 'shop' },
+  board: { name: 'Aufgabenbrett', w: 1, h: 1, category: 'building', solid: true, use: 'tasks' },
+  // Nur im Dorf
+  townhall: { name: 'Rathaus', w: 6, h: 5, category: 'building', solid: true, use: 'door' },
+  bakery: { name: 'Bäckerei', w: 4, h: 4, category: 'building', solid: true, use: 'door' },
+  smithy: { name: 'Schmiede', w: 4, h: 4, category: 'building', solid: true, use: 'door' },
+  post: { name: 'Poststelle', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
+  cottage: { name: 'Claras Haus', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
+  fisher_hut: { name: 'Fischerhütte', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
+  vet: { name: 'Tierarztpraxis', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
+  bread_stand: { name: 'Brottheke', w: 2, h: 1, category: 'building', solid: true },
+  anvil: { name: 'Amboss', w: 1, h: 1, category: 'building', solid: true }, forge: { name: 'Esse', w: 1, h: 1, category: 'building', solid: true },
+  jetty: { name: 'Steg', w: 1, h: 1, category: 'building', solid: false },
+  // Wald, See, Steinbruch und Festwiese
+  log: site('Totholz', 1, 1, 'gather'), mushrooms: { ...site('Waldpilze', 1, 1, 'gather'), solid: false }, berrybush: site('Beerenstrauch', 1, 1, 'gather'), boulder: site('Felsbrocken', 1, 1, 'gather'), ore: site('Erzader', 1, 1, 'gather'), find: { ...site('Festfund', 1, 1, 'gather'), solid: false },
+  cherry_tree: site('Kirschbaum', 1, 1, 'gather'), apple_tree: site('Apfelbaum', 1, 1, 'gather'), plum_tree: site('Pflaumenbaum', 1, 1, 'gather'), hive: site('Bienenstock', 1, 1, 'gather'), crate: site('Obstkiste'), press: site('Alte Obstpresse', 2, 2),
+  signpost: site('Wegweiser', 1, 1, 'sign'), campfire: site('Lagerfeuer'), tent: site('Zelt', 2, 2), boat: site('Ruderboot', 2, 1), cliff: site('Felswand', 3, 2), mine: site('Alter Stollen', 3, 2), cart: site('Lore'),
+  fest_center: site('Festplatz', 2, 2), fest_stall: site('Feststand', 3, 2, 'fest'), stage: site('Bühne', 4, 3), garland: site('Lichterkette'), fest_table: site('Festtafel', 2, 1),
+  // Strand und Meer
+  shells: { ...site('Muscheln', 1, 1, 'gather'), solid: false }, driftwood: site('Treibholz', 1, 1, 'gather'), palm: site('Palme'), beach_chair: site('Strandkorb', 2, 1, 'sit'), sandcastle: site('Sandburg'), buoy: site('Boje'),
+  cutter: site('Kutter „Möwe“', 7, 3, 'boat'), ship: { ...site('Kutter „Möwe“', 8, 3), solid: false }, wheelhouse: site('Steuerhaus', 2, 1),
+  // Ställe und Betriebe
+  coop: d('Hühnerstall', 'yard', 120, { w: 3, h: 2, use: 'stable', level: 2, max: 2 }), shed: d('Weidestall', 'yard', 350, { w: 4, h: 3, use: 'stable', level: 3, max: 2 }),
+  mill: d('Windmühle', 'yard', 180, { w: 2, h: 2, use: 'work', level: 2, max: 1 }), oven: d('Backofen', 'yard', 240, { w: 2, h: 2, use: 'work', level: 3, max: 1 }),
+  dairy: d('Käserei', 'yard', 420, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), jam_kitchen: d('Marmeladenküche', 'yard', 380, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), loom: d('Webstube', 'yard', 560, { w: 3, h: 2, use: 'work', level: 5, max: 1 }),
+  path_dirt: d('Erdweg', 'path', 2), path_stone: d('Steinweg', 'path', 5), path_brick: d('Ziegelweg', 'path', 6),
+  fence: d('Holzzaun', 'fence', 4), gate: d('Gartentor', 'fence', 15, { solid: false }),
+  oak: d('Eiche', 'plant', 40), apple: d('Apfelbaum', 'plant', 55), birch: d('Birke', 'plant', 45), pine: d('Tanne', 'plant', 40),
+  bush: d('Busch', 'plant', 12), hydrangea: d('Hortensie', 'plant', 25),
+  flowers_red: d('Mohnblumen', 'plant', 8, { solid: false }), flowers_yellow: d('Narzissen', 'plant', 8, { solid: false }), flowers_blue: d('Kornblumen', 'plant', 8, { solid: false }),
+  rock: d('Findling', 'decor', 10), stump: d('Baumstumpf', 'decor', 10), hay: d('Heuballen', 'decor', 15), barrel: d('Regentonne', 'decor', 20),
+  bench: d('Gartenbank', 'decor', 45, { w: 2, h: 1, rots: 2, use: 'sit' }),
+  lantern: d('Laterne', 'decor', 35), scarecrow: d('Vogelscheuche', 'decor', 60), planter: d('Blumenkübel', 'decor', 22),
+  well: d('Brunnen', 'decor', 180, { w: 2, h: 2 }), mailbox: d('Briefkasten', 'decor', 30),
+  golden_sunflower: { name: 'Goldene Sonnenblume', w: 1, h: 1, category: 'decor', solid: true, gems: 12 },
+  fountain: { name: 'Steinbrunnen', w: 2, h: 2, category: 'decor', solid: true, gems: 20 },
+  // Festschmuck, nur gegen Festmarken
+  blossom_arch: { ...fest('Blütenbogen', 14, 'spring'), solid: false }, beehive: fest('Bienenkorb', 9, 'spring'), parasol: fest('Sonnenschirm', 9, 'summer'), lampion: fest('Lampionmast', 14, 'summer'),
+  pumpkins: fest('Kürbisberg', 9, 'autumn'), harvest_crown: fest('Erntekrone', 14, 'autumn'), snowman: fest('Schneemann', 9, 'winter'), fairy_tree: fest('Lichterbaum', 14, 'winter'),
+} satisfies Record<string, ObjectDef>;
+
+export type ObjectKind = keyof typeof OBJECTS;
+export const OBJECT_KINDS = Object.keys(OBJECTS) as [ObjectKind, ...ObjectKind[]];
+export const objectDef = (k: ObjectKind): ObjectDef => OBJECTS[k];
+export interface FarmObject { id: string; kind: ObjectKind; x: number; y: number; rot: number }
+export function footprint(kind: ObjectKind, rot: number): [number, number] {
+  const o = objectDef(kind);
+  return rot % 2 && (o.rots ?? 1) > 1 ? [o.h, o.w] : [o.w, o.h];
+}
+export const isPath = (k: ObjectKind) => objectDef(k).category === 'path';

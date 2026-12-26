@@ -1,0 +1,136 @@
+import { LAND_STEP, SIZE } from './config';
+import { footprint, isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
+import type { Pt } from './path';
+import { key, type FarmState, type Plot } from './state';
+
+export type Terrain = 'grass' | 'water' | 'forest' | 'road' | 'sand' | 'deck';
+export const PUBLIC_AREAS = ['village', 'forest', 'lake', 'orchard', 'quarry', 'fair', 'beach'] as const;
+export type PublicArea = (typeof PUBLIC_AREAS)[number];
+/** Aufs offene Meer kommt man nur mit einer bezahlten Bootsfahrt, siehe boat.ts. */
+export type SharedArea = PublicArea | 'sea';
+export type Area = 'farm' | SharedArea;
+/** Verschiebung des Dorfsees gegenüber dem Farmteich. Beide haben dieselbe Uferform. */
+export const LAKE_DY = 2;
+export const BORDER = 3;
+export const SPAWN = { x: 13.5, y: 11.5 };
+
+/** Straßen am Rand eines Gebiets: Seite, Spalte oder Zeile und wohin es geht. */
+export interface Exit { side: 'n' | 's' | 'w' | 'e'; at: number; to: Area }
+export const EXITS: Record<Area, Exit[]> = {
+  farm: [{ side: 's', at: 13, to: 'village' }],
+  village: [{ side: 'n', at: 13, to: 'farm' }, { side: 'w', at: 17, to: 'forest' }, { side: 'e', at: 17, to: 'lake' }, { side: 's', at: 13, to: 'fair' }],
+  forest: [{ side: 'e', at: 17, to: 'village' }, { side: 'n', at: 10, to: 'quarry' }],
+  lake: [{ side: 'w', at: 17, to: 'village' }, { side: 'n', at: 6, to: 'orchard' }, { side: 'e', at: 26, to: 'beach' }],
+  orchard: [{ side: 's', at: 6, to: 'lake' }],
+  quarry: [{ side: 's', at: 10, to: 'forest' }],
+  fair: [{ side: 'n', at: 13, to: 'village' }],
+  beach: [{ side: 'w', at: 7, to: 'lake' }],
+  sea: [],
+};
+const upright = (e: Exit) => e.side === 'n' || e.side === 's', low = (e: Exit) => e.side === 'n' || e.side === 'w';
+/** Eckpunkte eines Übergangs: Randkachel, erste Kachel im Inneren und Ankunftspunkt. */
+export function gate(e: Exit): { edge: Pt; inner: Pt; arrive: Pt } {
+  const p = (d: number): Pt => { const v = low(e) ? d : SIZE - 1 - d; return upright(e) ? { x: e.at, y: v } : { x: v, y: e.at }; }, a = low(e) ? 1.4 : SIZE - 2.2;
+  return { edge: p(0), inner: p(BORDER), arrive: upright(e) ? { x: e.at + 0.5, y: a } : { x: a, y: e.at + 0.5 } };
+}
+export const exitTo = (from: Area, to: Area) => EXITS[from].find((e) => e.to === to);
+/** Auf welcher Straße steht diese Kachel? `wide` zählt Wegränder und die Fläche dahinter mit. */
+export function exitAt(x: number, y: number, area: Area, wide = 0): Exit | undefined {
+  return EXITS[area].find((e) => { const along = upright(e) ? x : y, v = upright(e) ? y : x, d = low(e) ? v : SIZE - 1 - v; return Math.abs(along - e.at) <= wide && d < BORDER && (wide > 0 || d >= 0); });
+}
+/** Hat die Figur das Gebiet verlassen? */
+export function leaving(x: number, y: number, area: Area): Exit | undefined {
+  return EXITS[area].find((e) => { const v = upright(e) ? y : x, u = upright(e) ? x : y; return Math.abs(u - e.at - 0.5) < 1 && (low(e) ? v < 0.7 : v > SIZE - 1.6); });
+}
+const ell = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 < 1;
+/** Der Spiegelsee aus zwei Ellipsen: Mitte und Halbachsen. */
+export const BIG_LAKE = [[18, 16, 8.5, 7.5], [13, 21, 5, 4.5]] as const;
+
+/** Uferlinie und Dünenkante der Muschelbucht. Beide wiederholen sich alle SHORE Kacheln, damit die Grafik nahtlos weiterläuft. */
+export const SHORE = 16;
+const wave = (x: number, n: number, p: number) => Math.sin((x * n * Math.PI * 2) / SHORE + p);
+export const shoreY = (x: number) => 18.7 + wave(x, 1, 0.6) * 1.1 + wave(x, 3, 1) * 0.35;
+export const duneY = (x: number) => 10.4 + wave(x, 1, 2.4) * 0.8 + wave(x, 2, 0) * 0.4;
+/** Begehbares Deck des Kutters auf See, Ankunft an Bord und Anleger am Strand. */
+export const DECK = { x: 12, y: 15, w: 7, h: 3 }, ABOARD = { x: 16.5, y: 16.5 }, PIER = { x: 16.5, y: 26.5 };
+
+/** `land` ist die Zahl der Farmerweiterungen im Osten. */
+export function terrainAt(x: number, y: number, area: Area = 'farm', land = 0): Terrain {
+  if (area === 'sea') return x >= DECK.x && y >= DECK.y && x < DECK.x + DECK.w && y < DECK.y + DECK.h ? 'deck' : 'water';
+  if (exitAt(x, y, area)) return 'road';
+  if (area === 'beach' && y + 0.5 > shoreY(x + 0.5)) return 'water';
+  if (x < BORDER || y < BORDER || x >= SIZE - BORDER + (area === 'farm' ? land * LAND_STEP : 0) || y >= SIZE - BORDER) return 'forest';
+  if (area === 'beach') return y + 0.5 > duneY(x + 0.5) ? 'sand' : 'grass';
+  if (area === 'lake') return BIG_LAKE.some(([a, b, c, d]) => ell(x, y, a, b, c, d)) ? 'water' : 'grass';
+  if (area !== 'farm' && area !== 'village') return 'grass';
+  if (area === 'village') y -= LAKE_DY;
+  return ell(x, y, 24.5, 21, 3.1, 3.3) || ell(x, y, 22.6, 23.5, 2.7, 2.2) ? 'water' : 'grass';
+}
+
+/** Welche Kachel gehört zu welchem Objekt? Grenzsteine zählen als Landerweiterung. */
+export class Occupancy extends Map<string, FarmObject> { land = 0; }
+export function occupancy(objects: Record<string, FarmObject>): Occupancy {
+  const m = new Occupancy();
+  for (const o of Object.values(objects)) {
+    if (o.kind === 'marker') m.land++;
+    const [w, h] = footprint(o.kind, o.rot);
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) m.set(key(o.x + i, o.y + j), o);
+  }
+  return m;
+}
+export function isBlocked(occ: Occupancy, x: number, y: number, area: Area = 'farm'): boolean {
+  const o = occ.get(key(x, y)), t = terrainAt(x, y, area, occ.land);
+  if (o?.kind === 'jetty') return false;
+  if (t === 'water' || t === 'forest') return true;
+  return !!o && objectDef(o.kind).solid;
+}
+export function canPlace(s: Pick<FarmState, 'objects' | 'plots'>, kind: ObjectKind, x: number, y: number, rot: number, ignoreId?: string): boolean {
+  const occ = occupancy(s.objects);
+  const [w, h] = footprint(kind, rot);
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
+    const k = key(x + i, y + j), o = occ.get(k);
+    if (terrainAt(x + i, y + j, 'farm', occ.land) !== 'grass' || s.plots[k] || (o && o.id !== ignoreId)) return false;
+  }
+  return true;
+}
+/** Verbindungen zu Nachbarn: 1 = -y, 2 = +x, 4 = +y, 8 = -x */
+export function connections(occ: Occupancy, o: Pick<FarmObject, 'kind' | 'x' | 'y'>): number {
+  const same = (dx: number, dy: number) => {
+    const n = occ.get(key(o.x + dx, o.y + dy));
+    if (!n) return false;
+    return isPath(o.kind) ? n.kind === o.kind : objectDef(n.kind).category === 'fence';
+  };
+  return (same(0, -1) ? 1 : 0) | (same(1, 0) ? 2 : 0) | (same(0, 1) ? 4 : 0) | (same(-1, 0) ? 8 : 0);
+}
+
+/** Startzustand eines neuen Grundstücks. */
+export function starterFarm(now: number): { plots: Plot[]; objects: Omit<FarmObject, 'id'>[]; inventory: Record<string, number> } {
+  const objects: Omit<FarmObject, 'id'>[] = [];
+  const used = new Set<string>();
+  const put = (kind: ObjectKind, x: number, y: number, rot = 0) => {
+    const [w, h] = footprint(kind, rot);
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (used.has(key(x + i, y + j)) || terrainAt(x + i, y + j) !== 'grass') return;
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) used.add(key(x + i, y + j));
+    objects.push({ kind, x, y, rot });
+  };
+  put('house', 11, 6); put('barn', 19, 5); put('stall', 5, 11);
+  // Wege: Haustür -> Feld -> Einfahrt, mit Abzweigen zu Scheune und Hofladen
+  for (let y = 10; y <= 28; y++) put('path_dirt', 13, y);
+  for (let x = 6; x <= 21; x++) put('path_dirt', x, 13);
+  for (let y = 10; y <= 13; y++) put('path_dirt', 21, y);
+  put('board', 15, 11); put('mailbox', 11, 11); put('lantern', 15, 14); put('lantern', 11, 14); put('bench', 16, 10);
+  put('flowers_red', 10, 9); put('flowers_yellow', 10, 8); put('flowers_blue', 10, 7); put('planter', 12, 10); put('planter', 14, 10);
+  // Ackerfläche mit Zaun
+  const plots: Plot[] = [];
+  for (let x = 6; x <= 11; x++) for (let y = 17; y <= 18; y++) { plots.push({ x, y, crop: null, progress: 0, at: now, wetUntil: 0 }); used.add(key(x, y)); }
+  for (let x = 4; x <= 12; x++) { put('fence', x, 15); put('fence', x, 25); }
+  for (let y = 15; y <= 25; y++) { put('fence', 4, y); put(y === 18 ? 'gate' : 'fence', 12, y); }
+  put('scarecrow', 5, 16); put('hay', 18, 10); put('hay', 18, 11); put('barrel', 17, 8); put('well', 16, 16);
+  for (const [k, x, y] of [
+    ['oak', 5, 5], ['apple', 8, 6], ['birch', 4, 8], ['oak', 26, 12], ['apple', 25, 15], ['apple', 27, 16], ['birch', 17, 27], ['oak', 9, 27],
+    ['pine', 26, 5], ['pine', 27, 8], ['birch', 20, 18], ['oak', 5, 28], ['bush', 16, 6], ['bush', 9, 10], ['hydrangea', 10, 10], ['hydrangea', 16, 9],
+    ['rock', 20, 21], ['rock', 27, 25], ['stump', 23, 16], ['bush', 25, 26], ['bush', 18, 22], ['flowers_blue', 21, 26], ['flowers_yellow', 19, 24],
+    ['flowers_red', 24, 17], ['flowers_yellow', 16, 20], ['flowers_red', 15, 24],
+  ] as [ObjectKind, number, number][]) put(k, x, y);
+  return { plots, objects, inventory: { seed_wheat: 8, seed_carrot: 4 } };
+}

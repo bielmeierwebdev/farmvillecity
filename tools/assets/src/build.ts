@@ -1,0 +1,134 @@
+/** Baut alle Spielgrafiken. Aufruf: tsx src/build.ts [world] [avatar] [ui] */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { deserialize, serialize } from 'node:v8';
+import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
+import { ANIMAL_IDS, CROP_IDS, SEASONS, STAGES } from '@fl/shared';
+import * as G from './ground';
+import { LAYER_NAMES, layerSheet } from './models/avatar';
+import { barn, board, house, stall } from './models/buildings';
+import * as V from './models/village';
+import { animal, ANIMAL_FRAMES } from './models/animals';
+import * as Y from './models/yard';
+import { crop } from './models/crops';
+import { icons } from './models/icons';
+import * as N from './models/nature';
+import * as P from './models/props';
+import * as L from './models/lands';
+import * as M from './models/sea';
+import { icon, Model, paint, paintShadow, project, render, type Sprite } from './render';
+
+const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/client/public/assets');
+function save(file: string, w: number, h: number, px: Uint8Array) {
+  const p = new PNG({ width: w, height: h }), f = path.join(OUT, file);
+  p.data = Buffer.from(px.buffer, px.byteOffset, px.byteLength);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, PNG.sync.write(p, { deflateLevel: 7 }));
+}
+type Meta = Record<string, { lights?: number[][]; smoke?: number[] }>;
+interface Part { sprites: Record<string, Sprite>; meta: Meta }
+/** Zeichnet jeden `parts`-ten Eintrag. `only` beschränkt auf passende Namen, für die Sichtprüfung. */
+function draw(part: number, parts: number, only?: RegExp): Part {
+  const sprites: Record<string, Sprite> = {}, meta: Meta = {};
+  let n = 0; const mine = (name: string) => n++ % parts === part && (!only || only.test(name));
+  const add = (name: string, m: Model, shadow = true, edge = 0.12) => {
+    if (!mine(name)) return;
+    const b = render(m, { shadow });
+    sprites[name] = paint(m, b, edge);
+    if (b.shadow) sprites[`${name}#s`] = paintShadow(b);
+    if (m.lights.length) meta[name] = { ...meta[name], lights: m.lights.map(([x, y, z, r]) => [...project(x, y, z).map(Math.round), r]) };
+    if (m.smoke) meta[name] = { ...meta[name], smoke: project(...m.smoke).map(Math.round) };
+  };
+  add('house', house()); add('barn', barn()); add('stall', stall()); add('board', board());
+  add('townhall', V.townhall()); add('bakery', V.bakery()); add('smithy', V.smithy()); add('post', V.post()); add('cottage', V.cottage()); add('fisher_hut', V.fisherHut()); add('vet', V.vet()); add('crate', L.crate()); add('press', L.press());
+  add('bread_stand', V.breadStand()); add('anvil', V.anvil()); add('forge', V.forge()); add('jetty', V.jetty());
+  add('coop', Y.coop()); add('shed', Y.shed()); add('mill', Y.mill()); add('oven', Y.oven()); add('dairy', Y.dairy()); add('jam_kitchen', Y.jamKitchen()); add('loom', Y.loom());
+  for (let i = 0; i < 6; i++) add(`sails.${i}`, Y.sails(i), false);
+  // Tiere in acht Richtungen: 0 zeigt nach +x, dann weiter im Uhrzeigersinn auf dem Bildschirm
+  for (const k of ANIMAL_IDS) for (const f of ANIMAL_FRAMES) { if (!mine(k)) continue; const m = animal(k, f); for (let d = 0; d < 8; d++) sprites[`${k}.${f}.${d}`] = paint(m, render(m, { shadow: false, rot: (d * Math.PI) / 4 }), 0.1); }
+  for (const s of SEASONS) {
+    for (let p = 0; p < 4; p++) {
+      for (const k of ['oak', 'apple', 'birch'] as const) if (s !== 'winter' || !p) add(`${k}.${s}.${p}`, N.tree(k, s, p), !p);
+      if (s === 'winter' || s === 'spring') add(`pine.${s}.${p}`, N.pine(s, p), !p);
+    }
+    add(`bush.${s}`, N.bush(s)); add(`hydrangea.${s}`, N.hydrangea(s)); add(`planter.${s}`, P.planter(s));
+    add(`flowers_red.${s}`, N.flowers('#e8504a', 'poppy', s)); add(`flowers_yellow.${s}`, N.flowers('#f9d54a', 'daffodil', s)); add(`flowers_blue.${s}`, N.flowers('#5d7fe0', 'corn', s));
+  }
+  add('rock.spring', N.rock(false)); add('rock.winter', N.rock(true)); add('stump', N.stump()); add('reeds', N.reeds()); add('lily.0', N.lily(false)); add('lily.1', N.lily(true));
+  add('hay', P.hay()); add('barrel', P.barrel()); add('bench.0', P.bench(0)); add('bench.1', P.bench(1)); add('lantern', P.lantern()); add('scarecrow', P.scarecrow());
+  add('well', P.well()); add('mailbox', P.mailbox()); add('golden_sunflower', P.goldenSunflower()); add('fountain', P.fountain());
+  for (let i = 0; i < 16; i++) add(`fence.${i}`, P.fence(i));
+  add('gate.x', P.gate('x')); add('gate.y', P.gate('y'));
+  add('soil.dry', P.soil(false)); add('soil.wet', P.soil(true));
+  for (const c of CROP_IDS) for (let s = 0; s < STAGES; s++) for (let p = 0; p < (s > 1 ? 2 : 1); p++) add(`${c}.${s}.${p}`, crop(c, s, p), !p, 0.1);
+  for (const k of ['dirt', 'stone', 'brick'] as const) for (let i = 0; i < 16; i++) if (mine(`path_${k}`)) sprites[`path_${k}.${i}`] = G.path(k, i);
+  for (const [k, f] of [['pond', G.pond], ['lake', G.lake]] as const) for (let i = 0; i < 5; i++) if (mine(k)) sprites[`${k}.${i < 4 ? i : 'ice'}`] = f(i % 4, i < 4 ? 'summer' : 'winter');
+  if (!only) for (const s of SEASONS) if (mine('grass')) { const g = G.grass(s); save(`grass_${s}.png`, g.w, g.h, g.px); }
+  if (!only) for (let i = 0; i < 4; i++) for (const [k, f] of [['sea', G.sea], ['shore', G.shore]] as const) if (mine(k)) { const g = f(i); save(`${k}_${i}.png`, g.w, g.h, g.px); }
+  // Gebiete, Feste und Ausbau
+  add('house2', house(2)); add('house3', house(3)); add('marker', L.marker());
+  for (const w of [false, true]) {
+    const s = w ? 'winter' : 'spring';
+    for (const e of [false, true]) { const x = e ? '.empty' : ''; add(`log.${s}${x}`, L.log(e, w)); add(`boulder.${s}${x}`, L.boulder('stone', e, w)); add(`ore.${s}${x}`, L.boulder('ore', e, w)); if (e || !w) add(`mushrooms.${s}${x}`, L.mushrooms(e, w)); }
+    add(`cliff.${s}`, L.cliff(w)); add(`mine.${s}`, L.cliff(w, true));
+  }
+  for (const s of SEASONS) { if (s !== 'winter') add(`berrybush.${s}`, L.berrybush(s, false)); add(`berrybush.${s}.empty`, L.berrybush(s, true)); add(`find.${s}`, L.find(s)); add(`fest_center.${s}`, L.festCenter(s, false)); add(`fest_center.${s}.empty`, L.festCenter(s, true)); add(`fest_stall.${s}`, L.festStall(s)); }
+  for (const s of SEASONS) for (const e of [false, true]) { const x = `${s}${e ? '.empty' : ''}`; if (s === 'winter' && !e) continue; for (const k of ['cherry', 'apple', 'plum'] as const) add(`${k}_tree.${x}`, L.fruitTree(k, s, e)); add(`hive.${x}`, L.hive(s, e)); }
+  add('signpost', L.signpost()); add('campfire', L.campfire()); add('tent', L.tent()); add('boat', L.boat()); add('cart', L.cart()); add('stage', L.stage()); add('garland', L.garland()); add('fest_table', L.festTable());
+  add('palm', M.palm()); add('beach_chair', M.beachChair()); add('sandcastle', M.sandcastle()); add('buoy', M.buoy()); add('ship', M.ship()); add('wheelhouse', M.wheelhouse()); add('cutter', M.cutter());
+  for (const e of [false, true]) { const x = e ? '.empty' : ''; add(`shells${x}`, M.shells(e)); add(`driftwood${x}`, M.driftwood(e)); }
+  for (const [k, f] of Object.entries(L.DECO)) add(k, f());
+  return { sprites, meta };
+}
+/** Alle Teile laufen in eigenen Prozessen, zusammengesetzt wird hier. */
+async function world(only?: RegExp) {
+  const N = only ? 1 : Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))), all: Part = { sprites: {}, meta: {} }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-assets-'));
+  const files = Array.from({ length: N }, (_, i) => path.join(dir, `${i}.bin`));
+  if (N === 1) fs.writeFileSync(files[0], serialize(draw(0, 1, only)));
+  else await Promise.all(files.map((f, i) => new Promise<void>((ok, no) => spawn(process.execPath, [...process.execArgv, process.argv[1], `part:${i}/${N}:${f}`], { stdio: 'inherit' }).on('exit', (c) => (c ? no(new Error(`Teil ${i} fehlgeschlagen`)) : ok())))));
+  for (const f of files) { const p = deserialize(fs.readFileSync(f)) as Part; Object.assign(all.sprites, p.sprites); Object.assign(all.meta, p.meta); }
+  fs.rmSync(dir, { recursive: true }); pack(all, only ? 'preview' : 'world');
+}
+function pack({ sprites, meta }: Part, file: string) {
+  // Regalpackung, höchste zuerst
+  const W = 2048, names = Object.keys(sprites).sort((a, b) => sprites[b].h - sprites[a].h || sprites[b].w - sprites[a].w);
+  let x = 1, y = 1, row = 0;
+  const frames: Record<string, number[]> = {};
+  for (const n of names) { const s = sprites[n]; if (x + s.w + 2 > W) { x = 1; y += row + 2; row = 0; } frames[n] = [x, y, s.w, s.h, s.ox, s.oy]; x += s.w + 2; row = Math.max(row, s.h); }
+  const H = y + row + 1, px = new Uint8Array(W * H * 4);
+  for (const n of names) { const s = sprites[n], [fx, fy] = frames[n]; for (let r = 0; r < s.h; r++) px.set(s.px.subarray(r * s.w * 4, (r + 1) * s.w * 4), ((fy + r) * W + fx) * 4); }
+  save(`${file}.png`, W, H, px);
+  fs.writeFileSync(path.join(OUT, `${file}.json`), JSON.stringify({ size: [W, H], frames, meta }));
+  console.log(`${file}.png ${W}x${H}, ${names.length} Sprites`);
+}
+function avatar(part: number, parts: number) {
+  LAYER_NAMES.filter((_, i) => i % parts === part).forEach((n) => { const s = layerSheet(n); save(`avatar/${n}.png`, s.w, s.h, s.px); });
+}
+function ui() {
+  for (const [n, m] of Object.entries(icons())) { const s = icon(m, 24); save(`icons/${n}.png`, 24, 24, s.px); }
+  const O = '#4a2c2a', w: [string, string, string][] = [[O, O, O], ['#c98d5a', '#e8b67c', '#8f5b3c'], ['#b97b4b', '#c98d5a', '#a2693f'], ['#8f5b3c', '#8f5b3c', '#c98d5a'], ['#e2cba2', '#d6bb8d', '#f3e2c0']];
+  const btn = (a: string, hi: string, lo: string): [string, string, string][] => [[O, O, O], [a, hi, lo], [a, a, lo]];
+  const F: Record<string, Sprite> = {
+    panel: G.frame(24, w, '#fbeed3', 3), card: G.frame(16, [['#c9a77a', '#c9a77a', '#b08c60'], ['#fffaf0', '#fffaf0', '#f0ddb8']], '#fff7e6', 1),
+    slot: G.frame(16, [[O, O, O], ['#a2693f', '#7d4d35', '#c98d5a']], '#dcb98a', 1), slot_on: G.frame(16, [[O, O, O], ['#ffe07a', '#fff3b8', '#f0b03c'], ['#f6c945', '#f6c945', '#f6c945']], '#fff0c4', 1),
+    btn_green: G.frame(16, btn('#7dbb4e', '#b4e07c', '#4f8a3c'), '#7dbb4e', 2), btn_wood: G.frame(16, btn('#d9a066', '#f3cb94', '#a2693f'), '#d9a066', 2), btn_red: G.frame(16, btn('#e0635a', '#f79a8c', '#a83f42'), '#e0635a', 2), btn_off: G.frame(16, btn('#c9bba6', '#d9cdb9', '#a89a86'), '#c9bba6', 2),
+    phone: G.frame(32, [[O, O, O], ['#f29ac0', '#ffd0e2', '#c96a96'], ['#f29ac0', '#f7b3cf', '#d87fa8'], ['#e58fb0', '#f29ac0', '#d87fa8'], ['#d87fa8', '#d87fa8', '#f29ac0'], [O, O, O]], '#fdf3df', 6),
+  };
+  for (const [n, s] of Object.entries(F)) save(`ui/${n}.png`, s.w, s.h, s.px);
+  console.log('Symbole und Rahmen fertig');
+}
+const t0 = Date.now(), a = process.argv.slice(2);
+const part = a.find((e) => e.startsWith('part:'));
+if (part) { const [, i, n, f] = part.match(/^part:(\d+)\/(\d+):(.+)$/)!; fs.writeFileSync(f, serialize(draw(+i, +n))); process.exit(0); }
+/** `only:<muster>` baut eine kleine Vorschau statt der ganzen Welt. */
+const only = a.find((e) => e.startsWith('only:'));
+if (only) await world(new RegExp(only.slice(5)));
+if (!a.length || a.includes('world')) await world();
+if (!a.length || a.includes('ui')) ui();
+if (!a.length) avatar(0, 1);
+const av = a.find((e) => e.startsWith('avatar:'));
+if (av) { const [i, n] = av.slice(7).split('/').map(Number); avatar(i, n); }
+console.log(`${a.join(' ') || 'alles'}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);

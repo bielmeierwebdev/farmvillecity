@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, levelOf, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts } from '@fl/shared';
+import { areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, levelOf, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { ask, done, groupAct, openThread, write } from '../net/session';
@@ -12,7 +12,7 @@ import { Crest } from './Group';
 const PLACE = { home: 'Auf der eigenen Farm', visit: 'Zu Besuch auf einer Farm', ...Object.fromEntries(([...PUBLIC_AREAS, 'sea'] as const).map((a) => [a, `Unterwegs: ${areaName(a)}`])) } as Record<Whereabouts, string>;
 export const Mug = ({ p, on }: { p: Person; on?: boolean }) => <i className="mug"><AvatarView avatar={p.avatar} crop="head" scale={2} />{on && <u className="live" title="Online" />}</i>;
 const act = (type: SocialAction['type'], id: string) => done('social:act', { type, id });
-const status = (f: Friend, t: number) => (f.online ? (f.place ? PLACE[f.place] : 'Online') : `Zuletzt da ${ago(t - f.seenAt)}`);
+const status = (f: Friend, t: number) => (f.online ? (f.place ? PLACE[f.place] : 'Online') : `Zuletzt da ${ago(realTime(t) - f.seenAt)}`);
 
 /** Freunde, Anfragen und Suche in der Kontakte-App. */
 export function Friends() {
@@ -77,7 +77,7 @@ export function Messages() {
   return (
     <>
       <h3>Freunde</h3>
-      {list.length ? <ul className="people">{list.map((e) => <li key={e.id}><button type="button" onClick={() => { sfx('click'); void openThread(e.id); }}><Mug p={e} on={e.online} /><span><b>{e.name}</b><small>{e.lastAt ? ago(t - e.lastAt) : 'Noch nichts geschrieben'}</small></span>{e.unread > 0 && <i className="badge">{e.unread}</i>}</button></li>)}</ul> : <p className="empty">Schreiben kannst du allen, mit denen du befreundet bist. Freunde findest du in den Kontakten.</p>}
+      {list.length ? <ul className="people">{list.map((e) => <li key={e.id}><button type="button" onClick={() => { sfx('click'); void openThread(e.id); }}><Mug p={e} on={e.online} /><span><b>{e.name}</b><small>{e.lastAt ? ago(realTime(t) - e.lastAt) : 'Noch nichts geschrieben'}</small></span>{e.unread > 0 && <i className="badge">{e.unread}</i>}</button></li>)}</ul> : <p className="empty">Schreiben kannst du allen, mit denen du befreundet bist. Freunde findest du in den Kontakten.</p>}
       {npcs.length > 0 && <><h3>Aus dem Dorf</h3><ul className="people">{npcs.map((n) => <li key={n.id}><button type="button" onClick={() => { set({ phone: null }); emit('visit', n.id); }}><i className="mug"><AvatarView avatar={NPCS[n.id].look} crop="head" scale={2} /></i><span><b>{NPCS[n.id].name}</b><small>{n.ready ? `„${n.title}“: Du hast alles beisammen. Kommst du vorbei?` : `„${n.title}“: Kannst du mir helfen?`}</small></span></button></li>)}</ul></>}
     </>
   );

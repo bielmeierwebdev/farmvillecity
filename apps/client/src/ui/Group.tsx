@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ENTRIES, GOAL_OWN, GOAL_REWARD, goalClaimed, GROUP_COLORS, GROUP_ICONS, GROUP_LEVEL, GROUP_MAX, GROUP_PRICE, levelOf, ROLES, weekEnd, type GroupCard, type GroupInput, type GroupMember, type GroupTag, type GroupView } from '@fl/shared';
+import { ENTRIES, GOAL_OWN, GOAL_REWARD, goalClaimed, GROUP_COLORS, GROUP_ICONS, GROUP_LEVEL, GROUP_MAX, GROUP_PRICE, levelOf, ROLES, weekEnd, type GroupCard, type GroupInput, type GroupMember, type GroupTag, type GroupView, realTime } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { ask, claimGroup, done, foundGroup, groupAct } from '../net/session';
 import { set, setSettings, toast, useStore } from '../store';
@@ -62,7 +62,7 @@ function Mine({ g }: { g: GroupView }) {
   if (edit) return <Form start={g} label="Speichern" busy={busy} back={() => setEdit(false)} save={(i) => void run(() => groupAct({ type: 'edit', input: { name: i.name, text: i.text, icon: i.icon, color: i.color, entry: i.entry } }), 'Gespeichert.').then((ok) => ok && setEdit(false))} />;
   const row = (m: GroupMember) => (
     <li key={m.id} className={open === m.id ? 'open' : ''}>
-      <button type="button" onClick={() => { sfx('click'); if (m.id !== p.id && (lead || (helps && m.role === 'member'))) setOpen(open === m.id ? null : m.id); else if (m.id !== p.id) set({ card: m.id }); }}><Mug p={m} on={m.online} /><span><b>{m.name}</b><small>{ROLES[m.role]}, {m.online ? 'online' : m.seenAt ? `zuletzt da ${ago(t - m.seenAt)}` : 'nicht online'}</small></span><small className="share" title="Beitrag zum Wochenziel">{m.points}<Icon n="star" /></small></button>
+      <button type="button" onClick={() => { sfx('click'); if (m.id !== p.id && (lead || (helps && m.role === 'member'))) setOpen(open === m.id ? null : m.id); else if (m.id !== p.id) set({ card: m.id }); }}><Mug p={m} on={m.online} /><span><b>{m.name}</b><small>{ROLES[m.role]}, {m.online ? 'online' : m.seenAt ? `zuletzt da ${ago(realTime(t) - m.seenAt)}` : 'nicht online'}</small></span><small className="share" title="Beitrag zum Wochenziel">{m.points}<Icon n="star" /></small></button>
       {open === m.id && <div className="row small"><Btn onClick={() => set({ card: m.id })}>Profil</Btn>{lead && <Btn disabled={busy} onClick={() => void run(() => groupAct({ type: 'role', id: m.id, role: m.role === 'helper' ? 'member' : 'helper' }))}>{m.role === 'helper' ? 'Stellvertretung beenden' : 'Zur Stellvertretung machen'}</Btn>}{lead && <Btn disabled={busy} onClick={() => void run(() => groupAct({ type: 'role', id: m.id, role: 'lead' }), `${m.name} leitet jetzt die Gruppe.`)}>Leitung übergeben</Btn>}<Btn color="red" disabled={busy} onClick={() => void run(() => groupAct({ type: 'kick', id: m.id }))}>Entfernen</Btn></div>}
     </li>
   );

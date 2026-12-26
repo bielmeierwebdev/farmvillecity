@@ -160,3 +160,9 @@ input:not([type='range']):not([type='checkbox']) { background: #fffaf0; border: 
   .toolarea:has(.cozy) .catalog { width: 100%; } .toolarea:has(.cozy) .tabs { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; } .toolarea:has(.cozy) .tabs button { flex: none; } .toolarea:has(.cozy) .tray.info { flex-wrap: wrap; justify-content: center; }
   /* Beim Einrichten braucht das Zimmer den ganzen Platz */ .hud:has(.cozy):has(.tray) :is(.chat, .chatbtn, .quests, .corner, .side) { display: none; } }
 .tome { position: absolute; right: 0; bottom: calc(100% + 8px); white-space: nowrap; }
+
+/* Schlafen */
+.fishing small { font-size: 19px; }
+.night { position: fixed; inset: 0; z-index: 38; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; color: #fff3dc; background: #141233f2; animation: dusk 1.6s steps(12) both; } .night.waiting { background: #141233b8; } .night h2 { color: inherit; } .night p { max-width: 420px; margin: 0 0 6px; }
+.zzz { display: flex; align-items: flex-end; gap: 8px; height: 60px; margin-left: 90px; } .zzz b { font-size: 26px; color: #b9c4ff; animation: drift 2.4s steps(8) infinite; } .zzz b:nth-child(2) { font-size: 34px; animation-delay: 0.3s; } .zzz b:nth-child(3) { font-size: 44px; animation-delay: 0.6s; }
+@keyframes dusk { from { opacity: 0; } } @keyframes drift { 0% { opacity: 0; transform: translateY(12px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }

@@ -37,8 +37,19 @@ export function weatherOf(dayIndex: number): Weather {
     case 'winter': return r < 0.45 ? 'snow' : r < 0.75 ? 'cloud' : 'sun';
   }
 }
+/** Schlafenszeit: ab 21 Uhr bis zum Aufwachen um 6. */
+export const BEDTIME = 21, WAKE = 6;
+export const isBedtime = (now: number) => { const { clock } = gameTime(now); return clock >= BEDTIME || clock < WAKE; };
+/** Zeitpunkt des nächsten Aufwachens. */
+export const nextMorning = (now: number) => { const { dayIndex, clock } = gameTime(now); return dayStart(dayIndex + (clock < WAKE ? 0 : 1)) + (WAKE / 24) * DAY_MS; };
+
+/** So viel Zeit hat die Welt schon verschlafen. Um diesen Betrag geht die Weltzeit vor. Echte Tage und Wochen rechnen ihn wieder heraus. */
+let slept = 0;
+export const setSlept = (ms: number) => { slept = ms; };
+/** Echte Zeit zu einem Zeitpunkt der Weltzeit. */
+export const realTime = (now: number) => now - slept;
 /** Echter Kalendertag (UTC), Takt der Tagesaufgaben. */
-export const realDay = (now: number) => Math.floor(now / 86_400_000);
+export const realDay = (now: number) => Math.floor(realTime(now) / 86_400_000);
 /** Echte Kalenderwoche (UTC, ab Montag), Takt der Wochenaufgaben. */
 export const realWeek = (now: number) => Math.floor((realDay(now) + 3) / 7);
-export const weekEnd = (now: number) => ((realWeek(now) + 1) * 7 - 3) * 86_400_000;
+export const weekEnd = (now: number) => ((realWeek(now) + 1) * 7 - 3) * 86_400_000 + slept;

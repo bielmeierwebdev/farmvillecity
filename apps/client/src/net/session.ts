@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { type GroupAction, type GroupInput, FEST_GOALS, festAt, mergePatch, type ItemId, type Ack, type Action, type Avatar, type ClientEvents, type Entered, type Face, type FarmState, type Goto, type Move, type Patch, type Reply, type ServerEvents } from '@fl/shared';
+import { type GroupAction, type GroupInput, FEST_GOALS, festAt, mergePatch, type ItemId, type Ack, type Action, type Avatar, type ClientEvents, type Entered, type Face, type FarmState, type Goto, type Move, type Patch, type Reply, type ServerEvents, setSlept } from '@fl/shared';
 import { emit, peers } from '../bus';
 import { sfx } from '../game/sfx';
 import { get, now, set, toast } from '../store';
@@ -93,7 +93,12 @@ export function connect() {
     const token = farmKey();
     if (token) void resume(token); else set({ phase: 'create' });
   });
-  socket.on('disconnect', () => set({ online: false }));
+  socket.on('disconnect', () => set({ online: false, sleep: null }));
+  socket.on('world:clock', (c) => {
+    setSlept(c.slept); set({ offset: c.now - Date.now() });
+    if (c.woke && !get().sleep && get().phase === 'play') toast('Alle haben die Nacht verschlafen. Guten Morgen!', { icon: 'sun' });
+  });
+  socket.on('world:sleepers', (n) => set((s) => (s.sleep ? { sleep: { ...s.sleep, ...n } } : {})));
   socket.on('session:replaced', () => { set({ phase: 'replaced' }); socket.disconnect(); });
   // ---------- Mitspieler ----------
   socket.on('world:join', (p) => { peers.set(p.id, p); emit('join', p); });
@@ -140,6 +145,10 @@ export function connect() {
     if (open) void peek('msg:read', m.from); else toast(`${m.name}: ${m.text.length > 40 ? `${m.text.slice(0, 40)} …` : m.text}`, { icon: 'messages' });
   });
 }
+// ---------- Schlafen ----------
+/** Bis zum Morgen schlafen. Die Zeit springt vor, sobald alle schlafen, die gerade spielen. */
+export async function fallAsleep() { emit('flush'); set({ sleep: { since: Date.now(), asleep: 1, awake: 0 } }); if (!(await done('world:sleep', true))) set({ sleep: null }); }
+export function wakeUp() { set({ sleep: null }); if (socket.connected) void done('world:sleep', false); }
 // ---------- Gebiete ----------
 export async function enterWorld(to: Goto): Promise<Entered | undefined> {
   const e = await ask('world:enter', to);

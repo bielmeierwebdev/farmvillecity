@@ -46,6 +46,7 @@ export interface ClientEvents {
   'world:enter': (to: Goto, ack: Ack<Entered>) => void;
   'world:move': (m: Move) => void;
   'world:mood': (m: { face: Face; ms: number }) => void;
+  /** Im Bett einschlafen oder wieder aufwachen */ 'world:sleep': (on: boolean, ack: Ack<null>) => void;
   /** Feld auf der besuchten Farm gießen */ 'farm:help': (at: { x: number; y: number }, ack: Ack<Patch>) => void;
   'chat:say': (input: { channel: 'here' | 'all' | 'group'; text: string }, ack: Ack<null>) => void;
   'msg:send': (input: { to: string; text: string }, ack: Ack<Message>) => void;
@@ -81,6 +82,8 @@ export interface ClientEvents {
 export interface FestState { key: string; points: number; /** So viele haben schon gespendet */ people: number }
 export interface FriendSpot { id: string; name: string; area: Area; /** wessen Farm, null in gemeinsamen Gebieten */ farm: string | null; x: number; y: number }
 export interface ServerEvents {
+  /** Weltzeit und verschlafene Zeit. `woke`: gerade wurde bis zum Morgen geschlafen */ 'world:clock': (c: { now: number; slept: number; woke: boolean }) => void;
+  /** Wer schläft, sieht, wie viele noch wach sind */ 'world:sleepers': (s: { asleep: number; awake: number }) => void;
   'session:replaced': () => void;
   'world:join': (p: Peer) => void;
   'world:leave': (id: string) => void;

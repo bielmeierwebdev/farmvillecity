@@ -346,6 +346,8 @@ export class FarmScene extends Phaser.Scene {
     for (const v of this.views.values()) { if (v.sails && v.busy) this.reframe(v.sails, `sails.${Math.floor(this.time.now / 95) % 6}`); if (v.mark?.visible) v.mark.setScale(cam.zoom > 2 ? 2 / cam.zoom : 1).setY(v.markY - Math.abs(Math.sin(this.time.now / 380 + v.seed)) * 4); }
     if ((this.sendTimer += dms) >= 100) { this.sendTimer = 0; this.report(); }
     avatarPos.x = this.me.x; avatarPos.y = this.me.y;
+    const bed = !!this.seat && this.objects[this.seatId!]?.kind !== undefined && objectDef(this.objects[this.seatId!].kind).use === 'sleep';
+    if (bed !== get().bed) set({ bed, sleep: null });
     if (this.follow) {
       const v = cam.midPoint, tx = isoX(this.me.x, this.me.y), ty = isoY(this.me.x, this.me.y) - 24 + ((get().talk ? 0.16 : this.area === 'house' && get().tool !== 'hand' ? 0.11 : 0) * cam.height) / cam.zoom, k = 1 - Math.exp(-dt * 7);
       cam.centerOn(v.x + (tx - v.x) * k, v.y + (ty - v.y) * k);

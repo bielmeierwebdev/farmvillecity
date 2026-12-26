@@ -14,6 +14,7 @@ import { Hud } from './Hud';
 import { Barter } from './Market';
 import { Phone } from './Phone';
 import { Talk } from './Talk';
+import { Night } from './Sleep';
 import { Settings, Shop, Storage } from './Windows';
 import { BuildingWindow } from './Yard';
 
@@ -66,6 +67,7 @@ function Play() {
       {panel === 'boat' && <BoatWindow onClose={close} />}
       {panel === 'rooms' && <RoomsWindow onClose={close} />}
       <Phone />
+      <Night />
       {card && <PlayerCard key={card} id={card} />}
       {barter && <Barter key={`${barter.id}${barter.kind}`} {...barter} />}
       {level && <LevelUp level={level} />}

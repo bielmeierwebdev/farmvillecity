@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import {
-  ActionSchema, AREAS, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, levelOf, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
+  ActionSchema, AREAS, isBedtime, nextMorning, setSlept, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, levelOf, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
   type Ack, type ClientEvents, type FarmState, type Patch, type Profile, type PublicArea, type ServerEvents,
 } from '@fl/shared';
 import { Accounts } from './accounts';
@@ -12,6 +12,10 @@ import { SocialBook } from './social';
 import { serveStatic } from './static';
 import { World, type Cruise } from './world';
 
+/** Nach so langer Zeit ohne Eingabe gilt man als abwesend. */
+const AWAY_MS = 3 * 60_000;
+/** Das fragt ein offenes Fenster von allein ab, es zählt nicht als Eingabe. */
+const POLLS = new Set(['boat:list', 'social:where']);
 /** Eimer-Verfahren: `rate` Anfragen je Sekunde, kurzzeitig bis `burst`. */
 export function limiter(rate: number, burst: number) {
   let tokens = burst, last = Date.now();
@@ -33,7 +37,8 @@ type Parsed<T> = { success: true; data: T } | { success: false; error: { issues:
 const parse = <T>(r: Parsed<T>, msg?: string): T => { if (!r.success) throw new RuleError(msg ?? r.error.issues[0]?.message ?? 'Ungültige Anfrage.'); return r.data; };
 
 export function startServer(game: Game, o: { port: number; clock?: () => number; staticDir?: string; /** Läuft hinter dem Vermittler eines Hosters */ proxied?: boolean }) {
-  const now = o.clock ?? Date.now;
+  /** `real` ist die echte Uhr, etwa für Nachrichten. `now` ist die Weltzeit: Sie geht um die verschlafenen Nächte vor. */
+  let slept = 0; const real = o.clock ?? Date.now, now = () => real() + slept;
   const http = createServer(serveStatic(o.staticDir));
   const io = new Server<ClientEvents, ServerEvents, Record<string, never>, Data>(http, { maxHttpBufferSize: 600_000 });
   const online = new Map<string, Sock>();
@@ -53,7 +58,23 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.data.since = since + sec * 1000;
     await game.addPlayTime(playerId, sec);
   };
-  const timer = setInterval(() => { for (const s of online.values()) flush(s).catch(console.error); }, 60_000), beat = setInterval(() => world.tick(now()), 100);
+  const timer = setInterval(() => { for (const s of online.values()) flush(s).catch(console.error); }, 60_000), beat = setInterval(() => world.tick(now()), 100), dream = setInterval(() => { night().catch(console.error); }, 1000);
+  /** Wer schläft, und wann sich jede Person zuletzt gerührt hat. */
+  const asleep = new Set<string>(), stirred = new Map<string, number>(); let turning = false, told = '';
+  /** Schlafen alle, die gerade spielen, springt die Weltzeit auf den Morgen. Wer länger nichts getan hat, hält niemanden wach. */
+  const night = async () => {
+    if (turning) return;
+    for (const id of asleep) if (!online.has(id) || !world.inBed(id) || !isBedtime(now())) asleep.delete(id);
+    if (!asleep.size) { told = ''; return; }
+    const awake = [...online.keys()].filter((id) => !asleep.has(id) && Date.now() - (stirred.get(id) ?? 0) < AWAY_MS).length, news = `${[...asleep].sort()}|${awake}`;
+    if (awake) { if (news !== told) for (const id of asleep) online.get(id)?.emit('world:sleepers', { asleep: asleep.size, awake }); told = news; return; }
+    turning = true;
+    try {
+      const t = now(), next = slept + Math.ceil(nextMorning(t) - t);
+      await game.saveSlept(next); slept = next; setSlept(next); asleep.clear(); told = '';
+      io.emit('world:clock', { now: now(), slept, woke: true });
+    } finally { turning = false; }
+  };
 
   /** Schickt den aktuellen Stand der Freundesliste. */
   const push = async (id: string) => {
@@ -71,7 +92,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
   const announce = async (id: string, friends: Iterable<string>) => {
     const to = [...friends].filter((f) => online.has(f)); if (!to.length) return;
     const place = world.where(id), { sharePos } = await social.me(id);
-    for (const f of to) online.get(f)?.emit('friend:state', { id, online: !!place, place: sharePos ? place : null, seenAt: now() });
+    for (const f of to) online.get(f)?.emit('friend:state', { id, online: !!place, place: sharePos ? place : null, seenAt: real() });
   };
   /** Übernimmt Änderungen aus einem Handel in die Welt, etwa eine neue Stufe. */
   const settled = (id: string, p?: Patch) => { if (p?.player) world.applied(id, p, levelOf(p.player.xp)); };
@@ -84,6 +105,8 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
   const reviewGuests = async (owner: string) => { for (const g of world.guests(owner)) if (!(await social.canVisit(g.id, owner))) await sendHome(g.id, 'Der Besuch ist zu Ende.'); };
 
   io.on('connection', (s: Sock) => {
+    s.emit('world:clock', { now: now(), slept, woke: false });
+    s.onAny((ev: string) => { if (s.data.playerId && !POLLS.has(ev)) stirred.set(s.data.playerId, Date.now()); });
     const allow = limiter(15, 40), steps = limiter(20, 60), moods = limiter(1, 6), here = limiter(0.7, 5), all = limiter(1 / 4, 3), letters = limiter(1, 8), asks = limiter(1 / 6, 10), finds = limiter(1, 6), flags = limiter(1 / 60, 5), trades = limiter(0.5, 8), looks = limiter(1.5, 8), ip = addressOf(s.handshake, !!o.proxied);
     /** Prüft Rate, führt aus und übersetzt Fehler. Interne Fehler verlassen den Server nicht im Klartext. */
     const answer = async <T>(ack: Ack<T>, run: () => Promise<T>) => {
@@ -114,7 +137,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
       const id = state.player.id, old = online.get(id);
       if (s.data.playerId && s.data.playerId !== id) leave();
       if (old && old !== s) { old.emit('session:replaced'); old.disconnect(true); }
-      online.set(id, s); s.data = { playerId: id, token, since: s.data.playerId === id ? s.data.since : Date.now() };
+      online.set(id, s); stirred.set(id, Date.now()); s.data = { playerId: id, token, since: s.data.playerId === id ? s.data.since : Date.now() };
       if (!world.people.has(id)) await go(state, { farm: id }, { back: true, door: true });
       if (old !== s) void present(id).catch(console.error);
       return state;
@@ -122,11 +145,11 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     const leave = () => {
       const id = s.data.playerId; if (!id || online.get(id) !== s) return;
       const friends = world.people.get(id)?.friends ?? new Set<string>();
-      online.delete(id); world.leave(id, now());
-      flush(s).catch(console.error); social.seen(id, now()).then(() => Promise.all([announce(id, friends), present(id)])).catch(console.error);
+      online.delete(id); stirred.delete(id); asleep.delete(id); world.leave(id, now());
+      flush(s).catch(console.error); social.seen(id, real()).then(() => Promise.all([announce(id, friends), present(id)])).catch(console.error);
     };
     s.on('session:resume', (token, ack) => answer(ack, async () => {
-      const t = TokenSchema.safeParse(token), id = t.success ? await accounts.resume(t.data, now()) : null;
+      const t = TokenSchema.safeParse(token), id = t.success ? await accounts.resume(t.data, real()) : null;
       return id ? enter(await game.load(id), t.data!) : null;
     }));
     s.on('session:create', (input, ack) => answer(ack, async () => {
@@ -140,12 +163,12 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.on('account:register', (input, ack) => answer(ack, async () => { const id = me(), c = parse(RegisterSchema.safeParse(input)); slow(signIns(ip), TRIES); const { code } = await accounts.register(id, c.email, c.password); void push(id).catch(console.error); return { code, me: await social.me(id) }; }));
     s.on('account:login', (input, ack) => answer(ack, async () => {
       const c = parse(LoginSchema.safeParse(input)); slow(signIns(ip) && mailTries(c.email), TRIES);
-      const id = await accounts.login(c.email, c.password), token = await accounts.open(id, now());
+      const id = await accounts.login(c.email, c.password), token = await accounts.open(id, real());
       return { token, state: await enter(await game.load(id), token) };
     }));
     s.on('account:recover', (input, ack) => answer(ack, async () => {
       const c = parse(RecoverSchema.safeParse(input)); slow(signIns(ip) && mailTries(c.email), TRIES);
-      const { id, code } = await accounts.recover(c.email, c.code, c.password), token = await accounts.open(id, now());
+      const { id, code } = await accounts.recover(c.email, c.code, c.password), token = await accounts.open(id, real());
       return { token, code, state: await enter(await game.load(id), token) };
     }));
     s.on('account:password', (input, ack) => answer(ack, async () => { const id = me(), c = parse(ChangePasswordSchema.safeParse(input)); slow(signIns(ip), TRIES); await accounts.change(id, c.old, c.password, s.data.token!); return null; }));
@@ -184,20 +207,27 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.on('world:move', (m) => { const id = s.data.playerId; if (!id || online.get(id) !== s || !steps()) return; const r = MoveSchema.safeParse(m); if (r.success) world.move(id, r.data, now()); });
     s.on('world:mood', (m) => { const id = s.data.playerId, w = id && world.people.get(id); if (!w || !moods()) return; const r = MoodSchema.safeParse(m); if (r.success) s.to(w.room.key).emit('world:mood', { id, ...r.data }); });
 
+    s.on('world:sleep', (on, ack) => answer(ack, async () => {
+      const id = me(); if (on !== true) { asleep.delete(id); return null; }
+      if (!isBedtime(now())) throw new RuleError('Schlafen kannst du ab 21 Uhr.');
+      if (!world.inBed(id)) throw new RuleError('Leg dich dafür zuerst in ein Bett.');
+      asleep.add(id); await night(); return null;
+    }));
+
     s.on('chat:say', (input, ack) => answer(ack, async () => {
       const id = me(), c = parse(SaySchema.safeParse(input)); slow(c.channel === 'all' ? all() : here());
-      if (c.channel === 'group') { const line = world.note(id, c.text, now()); for (const t of await groups.say(id, line)) if (!world.people.get(t)?.walls.has(id)) online.get(t)?.emit('chat:line', line); return null; }
-      const { line, to } = world.say(id, c.channel, c.text, now()); for (const t of to) online.get(t)?.emit('chat:line', line);
+      if (c.channel === 'group') { const line = world.note(id, c.text, real()); for (const t of await groups.say(id, line)) if (!world.people.get(t)?.walls.has(id)) online.get(t)?.emit('chat:line', line); return null; }
+      const { line, to } = world.say(id, c.channel, c.text, real()); for (const t of to) online.get(t)?.emit('chat:line', line);
       return null;
     }));
-    s.on('msg:send', (input, ack) => answer(ack, async () => { const id = me(), c = parse(MessageSchema.safeParse(input)); slow(letters()); const m = await social.send(id, c.to, c.text, now()); online.get(c.to)?.emit('msg:new', { ...m, name: world.get(id).name }); return m; }));
+    s.on('msg:send', (input, ack) => answer(ack, async () => { const id = me(), c = parse(MessageSchema.safeParse(input)); slow(letters()); const m = await social.send(id, c.to, c.text, real()); online.get(c.to)?.emit('msg:new', { ...m, name: world.get(id).name }); return m; }));
     s.on('msg:thread', (id, ack) => answer(ack, async () => social.thread(me(), parse(IdSchema.safeParse(id)))));
     s.on('msg:read', (id, ack) => answer(ack, async () => { await social.read(me(), parse(IdSchema.safeParse(id))); return null; }));
 
     s.on('social:get', (ack) => answer(ack, async () => social.snapshot(me())));
     s.on('social:act', (input, ack) => answer(ack, async () => {
       const id = me(), a = parse(SocialSchema.safeParse(input)); if (a.type === 'request') slow(asks());
-      await social.act(id, a, now()); await Promise.all([push(id), push(a.id)]);
+      await social.act(id, a, real()); await Promise.all([push(id), push(a.id)]);
       if (a.type === 'block' || a.type === 'unfriend') { await reviewGuests(id); await reviewGuests(a.id); }
       return null;
     }));
@@ -253,6 +283,6 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.on('photo:share', (input, ack) => answer(ack, async () => game.sharePhoto(me(), photoId(input?.id), input?.shared === true)));
     s.on('disconnect', leave);
   });
-  const ready = new Promise<number>((res, rej) => { http.once('error', rej); http.listen(o.port, () => res((http.address() as { port: number }).port)); });
-  return { ready, close: async () => { clearInterval(timer); clearInterval(beat); await Promise.all([...online.values()].map(flush)); await io.close(); } };
+  const ready = game.slept().then((ms) => { slept = ms; setSlept(ms); return new Promise<number>((res, rej) => { http.once('error', rej); http.listen(o.port, () => res((http.address() as { port: number }).port)); }); });
+  return { ready, close: async () => { clearInterval(timer); clearInterval(beat); clearInterval(dream); await Promise.all([...online.values()].map(flush)); await io.close(); } };
 }

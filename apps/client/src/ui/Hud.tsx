@@ -6,6 +6,7 @@ import { act } from '../net/session';
 import { atHome, inMyHouse, set, setTool, toast, useStore, type Tool } from '../store';
 import { AvatarView, Bar, Btn, Icon, useNow, WorldSprite } from './bits';
 import { AtSea } from './Boat';
+import { Bed } from './Sleep';
 import { Chat } from './Chat';
 import { num, two } from './format';
 import { readyTrophies } from './Goals';
@@ -16,7 +17,7 @@ import { MiniMap } from './MiniMap';
 
 export function Hud() {
   const farm = useStore(atHome), house = useStore(inMyHouse);
-  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Chat />{farm && <ToolArea />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Bed /><Chat />{farm && <ToolArea />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {

@@ -57,6 +57,13 @@
       "when": 1798318634845,
       "tag": "0007_house",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798324145404,
+      "tag": "0008_sleep",
+      "breakpoints": true
     }
   ]
 }

@@ -92,3 +92,6 @@ export const offers = pgTable('offers', {
   give: jsonb('give').$type<Goods>().notNull(), giveCoins: integer('give_coins').notNull(), want: jsonb('want').$type<Goods>().notNull(), wantCoins: integer('want_coins').notNull(), note: text('note').notNull(),
   at: ms('at'), until: ms('until'), state: text('state').$type<'open' | 'done'>().notNull(), doneAt: bigint('done_at', { mode: 'number' }), byId: uuid('by_id').references(() => players.id, { onDelete: 'set null' }),
 }, (t) => [index('offers_market').on(t.kind, t.state, t.until), index('offers_from').on(t.fromId, t.state), index('offers_to').on(t.toId, t.state), check('offers_not_negative', sql`${t.giveCoins} >= 0 and ${t.wantCoins} >= 0`)]);
+
+/** Werte der ganzen Welt. `slept`: um so viele Millisekunden geht die Weltzeit vor, weil Nächte verschlafen wurden. */
+export const worldState = pgTable('world_state', { key: text('key').primaryKey(), value: bigint('value', { mode: 'number' }).notNull() });

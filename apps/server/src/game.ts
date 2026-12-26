@@ -6,7 +6,7 @@ import { STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
 } from '@fl/shared';
 import type { Db } from './db';
 import { hashToken, newCode, newToken } from './accounts';
-import { animals, bonds, fests, furniture, inventory, jobs, memories, objects, photos, players, plots, sessions } from './schema';
+import { animals, bonds, fests, furniture, inventory, jobs, memories, objects, photos, players, plots, sessions, worldState } from './schema';
 import type { Farm, House } from './world';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -14,6 +14,9 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 /** Alle Zugriffe auf Spielstände. Jede Änderung läuft in einer Transaktion mit gesperrter Spielerzeile. */
 export class Game {
   constructor(readonly db: Db) {}
+  /** Verschlafene Zeit der Welt. Muss Neustarts überstehen, sonst liefe die Uhr rückwärts. */
+  async slept(): Promise<number> { const [r] = await this.db.select().from(worldState).where(eq(worldState.key, 'slept')); return r?.value ?? 0; }
+  async saveSlept(value: number) { await this.db.insert(worldState).values({ key: 'slept', value }).onConflictDoUpdate({ target: worldState.key, set: { value } }); }
 
   async create(name: string, avatar: Avatar, now: number): Promise<{ token: string; state: FarmState }> {
     const token = newToken(), id = randomUUID(), s = starterFarm(now);

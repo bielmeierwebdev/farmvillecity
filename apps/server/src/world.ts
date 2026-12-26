@@ -1,5 +1,5 @@
 import {
-  arrival, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP,
+  arrival, key, objectDef, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP,
   type Action, type Animal, type Bite, type Job, type Area, type Avatar, type Body, type ChatLine, type Entered, type FarmObject, type Move, type NpcId, type Occupancy, type Patch, type Peer, type Plot, type Whereabouts, type PublicArea, type SharedArea, type Home,
 } from '@fl/shared';
 
@@ -26,6 +26,8 @@ export class World {
   constructor(private out: Out) {}
 
   where(id: string): Whereabouts | null { const w = this.people.get(id); if (!w) return null; const { area, farm, house } = w.room; return area === 'farm' || area === 'house' ? ((farm ?? house)!.id === id ? 'home' : 'visit') : area; }
+  /** Liegt diese Person in einem Bett? */
+  inBed(id: string): boolean { const w = this.people.get(id), o = w?.body.anim === 'sit' && w.room.occ.get(key(Math.floor(w.body.x), Math.floor(w.body.y))); return !!o && objectDef(o.kind).use === 'sleep'; }
   get(id: string): Who { const w = this.people.get(id); if (!w) throw new RuleError('Du bist nicht angemeldet.'); return w; }
   peer(w: Who): Peer { const { x, y, dir, anim } = w.body; return { id: w.id, name: w.name, avatar: w.avatar, level: w.level, x, y, dir, anim }; }
 

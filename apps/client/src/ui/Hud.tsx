@@ -16,7 +16,7 @@ import { MiniMap } from './MiniMap';
 
 export function Hud() {
   const farm = useStore(atHome), house = useStore(inMyHouse);
-  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Chat />{farm && <ToolArea />}{house && <HouseArea />}<div className="corner"><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Chat />{farm && <ToolArea />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {
@@ -47,7 +47,7 @@ function Clock() {
 }
 function SideMenu() {
   const home = useStore(atHome), indoors = useStore(inMyHouse), unread = useUnread(), asks = useAsks(), offers = useOffers();
-  const items: [string, string, () => void, number?][] = [['home', home ? 'Zu mir' : 'Meine Farm', () => (home ? emit('center') : emit('travel', { to: 'home', door: indoors }))], ['friends', 'Freunde', () => set({ phone: 'contacts' }), asks], ['messages', 'Nachrichten', showMessages, unread], ['market', 'Marktplatz', () => set({ phone: 'market', ...(offers ? { marketTab: 'deals' as const } : {}) }), offers], ['shop', 'Hofladen', () => set({ panel: 'shop', shopTab: 'seeds' })], ['storage', 'Lager', () => set({ panel: 'storage' })], ['settings', 'Einstellungen', () => set({ panel: 'settings' })]];
+  const items: [string, string, () => void, number?][] = [['home', home ? 'Kamera zu mir' : 'Meine Farm', () => (home ? emit('center') : emit('travel', { to: 'home', door: indoors }))], ['friends', 'Freunde', () => set({ phone: 'contacts' }), asks], ['messages', 'Nachrichten', showMessages, unread], ['market', 'Marktplatz', () => set({ phone: 'market', ...(offers ? { marketTab: 'deals' as const } : {}) }), offers], ['shop', 'Hofladen', () => set({ panel: 'shop', shopTab: 'seeds' })], ['storage', 'Lager', () => set({ panel: 'storage' })], ['settings', 'Einstellungen', () => set({ panel: 'settings' })]];
   return <nav className="side">{items.map(([i, l, f, n]) => <button key={i} type="button" className="slot" title={l} aria-label={l} onClick={() => { sfx('click'); f(); }}><Icon n={i} s={48} />{!!n && <i className="badge">{n}</i>}</button>)}</nav>;
 }
 export function QuestRow({ q }: { q: QuestView }) {
@@ -140,4 +140,9 @@ function Feelings() {
 function PhoneButton() {
   const st = useStore((s) => s.state!), t = useNow(5000), n = activeQuests(st.player, t).filter((q) => q.done && !q.claimed).length + readyTrophies(st) + useUnread() + useAsks() + useOffers();
   return <button type="button" className="phonebtn" title="Smartphone" aria-label="Smartphone öffnen" onClick={() => { sfx('phone'); set({ phone: 'home' }); }}><Icon n="phone" s={72} />{n > 0 && <i className="badge">{n}</i>}</button>;
+}
+/** Erscheint, sobald die Kamera verschoben ist, und bringt sie zurück zur Figur. */
+function ToMe() {
+  const panned = useStore((s) => s.panned);
+  return panned && <div className="tome"><Btn title="Kamera zurück zu deiner Figur" onClick={() => emit('center')}><Icon n="profile" />Zu mir</Btn></div>;
 }

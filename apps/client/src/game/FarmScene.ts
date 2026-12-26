@@ -57,7 +57,9 @@ export class FarmScene extends Phaser.Scene {
   private critters: { i: Img; x: number; y: number; a: number; night: boolean }[] = [];
   private season!: Season; private weather: Weather | '' = ''; private dark = 0;
   private path: Pt[] = []; private jobs: Job[] = []; private running = false; private seat: Pt | null = null;
-  private keys!: Record<string, Phaser.Input.Keyboard.Key>; private follow = true;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>; private following = true;
+  /** Folgt die Kamera der Figur? Wer sie verschiebt, behält die Ansicht, bis er zurück zur Figur will. */
+  private get follow() { return this.following; } private set follow(v: boolean) { if (v !== this.following) { this.following = v; set({ panned: !v }); } }
   private press: { x: number; y: number; sx: number; sy: number; mode: 'tap' | 'pan' | 'paint'; type?: Action['type'] } | null = null; private pinch = 0;
   private last: { objects: unknown; plots: unknown; animals: unknown; season: Season | null } = { objects: null, plots: null, animals: null, season: null }; private herd!: Herd; private land = 0; private nodes = ''; private exit: Exit = EXITS.farm[0];
   /** Ausgeworfene Angel */ private line: { /** Bis dahin zappelt der Schwimmer, null solange nichts beißt */ until: number | null; busy: boolean } | null = null; private rings!: Phaser.GameObjects.Graphics;
@@ -466,7 +468,7 @@ export class FarmScene extends Phaser.Scene {
   private approach(id: NpcId, travel = false) {
     const p = npcAt(id, now(), this.farmObjects);
     if (p.inside) { toast(`${NPCS[id].name} ${p.text}.`); return; }
-    this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.path = []; this.follow = true; this.seek = id; this.seekAt = null;
+    this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.path = []; if (travel) this.follow = true; this.seek = id; this.seekAt = null;
     if (p.area !== this.area && travel) void this.travel({ to: p.area === 'farm' ? 'home' : p.area });
   }
   /** Geht der gesuchten Person nach, bis man voreinander steht. */
@@ -612,7 +614,7 @@ export class FarmScene extends Phaser.Scene {
   private helpAt(x: number, y: number) {
     const goals: Pt[] = [];
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((i || j) && !this.blocked(x + i, y + j)) goals.push({ x: x + i, y: y + j });
-    this.follow = true;
+
     this.jobs.push({ goals: goals.length ? goals : [{ x, y }], face: { x, y }, mark: { x, y }, run: async () => {
       if (!this.canHelp(x, y)) return;
       const anim = this.me.perform('water'); this.time.delayedCall(250, () => { sfx('water'); this.splash(x, y); });
@@ -690,7 +692,7 @@ export class FarmScene extends Phaser.Scene {
       if (goals.length) { best = { w, goals }; bd = d; }
     }
     if (!best) return;
-    const { w, goals } = best; this.follow = true; this.path = [];
+    const { w, goals } = best; this.path = [];
     this.jobs = [{ goals, face: w, mark: w, run: async () => {
       await this.me.perform('use'); sfx('water');
       if (await send({ type: 'cast', area: this.area as Exclude<Area, 'house'>, ...w }) && !this.moving) { this.line = { until: null, busy: false }; set({ fishing: 'wait' }); }
@@ -740,7 +742,6 @@ export class FarmScene extends Phaser.Scene {
     if (!a || this.jobs.length > 60 || this.jobs.some((j) => j.mark?.x === x && j.mark?.y === y)) return;
     const goals: Pt[] = [];
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((i || j) && !this.blocked(x + i, y + j)) goals.push({ x: x + i, y: y + j });
-    this.follow = true;
     this.jobs.push({
       goals: goals.length ? goals : [{ x, y }], face: { x, y }, mark: { x, y },
       run: async () => {
@@ -765,7 +766,7 @@ export class FarmScene extends Phaser.Scene {
   /** Hingehen und ausprobieren. Was passiert, entscheidet der Server. */
   private tryOut(o: FarmObject, goals: Pt[], face: Pt) {
     const def = playOf(o.kind)!, a: Action = { type: 'play', id: o.id, kind: o.kind, area: this.area };
-    this.path = []; this.follow = true;
+    this.path = [];
     this.jobs = [{ goals, face, run: async () => {
       if (def.cost && get().state!.player.coins < def.cost) { toast('Du hast keine Münze übrig.', { bad: true }); return false; }
       const anim = def.anim === 'dance' ? this.dance() : this.me.perform(def.anim, def.anim === 'hammer' ? 2 : 1), r = await send(a); if (r?.played) this.showPlay(r.played, this.me);
@@ -827,7 +828,7 @@ export class FarmScene extends Phaser.Scene {
     if (!isNode(o.kind)) return;
     const a: Action = { type: 'gather', node: o.id }, def = nodeDef(o.kind), why = this.check(a);
     if (why) { toast(this.nodeTip(o) || why, { bad: true }); return; }
-    this.path = []; this.follow = true;
+    this.path = [];
     this.jobs = [{ goals, face: { x: o.x, y: o.y }, mark: { x: o.x, y: o.y }, run: async () => {
       const anim = this.me.perform(def.anim, def.anim === 'hammer' ? 2 : 1); this.time.delayedCall(260, () => sfx(def.anim === 'hammer' ? 'hoe' : 'harvest'));
       await anim; const ok = await act(a); this.feel(ok ? 'laugh' : 'sad', 1800); if (this.me.dir > 2) this.me.dir = 1; return ok;
@@ -924,8 +925,8 @@ export class FarmScene extends Phaser.Scene {
     const pet = s.tool === 'hand' && this.home ? this.herd.at(w.x, w.y) : null, stable = pet && this.objects[pet.a.home];
     if (stable) { sfx('click'); this.useObject(stable); return; }
     this.seek = null;
-    const road = this.onRoad(t); if (road) { this.jobs = []; this.follow = true; this.walkTo(gate(road).edge); return; }
-    if (this.area === 'house' && !s.deco && t.x === HOUSE_EXIT.x && t.y >= HOUSE_EXIT.y && t.y < HOUSE_EXIT.y + 2) { this.jobs = []; this.follow = true; this.walkTo(HOUSE_EXIT); return; }
+    const road = this.onRoad(t); if (road) { this.jobs = []; this.walkTo(gate(road).edge); return; }
+    if (this.area === 'house' && !s.deco && t.x === HOUSE_EXIT.x && t.y >= HOUSE_EXIT.y && t.y < HOUSE_EXIT.y + 2) { this.jobs = []; this.walkTo(HOUSE_EXIT); return; }
     if (s.tool === 'deco') {
       if (s.deco) { this.placeDeco(t, p.wasTouch, w); return; }
       const o = this.objectAt(w.x, w.y, (e) => e.kind !== 'marker');
@@ -940,7 +941,7 @@ export class FarmScene extends Phaser.Scene {
     if (why === null) { this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.path = []; this.enqueue(t.x, t.y); return; }
     if (this.plots[key(t.x, t.y)] && s.tool !== 'hand') { toast(why, { bad: true }); return; }
     if (o) { this.useObject(o); return; }
-    this.jobs = this.running ? this.jobs.slice(0, 1) : []; this.follow = true;
+    this.jobs = this.running ? this.jobs.slice(0, 1) : [];
     if (!this.blocked(t.x, t.y)) this.walkTo(t);
   }
   /** Landstraße am Kartenrand: führt in ein anderes Gebiet. */

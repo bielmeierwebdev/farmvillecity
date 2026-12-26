@@ -21,6 +21,7 @@ interface Store {
   photos: PhotoMeta[] | null;
   /** Gebiet, in dem die Figur gerade steht */ area: Area;
   /** Fremde Farm, auf der man gerade zu Besuch ist */ visit: Visit | null;
+  /** Die Kamera wurde von der Figur weggeschoben */ panned: boolean;
   /** Angel im Wasser: warten oder ziehen */ fishing: 'wait' | 'bite' | null;
   /** Dorfziel des laufenden Festes */ fest: FestState | null;
   /** Offenes Gespräch */ talk: NpcId | null;
@@ -36,7 +37,7 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem('fl_settings
 export const useStore = create<Store>(() => ({
   phase: 'connecting', online: false, state: null, offset: 0,
   tool: 'hand', seed: 'wheat', deco: null, selected: null,
-  panel: null, building: null, shopTab: 'seeds', marketTab: 'buy', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', fishing: null, fest: null, talk: null, visit: null, social: null, chat: [], group: null, contacts: 'friends', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
+  panel: null, building: null, shopTab: 'seeds', marketTab: 'buy', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', panned: false, fishing: null, fest: null, talk: null, visit: null, social: null, chat: [], group: null, contacts: 'friends', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
   settings: { volume: 0.5, zoom: Math.min(innerWidth, innerHeight) < 600 ? 1 : 2, grid: false, chat: innerWidth > 1080, ...saved },
 }));
 export const get = useStore.getState;

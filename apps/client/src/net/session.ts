@@ -105,7 +105,9 @@ export function connect() {
   socket.on('world:home', (why) => { toast(why); emit('travel', { to: 'home' }); });
   socket.on('boat:ashore', (why) => { if (get().area !== 'sea') return; toast(why, { icon: 'boat' }); emit('travel', { to: 'beach' }); });
   socket.on('boat:news', ({ patch, text }) => { apply(patch); toast(text, { icon: 'boat' }); sfx('coin'); });
-  socket.on('world:farm', (p) => set((s) => { if (!s.visit) return {}; const m = mergePatch({ ...s.state!, objects: s.visit.objects, plots: s.visit.plots, animals: s.visit.animals, jobs: s.visit.jobs }, p); return { visit: { ...s.visit, objects: m.objects, plots: m.plots, animals: m.animals, jobs: m.jobs } }; }));
+  socket.on('world:farm', (p) => set((s) => { if (!s.visit || s.visit.house) return {}; const m = mergePatch({ ...s.state!, objects: s.visit.objects, plots: s.visit.plots, animals: s.visit.animals, jobs: s.visit.jobs }, p); return { visit: { ...s.visit, objects: m.objects, plots: m.plots, animals: m.animals, jobs: m.jobs } }; }));
+  socket.on('world:house', (h) => set((s) => (s.visit?.house ? { visit: { ...s.visit, house: h } } : {})));
+  socket.on('world:play', (p) => emit('play', p));
   socket.on('deal:news', ({ patch, text, kind, deals }) => { set({ deals }); if (patch) apply(patch); toast(text, { icon: kind === 'market' ? 'coin' : kind }); sfx('msg'); });
   socket.on('world:bite', (b) => emit('bite', b));
   socket.on('group', (group, news) => {

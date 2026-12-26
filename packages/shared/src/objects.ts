@@ -1,21 +1,26 @@
 import type { Season } from './time';
 
-export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard';
+export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard' | 'home';
 export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
   price?: number; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
-  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
+  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
+  /** Möbel: Reiter im Katalog, Ebene (sonst Boden) und Sitzhöhe in Pixeln */ tab?: HomeTab; layer?: 'rug' | 'wall'; lift?: number;
 }
 const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
   ({ name, w: 1, h: 1, category, solid: category !== 'path', price, ...extra });
+
+export const HOME_TABS = [['seat', 'Sitzen & Schlafen'], ['table', 'Tische & Schränke'], ['kitchen', 'Küche & Bad'], ['light', 'Licht & Musik'], ['fun', 'Spiel & Grün'], ['rug', 'Teppiche'], ['wall', 'Wand']] as const;
+export type HomeTab = (typeof HOME_TABS)[number][0];
+const h = (name: string, tab: HomeTab, price: number, extra: Partial<ObjectDef> = {}): ObjectDef => ({ name, w: 1, h: 1, category: 'home', solid: tab !== 'rug' && tab !== 'wall', price, tab, ...(tab === 'rug' || tab === 'wall' ? { layer: tab } : {}), ...extra });
 
 const site = (name: string, w = 1, h = 1, use?: ObjectDef['use']): ObjectDef => ({ name, w, h, category: 'building', solid: true, use });
 const fest = (name: string, marks: number, season: Season): ObjectDef => ({ name, w: 1, h: 1, category: 'decor', solid: true, marks, fest: season });
 
 export const OBJECTS = {
-  house: { name: 'Farmhaus', w: 5, h: 4, category: 'building', solid: true, use: 'wardrobe' },
-  house2: { name: 'Haus mit Veranda', w: 5, h: 4, category: 'building', solid: true, use: 'wardrobe' }, house3: { name: 'Gutshaus', w: 5, h: 4, category: 'building', solid: true, use: 'wardrobe' },
+  house: { name: 'Farmhaus', w: 5, h: 4, category: 'building', solid: true, use: 'house' },
+  house2: { name: 'Haus mit Veranda', w: 5, h: 4, category: 'building', solid: true, use: 'house' }, house3: { name: 'Gutshaus', w: 5, h: 4, category: 'building', solid: true, use: 'house' },
   /** Zeigt, wie weit das Grundstück reicht */ marker: { name: 'Grenzstein', w: 1, h: 1, category: 'building', solid: true },
   barn: { name: 'Scheune', w: 5, h: 5, category: 'building', solid: true, use: 'storage' },
   stall: { name: 'Hofladen', w: 3, h: 2, category: 'building', solid: true, use: 'shop' },
@@ -48,21 +53,30 @@ export const OBJECTS = {
   oak: d('Eiche', 'plant', 40), apple: d('Apfelbaum', 'plant', 55), birch: d('Birke', 'plant', 45), pine: d('Tanne', 'plant', 40),
   bush: d('Busch', 'plant', 12), hydrangea: d('Hortensie', 'plant', 25),
   flowers_red: d('Mohnblumen', 'plant', 8, { solid: false }), flowers_yellow: d('Narzissen', 'plant', 8, { solid: false }), flowers_blue: d('Kornblumen', 'plant', 8, { solid: false }),
-  rock: d('Findling', 'decor', 10), stump: d('Baumstumpf', 'decor', 10), hay: d('Heuballen', 'decor', 15), barrel: d('Regentonne', 'decor', 20),
+  rock: d('Findling', 'decor', 10), stump: d('Baumstumpf', 'decor', 10, { use: 'sit', lift: 6 }), hay: d('Heuballen', 'decor', 15), barrel: d('Regentonne', 'decor', 20),
   bench: d('Gartenbank', 'decor', 45, { w: 2, h: 1, rots: 2, use: 'sit' }),
   lantern: d('Laterne', 'decor', 35), scarecrow: d('Vogelscheuche', 'decor', 60), planter: d('Blumenkübel', 'decor', 22),
-  well: d('Brunnen', 'decor', 180, { w: 2, h: 2 }), mailbox: d('Briefkasten', 'decor', 30),
+  well: d('Brunnen', 'decor', 180, { w: 2, h: 2 }), mailbox: d('Briefkasten', 'decor', 30, { use: 'mail' }),
   golden_sunflower: { name: 'Goldene Sonnenblume', w: 1, h: 1, category: 'decor', solid: true, gems: 12 },
   fountain: { name: 'Steinbrunnen', w: 2, h: 2, category: 'decor', solid: true, gems: 20 },
   // Festschmuck, nur gegen Festmarken
   blossom_arch: { ...fest('Blütenbogen', 14, 'spring'), solid: false }, beehive: fest('Bienenkorb', 9, 'spring'), parasol: fest('Sonnenschirm', 9, 'summer'), lampion: fest('Lampionmast', 14, 'summer'),
   pumpkins: fest('Kürbisberg', 9, 'autumn'), harvest_crown: fest('Erntekrone', 14, 'autumn'), snowman: fest('Schneemann', 9, 'winter'), fairy_tree: fest('Lichterbaum', 14, 'winter'),
+  // Möbel fürs Haus. Bei Drehung 0 steht die Rückseite an der hinteren rechten Wand.
+  stool: h('Hocker', 'seat', 15, { use: 'sit', lift: 7 }), chair: h('Holzstuhl', 'seat', 25, { use: 'sit', rots: 4, lift: 7 }), armchair: h('Ohrensessel', 'seat', 90, { use: 'sit', rots: 4, lift: 6 }), sofa: h('Sofa', 'seat', 160, { w: 2, use: 'sit', rots: 4, lift: 6 }),
+  bed: h('Bett', 'seat', 80, { h: 2, use: 'sleep', rots: 2 }), big_bed: h('Himmelbett', 'seat', 420, { w: 2, h: 2, use: 'sleep', rots: 2, level: 4 }),
+  side_table: h('Beistelltisch', 'table', 20), table: h('Esstisch', 'table', 60, { w: 2, rots: 2 }), desk: h('Schreibtisch', 'table', 110, { w: 2, rots: 2 }), dresser: h('Kommode', 'table', 85, { rots: 2 }), wardrobe: h('Kleiderschrank', 'table', 120, { w: 2, use: 'wardrobe', rots: 2 }), bookshelf: h('Bücherregal', 'table', 130, { w: 2, rots: 2 }), chest: h('Vorratstruhe', 'table', 70, { use: 'storage', rots: 2 }), cabinet: h('Vitrine', 'table', 260, { use: 'curios', rots: 2, level: 3 }),
+  stove: h('Küchenherd', 'kitchen', 180, { rots: 2 }), counter: h('Arbeitsplatte', 'kitchen', 45, { rots: 2 }), sink: h('Spülstein', 'kitchen', 75, { rots: 2 }), icebox: h('Eisschrank', 'kitchen', 150, { rots: 2 }), bathtub: h('Badewanne', 'kitchen', 220, { w: 2, use: 'bath', rots: 2, level: 3 }),
+  floor_lamp: h('Stehlampe', 'light', 45, { use: 'lamp' }), candles: h('Kerzenständer', 'light', 30, { use: 'lamp' }), fireplace: h('Kamin', 'light', 320, { w: 2, use: 'lamp', rots: 2, level: 3 }), gramophone: h('Grammofon', 'light', 240, { use: 'lamp', level: 3 }), piano: h('Klavier', 'light', 480, { w: 2, rots: 2, level: 5 }),
+  house_plant: h('Zimmerpalme', 'fun', 30), fern: h('Farn', 'fun', 20), cactus: h('Kaktus', 'fun', 25), aquarium: h('Aquarium', 'fun', 280, { w: 2, rots: 2, level: 4 }), globe: h('Globus', 'fun', 95), easel: h('Staffelei', 'fun', 110, { rots: 2 }), teddy: h('Teddybär', 'fun', 40, { rots: 2 }), rocking_horse: h('Schaukelpferd', 'fun', 140, { rots: 2 }),
+  rug_round: h('Runder Flickenteppich', 'rug', 35, { w: 2, h: 2 }), rug_long: h('Läufer', 'rug', 40, { w: 3, rots: 2 }), rug_flower: h('Blütenteppich', 'rug', 120, { w: 3, h: 2, rots: 2, level: 2 }), rug_star: h('Sternenteppich', 'rug', 0, { w: 3, h: 3, price: undefined, gems: 6 }),
+  window: h('Fenster', 'wall', 40, { rots: 2 }), picture_farm: h('Bild „Mein Hof“', 'wall', 35, { rots: 2 }), picture_sea: h('Bild „Die Möwe“', 'wall', 55, { rots: 2 }), mirror: h('Spiegel', 'wall', 60, { use: 'wardrobe', rots: 2 }), wall_clock: h('Kuckucksuhr', 'wall', 90, { rots: 2 }), wall_shelf: h('Wandbord', 'wall', 45, { rots: 2 }), wreath: h('Blumenkranz', 'wall', 30, { rots: 2 }),
 } satisfies Record<string, ObjectDef>;
 
 export type ObjectKind = keyof typeof OBJECTS;
 export const OBJECT_KINDS = Object.keys(OBJECTS) as [ObjectKind, ...ObjectKind[]];
 export const objectDef = (k: ObjectKind): ObjectDef => OBJECTS[k];
-export interface FarmObject { id: string; kind: ObjectKind; x: number; y: number; rot: number }
+export interface FarmObject { id: string; kind: ObjectKind; x: number; y: number; rot: number; /** Lampe, Kamin oder Grammofon ist an */ on?: boolean }
 export function footprint(kind: ObjectKind, rot: number): [number, number] {
   const o = objectDef(kind);
   return rot % 2 && (o.rots ?? 1) > 1 ? [o.h, o.w] : [o.w, o.h];

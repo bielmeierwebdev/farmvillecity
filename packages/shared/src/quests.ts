@@ -10,7 +10,9 @@ export const STORY_QUESTS: QuestDef[] = [
   { id: 's_water', title: 'Durstige Keime', text: 'Gieße 4 Felder. Nasse Pflanzen wachsen doppelt so schnell.', stat: 'water', goal: 4, coins: 20, xp: 5 },
   { id: 's_harvest', title: 'Erntezeit', text: 'Ernte 6 reife Pflanzen.', stat: 'harvest', goal: 6, coins: 40, xp: 10 },
   { id: 's_sell', title: 'Ab in den Hofladen', text: 'Verkaufe 8 Waren im Hofladen.', stat: 'sell', goal: 8, coins: 30, xp: 10 },
+  { id: 's_furnish', title: 'Vier Wände', text: 'Geh in dein Haus und stelle 3 neue Möbel auf.', stat: 'furnish', goal: 3, coins: 60, xp: 15 },
   { id: 's_meet', title: 'Gute Nachbarschaft', text: 'Folge dem Weg nach Süden ins Dorf und lerne 3 Leute kennen.', stat: 'meet', goal: 3, coins: 50, xp: 15 },
+  { id: 's_play', title: 'Neugierige Nase', text: 'Klicke unterwegs auf Bäume, Brunnen und alles, was dir auffällt. Probiere 8 Dinge aus.', stat: 'play', goal: 8, coins: 50, xp: 15 },
   { id: 's_till', title: 'Mehr Ackerland', text: 'Lege mit der Hacke 4 neue Felder an.', stat: 'till', goal: 4, coins: 40, xp: 10 },
   { id: 's_place', title: 'Ein Zuhause', text: 'Stelle 5 Dekorationen auf.', stat: 'place', goal: 5, gems: 3, xp: 15 },
   { id: 's_photo', title: 'Bitte lächeln!', text: 'Mach mit dem Smartphone ein Foto deiner Farm.', stat: 'photo', goal: 1, gems: 2, xp: 10 },
@@ -34,6 +36,7 @@ const DAILY_POOL: QuestDef[] = [
   { id: 'd_place', title: 'Frischer Wind', text: 'Stelle heute 2 Dekorationen auf.', stat: 'place', goal: 2, coins: 30, xp: 10 },
   { id: 'd_photo', title: 'Schnappschuss', text: 'Mach heute ein Foto.', stat: 'photo', goal: 1, gems: 1, xp: 8 },
   { id: 'd_gather', title: 'Waldspaziergang', text: 'Sammle heute 5-mal etwas in den Gebieten rund ums Dorf.', stat: 'gather', goal: 5, coins: 50, xp: 14 },
+  { id: 'd_play', title: 'Mal schauen', text: 'Probiere heute 8 Dinge aus, die du unterwegs findest.', stat: 'play', goal: 8, coins: 40, xp: 12 },
   { id: 'd_fish', title: 'Fisch auf den Tisch', text: 'Fange heute 3 Fische.', stat: 'fish', goal: 3, coins: 60, xp: 15 },
 ];
 const WEEKLY_POOL: QuestDef[] = [

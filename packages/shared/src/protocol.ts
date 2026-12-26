@@ -15,6 +15,8 @@ import type { GroupAction, GroupCard, GroupHome, GroupInput } from './groups';
 import type { Job } from './works';
 import type { Area } from './map';
 import type { BoatView } from './boat';
+import type { Played } from './plays';
+import type { HouseView } from './social';
 
 export const NameSchema = z.string().trim().min(2, 'Der Name braucht mindestens 2 Zeichen.').max(16, 'Der Name darf höchstens 16 Zeichen haben.')
   .regex(/^[\p{L}\p{N} _-]+$/u, 'Erlaubt sind Buchstaben, Zahlen, Leerzeichen, - und _.');
@@ -87,6 +89,8 @@ export interface ServerEvents {
   'world:look': (m: { id: string; avatar: Avatar; level: number }) => void;
   /** Der Server hat einen Schritt abgelehnt: zurück an diese Stelle */ 'world:fix': (p: { x: number; y: number }) => void;
   'world:farm': (p: { objects: Record<string, FarmObject | null>; plots: Record<string, Plot | null>; animals: Record<string, Animal | null>; jobs: Record<string, Job | null> }) => void;
+  /** Im besuchten Haus wurde umgeräumt */ 'world:house': (h: HouseView) => void;
+  /** Jemand im selben Gebiet probiert etwas aus */ 'world:play': (p: Played & { by: string }) => void;
   /** Jemand hat auf der eigenen Farm geholfen */ 'farm:patch': (p: { patch: Patch; by: string }) => void;
   /** Neues beim Handeln, mit den Änderungen am eigenen Spielstand */ 'deal:news': (n: { patch?: Patch; text: string; kind: OfferKind; deals: DealsView }) => void;
   /** Besuch beendet, nach Hause schicken */ 'world:home': (why: string) => void;

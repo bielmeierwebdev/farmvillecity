@@ -1,6 +1,6 @@
 /** Ereignisse zwischen Oberfläche und Spielwelt. Dauerhafter Zustand gehört in den Store. */
 import type { AnimName } from '@fl/shared/pixel';
-import type { Avatar, Face, Gain, Goto, NpcId, Peer } from '@fl/shared';
+import type { Avatar, Face, Gain, Goto, NpcId, Peer, Played } from '@fl/shared';
 
 export interface Events {
   gains: Gain[];
@@ -17,6 +17,7 @@ export interface Events {
   look: { id: string; avatar: Avatar; level: number }; peerMood: { id: string; face: Face; ms: number };
   /** Server hat einen Schritt abgelehnt */ fix: { x: number; y: number };
   /** Sprechblase */ say: { id: string; text: string };
+  /** Jemand anderes probiert etwas aus */ play: Played & { by: string };
   /** Angel einholen */ reel: void;
   /** Der Server meldet einen Biss */ bite: { ms: number };
   zoom: number;

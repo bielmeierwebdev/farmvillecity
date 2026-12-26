@@ -27,7 +27,7 @@ export function Shop({ onClose }: { onClose: () => void }) {
 }
 export function Storage({ onClose }: { onClose: () => void }) {
   const inv = useStore((s) => s.state!.inventory), plots = useStore((s) => Object.keys(s.state!.plots).length), objects = useStore((s) => s.state!.objects), p = useStore((s) => s.state!.player), l = levelOf(p.xp), [busy, setBusy] = useState(false), used = stored(inv), room = storeRoom(p.store), price = storePrice(p.store);
-  const items = Object.entries(inv).filter(([, n]) => n > 0), seeds = items.filter(([i]) => !isItem(i)), crops = items.filter(([i]) => isCrop(i)), wares = items.filter(([i]) => isItem(i) && !isCrop(i)), toShop = () => set({ panel: 'shop', shopTab: 'sell' });
+  const items = Object.entries(inv).filter(([, n]) => n > 0), seeds = items.filter(([i]) => i.startsWith('seed_')), crops = items.filter(([i]) => isCrop(i)), wares = items.filter(([i]) => isItem(i) && !isCrop(i)), toShop = () => set({ panel: 'shop', shopTab: 'sell' });
   const grid = (list: [string, number][], f: (i: string) => void) => <div className="grid">{list.map(([i, n]) => <button key={i} type="button" className="slot" title={itemName(i)} aria-label={`${itemName(i)}, ${n} Stück`} onClick={() => { sfx('click'); f(i); }}><Icon n={i} s={48} /><i className="qty">{n}</i></button>)}</div>;
   return (
     <Window title="Lager" icon="storage" onClose={onClose}>

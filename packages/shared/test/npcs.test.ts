@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   AREAS, areaBlocked, GATHER, nodeDef, CARE_MS, CHECK_PRICE, moodOf, settle, WELL_MS, type Animal, applyAction, canTalk, CROPS, isCrop, RECIPES, ANIMALS, type ItemId, DAY_MS, dayStart, DEFAULT_AVATAR, FAVORS, findPath, EXITS, gate, greeting, heartsOf, isPartyDay, legsOf, MAP_SIZE, mergePatch, NPC_IDS, NPC_SPEED, npcAt, NPCS, openTopic, PLACES, realDay, NEW_LIFE,
-  RuleError, starterFarm, VILLAGE, villageBlocked, VOICES, weatherOf, type Action, type Bond, type FarmState, type Memory, type NpcId,
-} from '../src';
+  RuleError, starterFarm, VILLAGE, villageBlocked, VOICES, weatherOf, type Action, type Bond, type FarmState, type Memory, type NpcId, type SharedArea } from '../src';
 
 const T = dayStart(0), H = DAY_MS / 24, f = starterFarm(T);
 const farm = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
 const at = (day: number, hour: number) => dayStart(day) + hour * H;
 function fresh(): FarmState {
-  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 100, gems: 0, xp: 0, stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: T }, plots: {}, objects: farm, inventory: { wheat: 40, carrot: 20 }, bonds: {}, animals: {}, jobs: {} };
+  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 100, gems: 0, xp: 0, stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: T }, plots: {}, objects: farm, inventory: { wheat: 40, carrot: 20 }, furniture: {}, bonds: {}, animals: {}, jobs: {} };
 }
 const run = (s: FarmState, a: Action, now: number) => mergePatch(s, applyAction(s, a, now, () => 'x'));
 /** Zeitpunkt an einem Tag, zu dem jemand draußen steht. */
@@ -46,7 +45,7 @@ describe('Tagesabläufe', () => {
         const b = npcAt(id, dayStart(d) + t, farm);
         // Hinsetzen verschiebt um höchstens gut eine Kachel
         if (a.area === b.area && Math.hypot(a.x - b.x, a.y - b.y) > (a.seated || b.seated ? 1.3 : 0.1) + NPC_SPEED * 0.5) bad.push(`${id} Tag ${d} ${t / H} Uhr springt`);
-        if (b.moving && b.area !== 'farm' && areaBlocked(b.area)(Math.floor(b.x), Math.floor(b.y))) bad.push(`${id} läuft durch ${b.x},${b.y}`);
+        if (b.moving && b.area !== 'farm' && areaBlocked(b.area as SharedArea)(Math.floor(b.x), Math.floor(b.y))) bad.push(`${id} läuft durch ${b.x},${b.y}`);
         a = b;
       }
     }

@@ -9,6 +9,7 @@ import { AvatarEditor, randomAvatar } from './AvatarEditor';
 import { Btn, Icon, Window } from './bits';
 import { PlayerCard } from './Friends';
 import { FestStall } from './Goals';
+import { RoomsWindow } from './House';
 import { Hud } from './Hud';
 import { Barter } from './Market';
 import { Phone } from './Phone';
@@ -63,6 +64,7 @@ function Play() {
       {(panel === 'stable' || panel === 'work') && <BuildingWindow />}
       {panel === 'fest' && <FestStall onClose={close} />}
       {panel === 'boat' && <BoatWindow onClose={close} />}
+      {panel === 'rooms' && <RoomsWindow onClose={close} />}
       <Phone />
       {card && <PlayerCard key={card} id={card} />}
       {barter && <Barter key={`${barter.id}${barter.kind}`} {...barter} />}

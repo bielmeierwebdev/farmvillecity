@@ -3,8 +3,9 @@ import { AVATAR_FRAME as F, composeLayers, FRAMES_PER_DIR } from '@fl/shared/pix
 
 export interface Atlas { size: [number, number]; frames: Record<string, [x: number, y: number, w: number, h: number, ox: number, oy: number]>; meta: Record<string, { lights?: [number, number, number][]; smoke?: [number, number] }> }
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
-let atlas: Promise<{ json: Atlas; img: HTMLImageElement }> | null = null;
-export const loadAtlas = () => (atlas ??= Promise.all([fetch('/assets/world.json').then((r) => r.json() as Promise<Atlas>), img('/assets/world.png')]).then(([json, i]) => ({ json, img: i })));
+let atlas: Promise<{ json: Atlas; img: HTMLImageElement; /** Bildblatt, auf dem dieses Bild liegt */ sheet: (frame: string) => HTMLImageElement }> | null = null;
+const read = (n: string) => Promise.all([fetch(`/assets/${n}.json`).then((r) => r.json() as Promise<Atlas>), img(`/assets/${n}.png`)]);
+export const loadAtlas = () => (atlas ??= Promise.all([read('world'), read('house')]).then(([[a, i], [b, j]]) => ({ json: { ...a, frames: { ...b.frames, ...a.frames } }, img: i, sheet: (f) => (a.frames[f] ? i : j) })));
 
 const layers = new Map<string, Promise<ImageData>>();
 const layer = (n: string) => {

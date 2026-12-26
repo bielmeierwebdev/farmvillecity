@@ -50,6 +50,13 @@
       "when": 1798300366968,
       "tag": "0006_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798318634845,
+      "tag": "0007_house",
+      "breakpoints": true
     }
   ]
 }

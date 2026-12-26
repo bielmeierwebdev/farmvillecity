@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { deserialize, serialize } from 'node:v8';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
-import { ANIMAL_IDS, CROP_IDS, SEASONS, STAGES } from '@fl/shared';
+import { ANIMAL_IDS, CROP_IDS, FLOOR_IDS, objectDef, SEASONS, STAGES, WALL_IDS, type ObjectKind } from '@fl/shared';
 import * as G from './ground';
 import { LAYER_NAMES, layerSheet } from './models/avatar';
 import { barn, board, house, stall } from './models/buildings';
@@ -19,6 +19,7 @@ import * as N from './models/nature';
 import * as P from './models/props';
 import * as L from './models/lands';
 import * as M from './models/sea';
+import * as H from './models/house';
 import { icon, Model, paint, paintShadow, project, render, type Sprite } from './render';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/client/public/assets');
@@ -83,6 +84,22 @@ function draw(part: number, parts: number, only?: RegExp): Part {
   for (const [k, f] of Object.entries(L.DECO)) add(k, f());
   return { sprites, meta };
 }
+/** Eigenes Bildblatt fürs Haus, damit beide unter 4096 Pixeln Höhe bleiben. */
+function houseSheet(): Part {
+  const sprites: Record<string, Sprite> = {}, meta: Meta = {};
+  const add = (name: string, m: Model, r = 0) => {
+    const rot = (-r * Math.PI) / 2, b = render(m, { rot }), c = Math.cos(rot), s = Math.sin(rot); sprites[name] = paint(m, b, 0.12);
+    if (b.shadow) sprites[`${name}#s`] = paintShadow(b);
+    if (m.lights.length) meta[name] = { lights: m.lights.map(([x, y, z, R]) => [...project(x * c - y * s, x * s + y * c, z).map(Math.round), R]) };
+  };
+  for (const [k, f] of Object.entries(H.FURNITURE)) for (let r = 0; r < (objectDef(k as ObjectKind).rots ?? 1); r++) add(`${k}.${r}`, f(), r);
+  for (const [k, f] of Object.entries(H.LIT)) for (let r = 0; r < (objectDef(k as ObjectKind).rots ?? 1); r++) for (const i of [0, 1]) add(`${k}.${r}.on${i}`, f(i), r);
+  add('doormat', H.doormat()); add('doorstep', H.doorstep());
+  for (const w of WALL_IDS) for (const side of [0, 1] as const) for (const low of [false, true]) for (const end of [false, true]) sprites[`wall.${w}.${side}${low ? '.low' : ''}${end ? '.end' : ''}`] = H.wall(w, side, low, end);
+  for (let i = 1; i < 16; i++) sprites[`inner.${i}`] = H.inner(i);
+  for (const f of FLOOR_IDS) for (let i = 0; i < 4; i++) sprites[`floor.${f}.${i}`] = H.floor(f, i);
+  return { sprites, meta };
+}
 /** Alle Teile laufen in eigenen Prozessen, zusammengesetzt wird hier. */
 async function world(only?: RegExp) {
   const N = only ? 1 : Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))), all: Part = { sprites: {}, meta: {} }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-assets-'));
@@ -127,6 +144,7 @@ if (part) { const [, i, n, f] = part.match(/^part:(\d+)\/(\d+):(.+)$/)!; fs.writ
 const only = a.find((e) => e.startsWith('only:'));
 if (only) await world(new RegExp(only.slice(5)));
 if (!a.length || a.includes('world')) await world();
+if (!a.length || a.includes('house')) pack(houseSheet(), 'house');
 if (!a.length || a.includes('ui')) ui();
 if (!a.length) avatar(0, 1);
 const av = a.find((e) => e.startsWith('avatar:'));

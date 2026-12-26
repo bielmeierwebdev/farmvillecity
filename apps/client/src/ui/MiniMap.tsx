@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { footprint, isPath, met, type FriendSpot, NPC_IDS, npcAt, NPCS, CLOTH_COLORS, isHouse, isNode, LAND_STEP, landOf, MAPS, SIZE, type Area, type Plot, isRipe, key, objectDef, occupancy, terrainAt } from '@fl/shared';
+import { homeMask, layerOf, footprint, isPath, met, type FriendSpot, NPC_IDS, npcAt, NPCS, CLOTH_COLORS, isHouse, isNode, LAND_STEP, landOf, MAPS, SIZE, type Area, type Plot, isRipe, key, objectDef, occupancy, terrainAt } from '@fl/shared';
 import { avatarPos, emit, peers } from '../bus';
 import { get, now, useStore } from '../store';
 
@@ -10,16 +10,17 @@ const N = SIZE;
 /** Farmkarte in Isometrie, 4 x 2 Pixel je Kachel. Mit `walk` läuft die Figur zum angetippten Ort. */
 export const PEER = '#7cd0ff', FRIEND = '#ff9ad0';
 export function MiniMap({ scale, walk, area: show, spots }: { scale: number; walk?: () => void; area?: Area; /** Freunde außerhalb der eigenen Umgebung */ spots?: FriendSpot[] }) {
-  const ref = useRef<HTMLCanvasElement>(null), here = useStore((s) => s.area), area = show ?? here, objects = useStore((s) => (area === 'farm' ? (s.visit?.objects ?? s.state!.objects) : MAPS[area])), plots = useStore((s) => (area === 'farm' ? (s.visit?.plots ?? s.state!.plots) : NO_PLOTS));
-  const land = area === 'farm' ? landOf(objects) : 0, wide = SIZE + land * LAND_STEP, W = (wide + N) * 2, H = wide + N, zoom = (scale * 4 * N) / W;
+  const ref = useRef<HTMLCanvasElement>(null), here = useStore((s) => s.area), area = show ?? here, objects = useStore((s) => (area === 'farm' ? (s.visit && !s.visit.house ? s.visit.objects : s.state!.objects) : area === 'house' ? (s.visit?.house?.furniture ?? s.state!.furniture) : MAPS[area])), plots = useStore((s) => (area === 'farm' ? (s.visit && !s.visit.house ? s.visit.plots : s.state!.plots) : NO_PLOTS));
+  const rooms = useStore((s) => homeMask(s.visit?.house?.home ?? s.state!.player.life.home)), land = area === 'farm' ? landOf(objects) : area === 'house' ? rooms : 0, wide = area === 'house' ? SIZE : SIZE + land * LAND_STEP, inside = area === 'house', /** Im Haus nur den Ausschnitt mit den Zimmern zeigen */ X0 = inside ? 36 : 0, Y0 = inside ? 10 : 0, W = inside ? 70 : (wide + N) * 2, H = inside ? 36 : wide + N, zoom = (scale * 4 * N) / W;
   useEffect(() => {
     const base = document.createElement('canvas'); base.width = W; base.height = H;
-    const g = base.getContext('2d')!, occ = occupancy(objects), t = now();
+    const g = base.getContext('2d')!; g.translate(-X0, -Y0); const occ = occupancy(objects), t = now();
     for (let x = 0; x < wide; x++) for (let y = 0; y < N; y++) {
-      const T = terrainAt(x, y, area, land), o = occ.get(key(x, y)), p = plots[key(x, y)];
+      const T = terrainAt(x, y, area, land); if (area === 'house') { const f = occ.get(key(x, y)); if (T !== 'forest') { g.fillStyle = f && layerOf(f.kind) === 'floor' ? '#a5764f' : T === 'road' ? '#f6c945' : (x + y) % 2 ? '#e6c08c' : '#dcb47f'; g.fillRect((x - y + N - 1) * 2, x + y, 4, 2); } continue; }
+      const o = occ.get(key(x, y)), p = plots[key(x, y)];
       let c = T === 'water' ? (area === 'sea' || area === 'beach' ? '#4fa9cf' : '#5fb4d6') : T === 'sand' ? '#ecd5a3' : T === 'deck' ? '#c9965f' : T === 'forest' ? '#4f8a45' : T === 'road' ? '#d8b384' : (x + y) % 2 ? '#93cb5e' : '#8bc457';
       if (p) c = p.crop ? (isRipe(p, t) ? '#f6c945' : '#5f9a3c') : '#a06e48';
-      if (o) c = isPath(o.kind) ? '#d8b384' : { building: '#d4694a', fence: '#c49566', plant: '#3f7d3c', decor: '#9a8f9c', path: '#d8b384', yard: '#c96f9a' }[objectDef(o.kind).category];
+      if (o) c = isPath(o.kind) ? '#d8b384' : { building: '#d4694a', fence: '#c49566', plant: '#3f7d3c', decor: '#9a8f9c', path: '#d8b384', yard: '#c96f9a', home: '#a5764f' }[objectDef(o.kind).category];
       if (o?.kind === 'jetty') c = '#b98a5c'; if (o) c = ({ townhall: '#4f8f86', bakery: '#e08a4a', smithy: '#5d6478', post: '#4f7fb5', cottage: '#a583c8', fisher_hut: '#8a7a66', vet: '#6fbfa0' } as Partial<Record<string, string>>)[o.kind] ?? c;
       if (o && isNode(o.kind)) c = '#ffd76a'; if (o) c = ({ cherry_tree: '#e8485c', apple_tree: '#ff9a4a', plum_tree: '#7a58c4', press: '#8a5f42', crate: '#c08a56', cliff: '#8f8a90', mine: '#5a5060', cart: '#7d7889', boat: '#c9604a', campfire: '#f0743a', tent: '#6fa58c', stage: '#a8404e', fest_stall: '#e8708a', fest_center: '#f6c945', garland: '#e0a02e', fest_table: '#b07c4f', palm: '#4f8a45', beach_chair: '#5b8bc9', parasol: '#ef8a4e', sandcastle: '#d9bd86', buoy: '#d9544a', cutter: '#3f7f94', ship: '#c9965f', wheelhouse: '#d9544a', signpost: '#fdf3df', marker: '#fdf3df' } as Partial<Record<string, string>>)[o.kind] ?? c;
       if (o?.kind === 'barn') c = '#a63f35'; if (o?.kind === 'stall') c = '#f29a8a';
@@ -30,19 +31,19 @@ export function MiniMap({ scale, walk, area: show, spots }: { scale: number; wal
     const draw = () => {
       raf = requestAnimationFrame(draw); const c = ref.current?.getContext('2d'); if (!c) return;
       c.clearRect(0, 0, W, H); c.drawImage(base, 0, 0);
-      const st = get().state, dot = (px: number, py: number, col: string) => { const x = Math.round((px - py + N) * 2), y = Math.round(px + py); c.fillStyle = '#4a2c2a'; c.fillRect(x - 2, y - 2, 4, 4); c.fillStyle = col; c.fillRect(x - 1, y - 1, 2, 2); };
-      if (st) for (const id of NPC_IDS) if (met(st.bonds[id])) { const p = npcAt(id, now(), get().visit?.objects ?? st.objects); if (p.area === area && !p.inside) dot(p.x, p.y, npcColor(id)); }
+      const st = get().state, dot = (px: number, py: number, col: string) => { const x = Math.round((px - py + N) * 2) - X0, y = Math.round(px + py) - Y0; c.fillStyle = '#4a2c2a'; c.fillRect(x - 2, y - 2, 4, 4); c.fillStyle = col; c.fillRect(x - 1, y - 1, 2, 2); };
+      if (st) for (const id of NPC_IDS) if (met(st.bonds[id])) { const p = npcAt(id, now(), get().visit?.house ? st.objects : get().visit?.objects ?? st.objects); if (p.area === area && !p.inside) dot(p.x, p.y, npcColor(id)); }
       const near = area === get().area; for (const f of spots ?? []) if (!near || !peers.has(f.id)) dot(f.x, f.y, FRIEND);
       if (!near) return;
       const pals = get().social?.friends; for (const p of peers.values()) dot(p.x, p.y, pals?.some((f) => f.id === p.id) ? FRIEND : PEER);
-      const x = Math.round((avatarPos.x - avatarPos.y + N) * 2), y = Math.round(avatarPos.x + avatarPos.y);
+      const x = Math.round((avatarPos.x - avatarPos.y + N) * 2) - X0, y = Math.round(avatarPos.x + avatarPos.y) - Y0;
       c.fillStyle = '#4a2c2a'; c.fillRect(x - 2, y - 2, 5, 5); c.fillStyle = Math.floor(performance.now() / 400) % 2 ? '#fff3b8' : '#ff7a6a'; c.fillRect(x - 1, y - 1, 3, 3);
     };
     draw();
     return () => cancelAnimationFrame(raf);
   }, [objects, plots, area, spots, land, wide, W, H]);
   return <canvas ref={ref} className="icon" width={W} height={H} style={{ width: W * zoom, height: H * zoom, cursor: walk ? 'pointer' : undefined }} onClick={walk && ((e) => {
-    const r = e.currentTarget.getBoundingClientRect(), a = ((e.clientX - r.left) / r.width) * W / 2 - N, b = ((e.clientY - r.top) / r.height) * H, x = Math.floor((a + b) / 2), y = Math.floor((b - a) / 2);
+    const r = e.currentTarget.getBoundingClientRect(), a = ((e.clientX - r.left) / r.width) * W / 2 + X0 / 2 - N, b = ((e.clientY - r.top) / r.height) * H + Y0, x = Math.floor((a + b) / 2), y = Math.floor((b - a) / 2);
     if (x >= 0 && y >= 0 && x < wide && y < N) { emit('walkTo', { x, y }); walk(); }
   })} />;
 }

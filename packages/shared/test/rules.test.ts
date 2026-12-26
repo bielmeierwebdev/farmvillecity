@@ -14,7 +14,7 @@ function fresh(now = T): FarmState {
   return {
     player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 100, gems: 0, xp: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: now },
     plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])),
-    objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory: f.inventory, bonds: {}, animals: {}, jobs: {},
+    objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory: f.inventory, furniture: {}, bonds: {}, animals: {}, jobs: {},
   };
 }
 const run = (s: FarmState, a: Action, now = T) => mergePatch(s, applyAction(s, a, now, () => `n${n++}`));

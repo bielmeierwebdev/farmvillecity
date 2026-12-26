@@ -71,6 +71,6 @@ describe('Gebiete und Feste auf dem Server', () => {
     ok(await go(c, 'village')); expect((await ask(c, 'action', { type: 'expand', what: 'land' })).ok).toBe(false);
   });
   it('liest alte Spielstände ohne Langzeitwerte', async () => {
-    const { id } = await person('Alt'); await game.db.update(players).set({ life: {} }).where(eq(players.id, id)); expect((await game.load(id)).player.life).toEqual(NEW_LIFE);
+    const { id } = await person('Alt'); await game.db.update(players).set({ life: {} }).where(eq(players.id, id)); expect((await game.load(id)).player.life).toEqual({ ...NEW_LIFE, home: { ...NEW_LIFE.home, ready: true } });
   });
 });

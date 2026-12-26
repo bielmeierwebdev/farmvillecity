@@ -18,7 +18,10 @@ import { FEED_PRICE, ITEM_IDS, itemDef, stored, storePrice, storeRoom, STORE_MAX
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
 import { canPlace, occupancy, PUBLIC_AREAS, terrainAt } from './map';
-import { objectDef, OBJECT_KINDS } from './objects';
+import { objectDef, OBJECT_KINDS, type FarmObject } from './objects';
+import { boxKey, canFurnish, comfortOf, homeMask, isFurniture, MAX_FURNITURE, misfits, restXp } from './house';
+import { FLOOR_IDS, FLOORS, lookOf, ROOM_IDS, ROOMS, WALL_IDS, WALLS } from './rooms';
+import { CURIO_COINS, CURIO_SET_GEMS, curiosIn, playOf, PLAY_MS, PLAY_XP, PLAYS_PER_HOUR } from './plays';
 import { activeQuests } from './quests';
 import { key, type FarmState, type Patch, type Player, type StatKey } from './state';
 import { dayIndexOf, gameTime, realDay, realWeek } from './time';
@@ -61,6 +64,17 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sail') }),
   z.object({ type: z.literal('reel') }),
   z.object({ type: z.literal('expand'), what: z.enum(['land', 'house']) }),
+  // Haus: aufstellen (zuerst aus der Truhe, sonst kaufen), umstellen, einlagern und verkaufen
+  z.object({ type: z.literal('furnish'), kind: z.enum(OBJECT_KINDS), ...xy, rot }),
+  z.object({ type: z.literal('arrange'), id, ...xy, rot }),
+  z.object({ type: z.literal('stow'), id }),
+  z.object({ type: z.literal('sellFurniture'), kind: z.enum(OBJECT_KINDS) }),
+  z.object({ type: z.literal('toggle'), id }),
+  z.object({ type: z.literal('wallpaper'), room: z.enum(ROOM_IDS), style: z.enum(WALL_IDS) }),
+  z.object({ type: z.literal('flooring'), room: z.enum(ROOM_IDS), style: z.enum(FLOOR_IDS) }),
+  z.object({ type: z.literal('addRoom'), room: z.enum(ROOM_IDS) }),
+  z.object({ type: z.literal('rest'), id }),
+  /** Etwas anklicken und ausprobieren. Der Server prüft Ort und Art. */ z.object({ type: z.literal('play'), id: z.string().max(60), kind: z.enum(OBJECT_KINDS), area: z.enum(['farm', 'house', ...PUBLIC_AREAS, 'sea']) }),
   z.object({ type: z.literal('trophy'), trophy: id }),
   z.object({ type: z.literal('title'), title: id.nullable() }),
   z.object({ type: z.literal('avatar'), avatar: AvatarSchema }),
@@ -86,7 +100,7 @@ export function countStat(p: Player, stat: StatKey, n: number, now: number) {
 /** Wendet eine Aktion an. Ändert `s` nicht, sondern liefert die Unterschiede. */
 export function applyAction(s: FarmState, a: Action, now: number, newId: () => string): Patch {
   const player = { ...s.player };
-  const patch: Required<Omit<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught'>> & Pick<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, gains: [] };
+  const patch: Required<Omit<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played'>> & Pick<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
   const have = (i: string) => patch.inventory[i] ?? s.inventory[i] ?? 0;
   const add = (i: string, n: number) => { patch.inventory[i] = have(i) + n; };
   const level = levelOf(player.xp), today = dayIndexOf(now);
@@ -110,6 +124,12 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
     const l = Object.values(s.animals).filter((e) => e.home === home && (!one || e.id === one));
     need(l.length, one ? 'Dieses Tier lebt hier nicht.' : 'Hier wohnt noch niemand.');
     return l;
+  };
+  const piece = (id: string): FarmObject => { const o = s.furniture[id]; need(o, 'Das steht hier nicht mehr.'); return o; };
+  const style = (key: string, def: { name: string; price: number; level: number }) => {
+    if (!def.price || player.life.home.styles.includes(key)) return;
+    need(level >= def.level, `${def.name} gibt es ab Stufe ${def.level}.`); need(player.coins >= def.price, 'Dafür reichen deine Münzen nicht.');
+    player.coins -= def.price; player.life = { ...player.life, home: { ...player.life.home, styles: [...player.life.home.styles, key] } };
   };
   const near = (n: NpcId) => need(canTalk(n, now, s.objects), `${NPCS[n].name} ist gerade nicht zu sprechen.`);
   const finish = (f: FavorDef) => {
@@ -193,7 +213,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
     }
     case 'place': {
       const def = objectDef(a.kind);
-      need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.');
+      need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.');
       need(level >= (def.level ?? 1), `${def.name} gibt es ab Stufe ${def.level}.`);
       need(!def.max || Object.values(s.objects).filter((o) => o.kind === a.kind).length < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`);
       need(player.coins >= (def.price ?? 0), 'Dafür reichen deine Münzen nicht.');
@@ -434,6 +454,73 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       if (land) { const nid = newId(); patch.objects[nid] = { id: nid, kind: 'marker', x: SIZE - 3 + LAND_STEP * (done + 1), y: 2, rot: 0 }; }
       else { const h = Object.values(s.objects).find((o) => isHouse(o.kind)); need(h, 'Dein Haus steht nicht mehr.'); patch.objects[h.id] = { ...h, kind: HOUSES[done + 1] }; }
       player.xp += xp; patch.gains.push({ xp });
+      break;
+    }
+    case 'furnish': {
+      const def = objectDef(a.kind), box = boxKey(a.kind), stock = have(box) > 0;
+      need(isFurniture(a.kind), 'Das gehört nach draußen.');
+      need(Object.keys(s.furniture).length < MAX_FURNITURE, `Mehr als ${MAX_FURNITURE} Möbel passen nicht ins Haus.`);
+      if (!stock) { need(level >= (def.level ?? 1), `${def.name} gibt es ab Stufe ${def.level}.`); need(player.coins >= (def.price ?? 0), 'Dafür reichen deine Münzen nicht.'); need(player.gems >= (def.gems ?? 0), 'Dafür reichen deine Sonnentaler nicht.'); }
+      const r = a.rot % (def.rots ?? 1); need(canFurnish(s.furniture, homeMask(player.life.home), a.kind, a.x, a.y, r), def.layer === 'wall' ? 'Das braucht eine freie Stelle an der Wand.' : 'Hier ist kein Platz.');
+      if (stock) add(box, -1); else { player.coins -= def.price ?? 0; player.gems -= def.gems ?? 0; countStat(player, 'furnish', 1, now); }
+      const nid = newId(); patch.furniture[nid] = { id: nid, kind: a.kind, x: a.x, y: a.y, rot: r, ...(def.use === 'lamp' ? { on: true } : {}) };
+      break;
+    }
+    case 'arrange': {
+      const o = piece(a.id), r = a.rot % (objectDef(o.kind).rots ?? 1);
+      need(canFurnish(s.furniture, homeMask(player.life.home), o.kind, a.x, a.y, r, o.id), objectDef(o.kind).layer === 'wall' ? 'Das braucht eine freie Stelle an der Wand.' : 'Hier ist kein Platz.');
+      patch.furniture[o.id] = { ...o, x: a.x, y: a.y, rot: r };
+      break;
+    }
+    case 'stow': { const o = piece(a.id); patch.furniture[o.id] = null; add(boxKey(o.kind), 1); break; }
+    case 'sellFurniture': {
+      const def = objectDef(a.kind), box = boxKey(a.kind); need(isFurniture(a.kind) && have(box) > 0, 'Davon liegt nichts in deiner Möbelkammer.');
+      add(box, -1); player.coins += Math.floor((def.price ?? 0) / 2); player.gems += Math.floor((def.gems ?? 0) / 2);
+      break;
+    }
+    case 'toggle': { const o = piece(a.id); need(objectDef(o.kind).use === 'lamp', 'Das lässt sich nicht einschalten.'); patch.furniture[o.id] = { ...o, on: !o.on }; break; }
+    case 'wallpaper': case 'flooring': {
+      need(a.room === 'living' || player.life.home.rooms.includes(a.room), 'Dieses Zimmer hast du noch nicht.');
+      if (a.type === 'wallpaper') style(`wall:${a.style}`, WALLS[a.style]); else style(`floor:${a.style}`, FLOORS[a.style]);
+      const h = player.life.home, was = lookOf(h, a.room);
+      player.life = { ...player.life, home: { ...h, look: { ...h.look, [a.room]: a.type === 'wallpaper' ? { ...was, wall: a.style } : { ...was, floor: a.style } } } };
+      break;
+    }
+    case 'addRoom': {
+      const def = ROOMS[a.room], h = player.life.home, xp = 30 + def.level * 10;
+      need(a.room !== 'living' && !h.rooms.includes(a.room), 'Dieses Zimmer hast du schon.');
+      need(houseLevel(s.objects) >= def.house, `Dafür brauchst du zuerst: ${HOUSE_PLAN[def.house - 1]?.title}.`);
+      need(a.room !== 'study' || h.rooms.includes('kitchen') || h.rooms.includes('bedroom'), 'Baue zuerst die Küche oder das Schlafzimmer.');
+      need(a.room !== 'studio' || h.rooms.includes('garden') || h.rooms.includes('bedroom'), 'Baue zuerst den Wintergarten oder das Schlafzimmer.');
+      need(level >= def.level, `Dafür brauchst du Stufe ${def.level}.`); need(player.coins >= def.coins, 'Dafür reichen deine Münzen nicht.');
+      for (const [i, q] of Object.entries(def.items)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
+      player.coins -= def.coins; const home = { ...h, rooms: [...h.rooms, a.room] }; player.life = { ...player.life, home };
+      // Was dem Durchbruch im Weg steht, kommt in die Möbelkammer
+      for (const o of misfits(s.furniture, homeMask(home))) { patch.furniture[o.id] = null; add(boxKey(o.kind), 1); }
+      player.xp += xp; patch.gains.push({ xp });
+      break;
+    }
+    case 'rest': {
+      const o = piece(a.id), day = realDay(now); need(objectDef(o.kind).use === 'sleep', 'Hier kannst du nicht schlafen.');
+      if (player.life.home.rest === day) break;
+      const xp = restXp(comfortOf(s.furniture, player.life.home).stars); player.life = { ...player.life, home: { ...player.life.home, rest: day } }; player.xp += xp; patch.gains.push({ xp });
+      break;
+    }
+    case 'play': {
+      const def = playOf(a.kind); need(def, 'Hier gibt es nichts zu entdecken.');
+      if (def.cost) { need(player.coins >= def.cost, 'Du hast keine Münze übrig.'); player.coins -= def.cost; patch.gains.push({ coins: -def.cost }); }
+      const seed = Math.floor(now) % 1e9, own = Math.floor(player.createdAt) % 1e6, h = hour(now), luck = player.life.luck.hour === h ? player.life.luck.n : 0, spot = `${a.area}:${a.id}`, fresh = now - (player.life.played[spot] ?? -PLAY_MS) >= PLAY_MS && luck < PLAYS_PER_HOUR;
+      patch.played = { id: a.id, kind: a.kind, line: Math.floor(hash(seed, own, 3) * def.lines.length) };
+      if (!fresh) break;
+      player.life = { ...player.life, luck: { hour: h, n: luck + 1 }, played: { ...Object.fromEntries(Object.entries(player.life.played).filter(([, t]) => now - t < PLAY_MS)), [spot]: now } };
+      player.xp += PLAY_XP; const gain: NonNullable<Patch['gains']>[number] = { xp: PLAY_XP }, r = hash(seed, own, luck), finds = curiosIn(a.area);
+      if (finds.length && r < 0.2) {
+        const c = finds[Math.floor(hash(seed, own, 7) * finds.length)], n = player.life.curios[c] ?? 0, curios = { ...player.life.curios, [c]: n + 1 };
+        player.life = { ...player.life, curios }; patch.played = { ...patch.played, curio: c, first: !n };
+        if (n) { player.coins += CURIO_COINS; gain.coins = CURIO_COINS; } else if (finds.every((e) => curios[e])) { player.gems += CURIO_SET_GEMS; gain.gems = CURIO_SET_GEMS; patch.played.set = true; }
+      } else if (def.items && r < 0.55 && room() >= 1) { const i = def.items[Math.floor(hash(seed, own, 8) * def.items.length)]; add(i, 1); gain.item = i; gain.qty = 1; }
+      else if (a.area !== 'house' && r > 0.88) { const n = 2 + Math.floor(hash(seed, own, 9) * 5); player.coins += n; gain.coins = n; }
+      patch.gains.push(gain); countStat(player, 'play', 1, now);
       break;
     }
     case 'trophy': {

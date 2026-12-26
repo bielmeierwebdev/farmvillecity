@@ -9,7 +9,7 @@ let serial = 0;
 /** Figur in der Welt: die eigene und die der Dorfbewohner. */
 export class AvatarSprite {
   x = 0; y = 0; dir = 1;
-  /** Verschiebung in der Tiefensortierung, z. B. auf einer Bank */ bias = 0; lift = 0;
+  /** Verschiebung in der Tiefensortierung, z. B. auf einer Bank */ bias = 0; lift = 0; /** Nur den Oberkörper zeigen, etwa unter der Bettdecke */ half = false;
   /** Dehnt Dauerbewegungen, damit Arbeit ruhig aussieht */ tempo = 1; private shown = true; private base: Face | null = null;
   private anim: AnimName = 'idle'; private t = 0; private once: (() => void) | null = null; private tex = '';
   private look: Look | null = null; private faces = new Map<Face, string>(); private mood: Face = 'neutral'; private moodLeft = 0; private retired: string[] = [];
@@ -71,6 +71,7 @@ export class AvatarSprite {
     if (this.anim === 'idle') i = i % 14 === 13 ? 3 : [0, 1, 2, 1][i % 4]; // selten blinzeln
     if (this.tex) this.sprite.setFrame(this.dir * FRAMES_PER_DIR + start + (i % n));
     const sx = Math.round(isoX(this.x, this.y)), sy = Math.round(isoY(this.x, this.y));
+    if (this.half !== this.sprite.isCropped) { if (this.half) this.sprite.setCrop(0, 0, F.w, F.oy - 21); else this.sprite.setCrop(); }
     this.sprite.setPosition(sx, sy - this.lift).setDepth(this.x + this.y + this.bias);
     this.shadow.setPosition(sx + 2, sy - 1).setVisible(this.shown && !this.lift);
     this.label.setPosition(sx, sy - 72 - this.lift);

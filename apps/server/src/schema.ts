@@ -46,6 +46,8 @@ export const animals = pgTable('animals', {
   id: uuid('id').primaryKey(), playerId: owner(), home: building('home'), kind: text('kind').$type<AnimalKind>().notNull(), name: text('name').notNull(),
   food: doublePrecision('food').notNull(), care: doublePrecision('care').notNull(), progress: doublePrecision('progress').notNull(), at: ms('at'), /** Emmas Untersuchung wirkt bis */ well: bigint('well', { mode: 'number' }).notNull().default(0),
 }, (t) => [index('animals_player').on(t.playerId)]);
+/** Möbel im Haus. Eingelagertes steht als `home_…` im Inventar. */
+export const furniture = pgTable('furniture', { id: uuid('id').primaryKey(), playerId: owner(), kind: text('kind').$type<ObjectKind>().notNull(), x: integer('x').notNull(), y: integer('y').notNull(), rot: integer('rot').notNull(), /** eingeschaltet */ on: boolean('is_on') }, (t) => [index('furniture_player').on(t.playerId)]);
 /** Aufträge in Mühle, Backofen und Co. */
 export const jobs = pgTable('jobs', { id: uuid('id').primaryKey(), playerId: owner(), at: building('building'), recipe: text('recipe').$type<RecipeId>().notNull(), start: ms('start_at'), end: ms('end_at') }, (t) => [index('jobs_player').on(t.playerId)]);
 

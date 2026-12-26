@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, sql, inArray } from 'drizzle-orm';
-import { boardBoat, helpWater, plotPatch, tripAt, type Trip,
-  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, MAX_PHOTOS, realDay, RuleError, starterFarm,
+import { STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
+  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, starterFarm,
   type Action, type Avatar, type Bonds, type NpcId, type FarmState, type Patch, type PhotoMeta, type Player, type FestState, type ItemId,
 } from '@fl/shared';
 import type { Db } from './db';
 import { hashToken, newCode, newToken } from './accounts';
-import { animals, bonds, fests, inventory, jobs, memories, objects, photos, players, plots, sessions } from './schema';
-import type { Farm } from './world';
+import { animals, bonds, fests, furniture, inventory, jobs, memories, objects, photos, players, plots, sessions } from './schema';
+import type { Farm, House } from './world';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -23,11 +23,24 @@ export class Game {
       await tx.insert(plots).values(s.plots.map((p) => ({ ...p, playerId: id })));
       await tx.insert(objects).values(s.objects.map((o) => ({ ...o, id: randomUUID(), playerId: id })));
       await tx.insert(inventory).values(Object.entries(s.inventory).map(([item, qty]) => ({ playerId: id, item, qty })));
-      return this.read(tx, id);
+      return this.moveIn(tx, await this.read(tx, id));
     });
     return { token, state };
   }
-  load(id: string): Promise<FarmState> { return this.db.transaction((tx) => this.read(tx, id)); }
+  async load(id: string): Promise<FarmState> {
+    const s = await this.db.transaction((tx) => this.read(tx, id));
+    // Farmen von früher bekommen ihre erste Einrichtung
+    return s.player.life.home.ready ? s : this.db.transaction(async (tx) => this.moveIn(tx, await this.read(tx, id, true)));
+  }
+  /** Stellt einmalig die Startmöbel auf. */
+  private async moveIn(tx: Tx, s: FarmState): Promise<FarmState> {
+    if (s.player.life.home.ready) return s;
+    const patch: Patch = { player: { ...s.player, life: { ...s.player.life, home: { ...s.player.life.home, ready: true } } }, furniture: Object.fromEntries(STARTER_HOME.map((o) => { const id = randomUUID(); return [id, { ...o, id }]; })) };
+    await this.write(tx, s.player.id, patch);
+    return mergePatch(s, patch);
+  }
+  /** Alles, was Besuch im Haus sieht. */
+  async house(id: string): Promise<House> { const s = await this.load(id); return { id, name: s.player.name, objects: s.furniture, home: s.player.life.home }; }
   /** Öffentlicher Teil einer Farm, für Besuche. */
   async farm(id: string): Promise<Farm> {
     const s = await this.load(id);
@@ -120,7 +133,7 @@ export class Game {
     if (!row) throw new RuleError('Dieses Konto gibt es nicht mehr.');
     // Nur Spielwerte weitergeben. Anmeldedaten bleiben in accounts.ts.
     const { name, avatar, coins, gems, xp, stats, claimed, daily, playSeconds, createdAt, store, life } = row;
-    return { id, name, avatar, coins, gems, xp, stats, claimed, daily, playSeconds, createdAt, store, life: { ...NEW_LIFE, ...life } };
+    return { id, name, avatar, coins, gems, xp, stats, claimed, daily, playSeconds, createdAt, store, life: { ...NEW_LIFE, ...life, home: { ...NEW_HOME, ...life.home } } };
   }
   /** Nur innerhalb einer Transaktion. Mit `lock` wird die Spielerzeile gesperrt. */
   async read(tx: Tx, id: string, lock = false): Promise<FarmState> {
@@ -129,12 +142,13 @@ export class Game {
     const os = await tx.select().from(objects).where(eq(objects.playerId, id));
     const inv = await tx.select().from(inventory).where(eq(inventory.playerId, id));
     const as = await tx.select().from(animals).where(eq(animals.playerId, id)), js = await tx.select().from(jobs).where(eq(jobs.playerId, id));
+    const fs = await tx.select().from(furniture).where(eq(furniture.playerId, id));
     const known: Bonds = {};
     for (const { playerId: _, npc, ...b } of await tx.select().from(bonds).where(eq(bonds.playerId, id))) known[npc] = { ...b, memories: {} };
     for (const { playerId: _, npc, ...m } of await tx.select().from(memories).where(eq(memories.playerId, id))) { const b = known[npc]; if (b) b.memories[`${m.kind}:${m.ref}`] = m; }
     return {
       animals: Object.fromEntries(as.map(({ playerId: _, ...a }) => [a.id, a])), jobs: Object.fromEntries(js.map(({ playerId: _, ...j }) => [j.id, j])),
-      bonds: known, player, plots: Object.fromEntries(ps.map(({ playerId: _, ...p }) => [key(p.x, p.y), p])),
+      furniture: Object.fromEntries(fs.map(({ playerId: _, on, ...f }) => [f.id, { ...f, ...(on === null ? {} : { on }) }])), bonds: known, player, plots: Object.fromEntries(ps.map(({ playerId: _, ...p }) => [key(p.x, p.y), p])),
       objects: Object.fromEntries(os.map(({ playerId: _, ...o }) => [o.id, o])), inventory: Object.fromEntries(inv.map((i) => [i.item, i.qty])),
     };
   }
@@ -152,6 +166,9 @@ export class Game {
       if (!v) await tx.delete(objects).where(and(eq(objects.playerId, id), eq(objects.id, oid)));
       else await tx.insert(objects).values({ ...v, playerId: id }).onConflictDoUpdate({ target: objects.id, set: { kind: v.kind, x: v.x, y: v.y, rot: v.rot } });
     }
+    const put = Object.values(p.furniture ?? {}).filter((v) => !!v);
+    for (const [fid, v] of Object.entries(p.furniture ?? {})) if (!v) await tx.delete(furniture).where(and(eq(furniture.playerId, id), eq(furniture.id, fid)));
+    if (put.length) await tx.insert(furniture).values(put.map((v) => ({ ...v, playerId: id }))).onConflictDoUpdate({ target: furniture.id, set: { x: sql`excluded.x`, y: sql`excluded.y`, rot: sql`excluded.rot`, on: sql`excluded.is_on` } });
     for (const [aid, v] of Object.entries(p.animals ?? {})) {
       if (!v) await tx.delete(animals).where(and(eq(animals.playerId, id), eq(animals.id, aid)));
       else await tx.insert(animals).values({ ...v, playerId: id }).onConflictDoUpdate({ target: animals.id, set: { name: v.name, food: v.food, care: v.care, progress: v.progress, at: v.at, well: v.well } });

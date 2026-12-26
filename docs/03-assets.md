@@ -42,3 +42,6 @@ Palme, Strandkorb, Sandburg, Boje, Muscheln, Treibholz, Kutter am Steg, begehbar
 
 ## Bestand Phase 5
 Zwei neue Hausstufen, Grenzstein, Sammelstellen mit vollem und leerem Zustand, Felswand, Stollen, Lore, Zelt, Lagerfeuer, Ruderboot, Wegweiser, Bühne, Feststand und Festplatz je Jahreszeit, acht Festdekorationen, großer See mit Eis; Symbole für neue Waren, Fische, Festmarken, Pokale und Sterne. Quellen: `tools/assets/src/models/lands.ts` und `icons2.ts`.
+
+## Bestand Phase 8
+Eigenes Bildblatt `house.png` mit 275 Bildern: Möbel in allen Drehungen, Lampen an und aus, acht Tapeten, acht Böden, Zwischenwände, Fußmatte. Dazu 23 neue Symbole auf dem Oberflächen-Bildblatt.

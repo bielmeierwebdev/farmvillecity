@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import type { GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, PhotoMeta, Social, Visit } from '@fl/shared';
 
-export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco';
-export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | null;
-export type AppId = 'home' | 'map' | 'tasks' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate';
+export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | /** Wände und Böden im Haus */ 'paint';
+export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | null;
+export type AppId = 'home' | 'map' | 'tasks' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'curios';
 /** Was im Dekorationsmodus gerade am Zeiger hängt. */
 export type Deco = { kind: ObjectKind; rot: number; moveId?: string } | null;
 export interface Toast { id: number; text: string; icon?: string; bad?: boolean }
@@ -59,3 +59,5 @@ export function setSettings(p: Partial<Settings>) {
 }
 /** Steht die Figur auf der eigenen Farm? */
 export const atHome = (s: Store) => s.area === 'farm' && !s.visit;
+/** Steht die Figur im eigenen Haus? */
+export const inMyHouse = (s: Store) => s.area === 'house' && !s.visit;

@@ -1,14 +1,15 @@
 import { LAND_STEP, SIZE } from './config';
+import { houseTile } from './rooms';
 import { footprint, isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
 import type { Pt } from './path';
 import { key, type FarmState, type Plot } from './state';
 
-export type Terrain = 'grass' | 'water' | 'forest' | 'road' | 'sand' | 'deck';
+export type Terrain = 'grass' | 'water' | 'forest' | 'road' | 'sand' | 'deck' | 'floor';
 export const PUBLIC_AREAS = ['village', 'forest', 'lake', 'orchard', 'quarry', 'fair', 'beach'] as const;
 export type PublicArea = (typeof PUBLIC_AREAS)[number];
 /** Aufs offene Meer kommt man nur mit einer bezahlten Bootsfahrt, siehe boat.ts. */
 export type SharedArea = PublicArea | 'sea';
-export type Area = 'farm' | SharedArea;
+export type Area = 'farm' | 'house' | SharedArea;
 /** Verschiebung des Dorfsees gegenüber dem Farmteich. Beide haben dieselbe Uferform. */
 export const LAKE_DY = 2;
 export const BORDER = 3;
@@ -25,7 +26,7 @@ export const EXITS: Record<Area, Exit[]> = {
   quarry: [{ side: 's', at: 10, to: 'forest' }],
   fair: [{ side: 'n', at: 13, to: 'village' }],
   beach: [{ side: 'w', at: 7, to: 'lake' }],
-  sea: [],
+  sea: [], house: [],
 };
 const upright = (e: Exit) => e.side === 'n' || e.side === 's', low = (e: Exit) => e.side === 'n' || e.side === 'w';
 /** Eckpunkte eines Übergangs: Randkachel, erste Kachel im Inneren und Ankunftspunkt. */
@@ -54,8 +55,9 @@ export const duneY = (x: number) => 10.4 + wave(x, 1, 2.4) * 0.8 + wave(x, 2, 0)
 /** Begehbares Deck des Kutters auf See, Ankunft an Bord und Anleger am Strand. */
 export const DECK = { x: 12, y: 15, w: 7, h: 3 }, ABOARD = { x: 16.5, y: 16.5 }, PIER = { x: 16.5, y: 26.5 };
 
-/** `land` ist die Zahl der Farmerweiterungen im Osten. */
+/** `land` ist die Zahl der Farmerweiterungen im Osten, im Haus die Maske der gebauten Zimmer. */
 export function terrainAt(x: number, y: number, area: Area = 'farm', land = 0): Terrain {
+  if (area === 'house') return houseTile(x, y, land);
   if (area === 'sea') return x >= DECK.x && y >= DECK.y && x < DECK.x + DECK.w && y < DECK.y + DECK.h ? 'deck' : 'water';
   if (exitAt(x, y, area)) return 'road';
   if (area === 'beach' && y + 0.5 > shoreY(x + 0.5)) return 'water';
@@ -103,6 +105,8 @@ export function connections(occ: Occupancy, o: Pick<FarmObject, 'kind' | 'x' | '
   return (same(0, -1) ? 1 : 0) | (same(1, 0) ? 2 : 0) | (same(0, 1) ? 4 : 0) | (same(-1, 0) ? 8 : 0);
 }
 
+/** Die Kachel vor der Haustür. */
+export function doorOf(objects: Record<string, FarmObject>): Pt { const h = Object.values(objects).find((o) => objectDef(o.kind).use === 'house'); return h ? { x: h.x + 2, y: h.y + 4 } : { x: 13, y: 10 }; }
 /** Startzustand eines neuen Grundstücks. */
 export function starterFarm(now: number): { plots: Plot[]; objects: Omit<FarmObject, 'id'>[]; inventory: Record<string, number> } {
   const objects: Omit<FarmObject, 'id'>[] = [];

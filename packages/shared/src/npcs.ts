@@ -199,7 +199,7 @@ export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>):
   while (i + 1 < legs.length && legs[i + 1].t <= t) i++;
   const leg = legs[i], prev = legs[i - 1] ?? leg, g = farmGround(farm), tile = (l: Leg): Pt => (l.spot.farm ? (l.spot.farm === 'stable' ? g.yard : g.spot) : { x: l.spot.x, y: l.spot.y });
   const a = tile(prev), b = tile(leg), walk: { area: Area; pts: Pt[] }[] = [];
-  const way = (area: Area, p: Pt, q: Pt) => walk.push({ area, pts: area === 'farm' ? g.route(p, q) : areaRoute(area)(p, q) });
+  const way = (area: Area, p: Pt, q: Pt) => walk.push({ area, pts: area === 'farm' ? g.route(p, q) : areaRoute(area as SharedArea)(p, q) });
   const chain = areaPath(prev.area, leg.area); let at = a;
   chain.forEach((area, n) => { const next = chain[n + 1]; if (!next) { way(area, at, b); return; } way(area, at, gate(exitTo(area, next)!).edge); at = gate(exitTo(next, area)!).edge; });
   let left = ((t - leg.t) / 1000) * NPC_SPEED;

@@ -3,24 +3,25 @@ import { festAt, FESTS, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemN
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
-import { atHome, set, setTool, toast, useStore, type Tool } from '../store';
+import { atHome, inMyHouse, set, setTool, toast, useStore, type Tool } from '../store';
 import { AvatarView, Bar, Btn, Icon, useNow, WorldSprite } from './bits';
 import { AtSea } from './Boat';
 import { Chat } from './Chat';
 import { num, two } from './format';
 import { readyTrophies } from './Goals';
+import { HouseArea } from './House';
 import { showMessages, useAsks, useUnread } from './Friends';
 import { useOffers } from './Market';
 import { MiniMap } from './MiniMap';
 
 export function Hud() {
-  const farm = useStore(atHome);
-  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Chat />{farm && <ToolArea />}<div className="corner"><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  const farm = useStore(atHome), house = useStore(inMyHouse);
+  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Chat />{farm && <ToolArea />}{house && <HouseArea />}<div className="corner"><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {
   const v = useStore((s) => s.visit), friend = useStore((s) => !!s.social?.friends.some((f) => f.id === s.visit?.id));
-  return v && <div className="visiting panel"><span><b>Zu Besuch bei {v.name}</b>{friend && <small>Trockene Felder darfst du gießen.</small>}</span><Btn color="green" onClick={() => emit('travel', { to: 'home' })}><Icon n="home" />Nach Hause</Btn></div>;
+  return v && <div className="visiting panel"><span><b>{v.house ? `Im Haus von ${v.name}` : `Zu Besuch bei ${v.name}`}</b>{v.house ? <small>Setz dich und probier alles aus.</small> : friend && <small>Trockene Felder darfst du gießen.</small>}</span>{v.house && <Btn onClick={() => emit('travel', { to: 'visit', id: v.id, door: true })}>Hinaus</Btn>}<Btn color="green" onClick={() => emit('travel', { to: 'home' })}><Icon n="home" />Nach Hause</Btn></div>;
 }
 /** Hinweis beim Angeln. Auf dem Touchscreen zugleich der Knopf zum Ziehen. */
 function Fishing() {
@@ -45,8 +46,8 @@ function Clock() {
   return <button type="button" className="clock panel" onClick={() => set({ phone: 'calendar' })} aria-label="Kalender öffnen"><Icon n={night && w === 'sun' ? 'moon' : w} s={48} alt={WEATHER_NAMES[w]} /><span><b>{two(g.hour)}:{two(g.minute - (g.minute % 10))}</b><small>{g.day}. {SEASON_NAMES[g.season]}, Jahr {g.year}</small></span></button>;
 }
 function SideMenu() {
-  const home = useStore(atHome), unread = useUnread(), asks = useAsks(), offers = useOffers();
-  const items: [string, string, () => void, number?][] = [['home', home ? 'Zu mir' : 'Meine Farm', () => (home ? emit('center') : emit('travel', { to: 'home' }))], ['friends', 'Freunde', () => set({ phone: 'contacts' }), asks], ['messages', 'Nachrichten', showMessages, unread], ['market', 'Marktplatz', () => set({ phone: 'market', ...(offers ? { marketTab: 'deals' as const } : {}) }), offers], ['shop', 'Hofladen', () => set({ panel: 'shop', shopTab: 'seeds' })], ['storage', 'Lager', () => set({ panel: 'storage' })], ['settings', 'Einstellungen', () => set({ panel: 'settings' })]];
+  const home = useStore(atHome), indoors = useStore(inMyHouse), unread = useUnread(), asks = useAsks(), offers = useOffers();
+  const items: [string, string, () => void, number?][] = [['home', home ? 'Zu mir' : 'Meine Farm', () => (home ? emit('center') : emit('travel', { to: 'home', door: indoors }))], ['friends', 'Freunde', () => set({ phone: 'contacts' }), asks], ['messages', 'Nachrichten', showMessages, unread], ['market', 'Marktplatz', () => set({ phone: 'market', ...(offers ? { marketTab: 'deals' as const } : {}) }), offers], ['shop', 'Hofladen', () => set({ panel: 'shop', shopTab: 'seeds' })], ['storage', 'Lager', () => set({ panel: 'storage' })], ['settings', 'Einstellungen', () => set({ panel: 'settings' })]];
   return <nav className="side">{items.map(([i, l, f, n]) => <button key={i} type="button" className="slot" title={l} aria-label={l} onClick={() => { sfx('click'); f(); }}><Icon n={i} s={48} />{!!n && <i className="badge">{n}</i>}</button>)}</nav>;
 }
 export function QuestRow({ q }: { q: QuestView }) {

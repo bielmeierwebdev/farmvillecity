@@ -128,4 +128,4 @@ export function nodeState(id: string, gathered: Record<string, number>, now: num
   if (def.rest?.includes(gameTime(now).season)) return { ready: false, at: 0, why: 'season' };
   return gathered[id] && at > now ? { ready: false, at, why: 'grow' } : { ready: true, at: now };
 }
-export const areaName = (a: Area) => (a === 'farm' ? 'Farm' : AREAS[a].name);
+export const areaName = (a: Area) => (a === 'farm' ? 'Farm' : a === 'house' ? 'Haus' : AREAS[a].name);

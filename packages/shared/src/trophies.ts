@@ -2,6 +2,8 @@ import { heartsOf } from './bonds';
 import { levelOf } from './config';
 import { FISH, FISH_IDS } from './fishing';
 import { rateFarm } from './estate';
+import { comfortOf } from './house';
+import { CURIO_IDS } from './plays';
 import { NPC_IDS } from './npcs';
 import type { FarmState, StatKey } from './state';
 
@@ -27,6 +29,9 @@ export const TROPHIES: TrophyDef[] = [
   { id: 'photo', name: 'Bilderbuch', text: 'Fotos gemacht', icon: 'camera', tiers: [3, 15, 40], title: 'Auge für Schönes', value: stat('photo') },
   { id: 'fest', name: 'Feierlaune', text: 'Festaufgaben geschafft', icon: 'fest', tiers: [3, 12, 40], title: 'Festkomitee', value: stat('fest') },
   { id: 'farm', name: 'Traumfarm', text: 'Punkte in der Farmbewertung', icon: 'home', tiers: [160, 700, 1500], title: 'Traumfarm', value: (s) => rateFarm(s).points },
+  { id: 'home', name: 'Trautes Heim', text: 'Punkte für Gemütlichkeit', icon: 'room', tiers: [120, 300, 580], title: 'Herz des Hauses', value: (s) => comfortOf(s.furniture, s.player.life.home).points },
+  { id: 'play', name: 'Neugierige Nase', text: 'Dinge ausprobiert', icon: 'curios', tiers: [20, 200, 1000], title: 'Steckt überall die Nase rein', value: stat('play') },
+  { id: 'curios', name: 'Schatzkammer', text: 'Verschiedene Fundstücke entdeckt', icon: 'clover', tiers: [4, 11, CURIO_IDS.length], title: 'Hüterin und Hüter der Schätze', value: (s) => Object.keys(s.player.life.curios).length },
   { id: 'level', name: 'Hoch hinaus', text: 'Stufe erreicht', icon: 'xp', tiers: [5, 12, 25], title: 'Legende des Tals', value: (s) => levelOf(s.player.xp) },
 ];
 export const TIER_NAMES = ['Bronze', 'Silber', 'Gold'];

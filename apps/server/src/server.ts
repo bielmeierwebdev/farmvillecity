@@ -100,8 +100,8 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     const me = () => { if (!s.data.playerId || online.get(s.data.playerId) !== s) throw new RuleError('Du bist nicht angemeldet.'); return s.data.playerId; };
     const slow = (ok: boolean, msg = 'Das ging etwas zu schnell. Warte einen Moment.') => { if (!ok) throw new RuleError(msg); };
     /** Betritt ein Gebiet und wechselt den Socket.IO-Raum. */
-    const go = async (state: Pick<FarmState, 'player'>, target: { farm: string } | PublicArea | Cruise, opt: { back?: boolean; door?: boolean }) => {
-      const { id, name, avatar, xp } = state.player, [farm, fr, walls] = await Promise.all([typeof target === 'object' && 'farm' in target ? game.farm(target.farm) : target, social.friendIds(id), social.walls(id)]);
+    const go = async (state: Pick<FarmState, 'player'>, target: { farm: string } | { house: string } | PublicArea | Cruise, opt: { back?: boolean; door?: boolean }) => {
+      const { id, name, avatar, xp } = state.player, [farm, fr, walls] = await Promise.all([typeof target === 'object' && 'farm' in target ? game.farm(target.farm) : typeof target === 'object' && 'house' in target ? game.house(target.house) : target, social.friendIds(id), social.walls(id)]);
       if (s.disconnected || online.get(id) !== s) throw new RuleError('Du bist nicht angemeldet.');
       const { who, left, result } = world.enter({ id, name, avatar, level: levelOf(xp), friends: new Set(fr), walls: new Set(walls) }, farm, now(), opt);
       if (left) await s.leave(left);
@@ -159,7 +159,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
       world.check(id, action, now());
       const patch = await game.act(id, action, now());
       if (action.type === 'cast') world.hook(id, patch.player?.life.cast?.bite);
-      world.applied(id, patch, patch.player ? levelOf(patch.player.xp) : 1);
+      world.applied(id, patch, patch.player ? levelOf(patch.player.xp) : 1); world.played(id, patch);
       return patch;
     }));
     s.on('farm:help', (input, ack) => answer(ack, async () => {
@@ -172,9 +172,11 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     }));
     s.on('world:enter', (input, ack) => answer(ack, async () => {
       const id = me(), g = parse(GotoSchema.safeParse(input), 'Dorthin kommst du nicht.');
-      if (g.to === 'visit' && g.id !== id && !(await social.canVisit(id, g.id))) throw new RuleError('Diese Farm empfängt gerade keinen Besuch.');
+      const host = g.to === 'visit' || g.to === 'house' ? g.id ?? id : id;
+      if (host !== id && !(await social.canVisit(id, host))) throw new RuleError('Diese Farm empfängt gerade keinen Besuch.');
       const state = await game.load(id);
-      if (g.to === 'home' || g.to === 'visit') return go(state, { farm: g.to === 'visit' ? g.id : id }, { back: g.back });
+      if (g.to === 'home' || g.to === 'visit') return go(state, { farm: host }, { back: g.back, door: g.door });
+      if (g.to === 'house') return go(state, { house: host }, { back: g.back });
       if (g.to === 'sea') { const t = tripAt(state.player.life, now()); if (!t) throw new RuleError('Die Bootsfahrt ist vorbei.'); return go(state, { sea: t.host, until: t.until }, { back: g.back }); }
       if (levelOf(state.player.xp) < AREAS[g.to].level) throw new RuleError(`${AREAS[g.to].name} öffnet sich für dich ab Stufe ${AREAS[g.to].level}.`);
       return go(state, g.to, { back: g.back });
@@ -200,7 +202,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
       return null;
     }));
     s.on('social:search', (q, ack) => answer(ack, async () => { const id = me(), t = parse(SearchSchema.safeParse(q)); slow(finds()); return social.search(id, t); }));
-    s.on('social:where', (ack) => answer(ack, async () => (await social.snapshot(me())).friends.flatMap((f) => { const w = f.place && world.people.get(f.id); return w ? [{ id: f.id, name: f.name, area: w.room.area, farm: w.room.farm?.id ?? null, x: w.body.x, y: w.body.y }] : []; })));
+    s.on('social:where', (ack) => answer(ack, async () => (await social.snapshot(me())).friends.flatMap((f) => { const w = f.place && world.people.get(f.id); return w ? [{ id: f.id, name: f.name, area: w.room.area, farm: (w.room.farm ?? w.room.house)?.id ?? null, x: w.body.x, y: w.body.y }] : []; })));
     s.on('privacy:set', (input, ack) => answer(ack, async () => { const id = me(); await social.setPrivacy(id, parse(PrivacySchema.safeParse(input))); await reviewGuests(id); await announce(id, world.get(id).friends); return social.me(id); }));
     s.on('player:profile', (id, ack) => answer(ack, async () => profileOf(me(), parse(IdSchema.safeParse(id)))));
     s.on('player:report', (input, ack) => answer(ack, async () => { const id = me(), r = parse(ReportSchema.safeParse(input)); slow(flags(), 'Du hast gerade schon mehrere Meldungen geschickt.'); await social.report(id, r.id, r.reason, [...(world.people.get(r.id)?.said ?? []), ...(await groups.saidTo(id, r.id))], now()); return null; }));

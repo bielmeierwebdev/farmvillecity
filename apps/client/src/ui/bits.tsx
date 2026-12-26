@@ -36,14 +36,14 @@ export function WorldSprite({ frame, size = 64, big }: { frame: string; size?: n
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;
-    void loadAtlas().then(({ json, img }) => {
+    void loadAtlas().then(({ json, sheet }) => {
       const c = ref.current, f = json.frames[frame];
       if (!live || !c || !f) return;
       // Die Mühle bekommt im Katalog ihre Flügel
       const parts = frame === 'mill' ? [f, json.frames['sails.1']] : [f], l = Math.max(...parts.map((p) => p[4])), t = Math.max(...parts.map((p) => p[5])), w = l + Math.max(...parts.map((p) => p[2] - p[4])), h = t + Math.max(...parts.map((p) => p[3] - p[5]));
       const fit = size / Math.max(w, h), k = big && fit >= 2 ? 2 : Math.min(1, fit), g = c.getContext('2d')!;
       c.width = c.height = size; g.imageSmoothingEnabled = k < 1;
-      for (const [x, y, pw, ph, ox, oy] of parts) g.drawImage(img, x, y, pw, ph, Math.round((size - w * k) / 2 + (l - ox) * k), Math.round((size - h * k) / 2 + (t - oy) * k), Math.round(pw * k), Math.round(ph * k));
+      for (const [x, y, pw, ph, ox, oy] of parts) g.drawImage(sheet(frame), x, y, pw, ph, Math.round((size - w * k) / 2 + (l - ox) * k), Math.round((size - h * k) / 2 + (t - oy) * k), Math.round(pw * k), Math.round(ph * k));
     });
     return () => { live = false; };
   }, [frame, size, big]);

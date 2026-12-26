@@ -7,35 +7,39 @@ import type { Animal } from './animals';
 import type { Job } from './works';
 import type { Cast, FishId } from './fishing';
 import type { Trip } from './boat';
+import { NEW_HOME, type Home } from './rooms';
+import type { CurioId, Played } from './plays';
 
 export interface Plot { x: number; y: number; crop: CropId | null; /** wirksame Wachstumszeit bis `at` */ progress: number; at: number; wetUntil: number }
-export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Feld bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest';
+export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Feld bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest' | /** Dinge ausprobiert */ 'play' | /** Möbel aufgestellt */ 'furnish';
 export type Counters = Partial<Record<StatKey, number>>;
 /** Langzeitstand: Sammelstellen, Angel, Wochenaufgaben, Erfolge und Feste. */
 export interface Life {
   /** Sammelstelle und wann sie zuletzt geleert wurde */ gathered: Record<string, number>; cast: Cast | null; /** gefangene Arten */ fish: Partial<Record<FishId, number>>; /** Fänge in der laufenden Stunde */ haul: { hour: number; n: number };
   week: { week: number; counts: Counters; claimed: string[] }; trophies: string[]; title: string | null;
   /** bezahlte Bootsfahrt */ trip: Trip | null;
+  /** Zimmer, Tapeten und Böden */ home: Home; /** Fundstücke der Sammlung */ curios: Partial<Record<CurioId, number>>; /** wann eine Stelle zuletzt etwas gebracht hat */ played: Record<string, number>; /** wie oft in der laufenden Stunde */ luck: { hour: number; n: number };
   marks: number; fest: { key: string; counts: Counters; claimed: string[]; given: number };
 }
-export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
+export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
 export interface Player {
   id: string; name: string; avatar: Avatar; coins: number; gems: number; xp: number;
   stats: Counters; claimed: string[]; daily: { day: number; counts: Counters; claimed: string[] };
   playSeconds: number; createdAt: number; /** Ausbaustufen des Lagers */ store: number; life: Life;
 }
-export interface FarmState { player: Player; plots: Record<string, Plot>; objects: Record<string, FarmObject>; inventory: Record<string, number>; animals: Record<string, Animal>; /** Aufträge in den Betrieben */ jobs: Record<string, Job>; /** Beziehungen zu den Bewohnern */ bonds: Bonds }
+export interface FarmState { player: Player; plots: Record<string, Plot>; objects: Record<string, FarmObject>; inventory: Record<string, number>; animals: Record<string, Animal>; /** Aufträge in den Betrieben */ jobs: Record<string, Job>; /** Beziehungen zu den Bewohnern */ bonds: Bonds; /** Möbel im Haus */ furniture: Record<string, FarmObject> }
 export interface PhotoMeta { id: string; at: number; data: string; /** im Profil für Freunde sichtbar */ shared: boolean }
 export interface Gain { x?: number; y?: number; item?: string; qty?: number; coins?: number; gems?: number; xp?: number; marks?: number; /** Freundschaft: Person und Punkte */ npc?: NpcId; points?: number }
 /** Geänderte Teile. `null` bedeutet entfernt. */
 export interface Patch {
-  player?: Player; plots?: Record<string, Plot | null>; objects?: Record<string, FarmObject | null>; inventory?: Record<string, number>; bonds?: Bonds; animals?: Record<string, Animal | null>; jobs?: Record<string, Job | null>;
+  player?: Player; plots?: Record<string, Plot | null>; objects?: Record<string, FarmObject | null>; inventory?: Record<string, number>; bonds?: Bonds; animals?: Record<string, Animal | null>; jobs?: Record<string, Job | null>; furniture?: Record<string, FarmObject | null>;
   /** Rückmeldung für Effekte in der Spielwelt */
   gains?: Gain[];
   levelUp?: number;
   /** Neues Herz bei jemandem */ heartUp?: { npc: NpcId; hearts: number; reward: Reward };
   /** Botengänge, die gerade ihr Ziel erreicht haben */ arrived?: string[];
   /** Ergebnis beim Einholen der Angel */ caught?: { fish: FishId | null; why: 'ok' | 'early' | 'late' | 'full'; first?: boolean };
+  /** Was beim Ausprobieren passiert ist */ played?: Played;
 }
 export const key = (x: number, y: number) => `${x},${y}`;
 export function mergePatch(s: FarmState, p: Patch): FarmState {
@@ -45,5 +49,5 @@ export function mergePatch(s: FarmState, p: Patch): FarmState {
     for (const [k, v] of Object.entries(ch)) if (v === null) delete out[k]; else out[k] = v as T;
     return out;
   };
-  return { player: p.player ?? s.player, plots: merge(s.plots, p.plots), objects: merge(s.objects, p.objects), animals: merge(s.animals, p.animals), jobs: merge(s.jobs, p.jobs), inventory: { ...s.inventory, ...p.inventory }, bonds: { ...s.bonds, ...p.bonds } };
+  return { player: p.player ?? s.player, plots: merge(s.plots, p.plots), objects: merge(s.objects, p.objects), animals: merge(s.animals, p.animals), jobs: merge(s.jobs, p.jobs), furniture: merge(s.furniture, p.furniture), inventory: { ...s.inventory, ...p.inventory }, bonds: { ...s.bonds, ...p.bonds } };
 }

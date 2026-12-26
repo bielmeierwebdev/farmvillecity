@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeQuests, applyAction, AREAS, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
   LAND_PLAN, castLine, BOAT, TRIP_MS, boardBoat, arrival, veil, levelOf, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, nextFest, NODES, nodeState, NPC_IDS, npcAt, occupancy, OCCS, PUBLIC_AREAS, rateFarm, realDay, realWeek, RuleError, SEASONS, starterFarm, step, terrainAt, titlesOf, TROPHIES, trophies, weekEnd, xpForLevel, key,
-  type Action, type Area, type FarmState,
-} from '../src';
+  type Action, type Area, type FarmState, type SharedArea } from '../src';
 
 /** Erster Festtag im Frühling des fünften Jahres */
 const FEST = dayStart(480 + 5), MIN = 60_000;
@@ -12,7 +11,7 @@ function fresh(level = 6, inventory: Record<string, number> = {}, now = FEST): F
   const f = starterFarm(now);
   return {
     player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 50_000, gems: 0, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 10, life: NEW_LIFE, createdAt: now },
-    plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory, bonds: {}, animals: {}, jobs: {},
+    plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory, furniture: {}, bonds: {}, animals: {}, jobs: {},
   };
 }
 const run = (s: FarmState, a: Action, now = FEST) => mergePatch(s, applyAction(s, a, now, () => `n${n++}`));
@@ -41,7 +40,7 @@ describe('Gebiete', () => {
     const seen = new Set<string>(), bad: string[] = [], farm = fresh().objects;
     for (const id of NPC_IDS) for (const d of [484, 485, 520, 521]) {
       let last = npcAt(id, dayStart(d), farm);
-      for (let t = 200; t < 48 * MIN; t += 200) { const p = npcAt(id, dayStart(d) + t, farm); seen.add(p.area); if (p.area === last.area && Math.hypot(p.x - last.x, p.y - last.y) > 0.7 && !p.seated && !last.seated) bad.push(`${id} ${d} ${p.area} springt`); if (p.moving && p.area !== 'farm' && isBlocked(OCCS[p.area], Math.floor(p.x), Math.floor(p.y), p.area)) bad.push(`${id} ${p.area} ${p.x} ${p.y}`); last = p; }
+      for (let t = 200; t < 48 * MIN; t += 200) { const p = npcAt(id, dayStart(d) + t, farm); seen.add(p.area); if (p.area === last.area && Math.hypot(p.x - last.x, p.y - last.y) > 0.7 && !p.seated && !last.seated) bad.push(`${id} ${d} ${p.area} springt`); if (p.moving && p.area !== 'farm' && isBlocked(OCCS[p.area as SharedArea], Math.floor(p.x), Math.floor(p.y), p.area)) bad.push(`${id} ${p.area} ${p.x} ${p.y}`); last = p; }
     }
     expect(bad).toEqual([]); expect(seen).toContain('lake'); expect(seen).toContain('fair'); expect(seen).toContain('orchard');
   });
@@ -109,7 +108,7 @@ describe('Bootsfahrt', () => {
     const free = run(sailor('a', 100), { type: 'sail' }).player; expect(() => boardBoat(sailor('x', 3).player, free, FEST)).toThrow('Münzen'); expect(() => boardBoat(sailor('x', 99).player, free, FEST + TRIP_MS - 1000)).toThrow('Rückweg'); expect(() => boardBoat(free, free, FEST)).toThrow('Rückweg');
   });
   it('das Deck ist begehbar, das Wasser nicht, und zurück geht es an den Steg', () => {
-    const at = arrival(OCCS.sea, 'sea'), back = arrival(OCCS.beach, 'beach', false, 'sea'), sea = areaBlocked('sea'); expect(sea(Math.floor(at.x), Math.floor(at.y))).toBe(false); expect(areaBlocked('beach')(Math.floor(back.x), Math.floor(back.y))).toBe(false);
+    const at = arrival(OCCS.sea, 'sea'), back = arrival(OCCS.beach, 'beach', null, 'sea'), sea = areaBlocked('sea'); expect(sea(Math.floor(at.x), Math.floor(at.y))).toBe(false); expect(areaBlocked('beach')(Math.floor(back.x), Math.floor(back.y))).toBe(false);
     let deck = 0; for (let x = 0; x < 32; x++) for (let y = 0; y < 32; y++) if (!sea(x, y)) deck++; expect(deck).toBeGreaterThan(12); expect(deck).toBeLessThan(21); expect(sea(14, 18)).toBe(true);
     expect(findPath(MAP_SIZE, areaBlocked('beach'), () => 1, gate(EXITS.beach[0]).edge, [{ x: Math.floor(back.x), y: Math.floor(back.y) }])).not.toBeNull();
   });

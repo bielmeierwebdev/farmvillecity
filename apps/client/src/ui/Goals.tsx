@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_PLAN, landOf, levelOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
+  CURIO_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_PLAN, landOf, levelOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
   type FarmState, type Fest, type ItemId, type PlanStep, type Rating, type TrophyView,
 } from '@fl/shared';
 import { emit } from '../bus';
@@ -28,6 +28,7 @@ export function TrophyApp() {
             {t.goal !== null ? <Bar v={Math.min(t.value, t.goal)} max={t.goal} color="#f6c945" label={t.def.name} /> : <small className="fine">Titel: {t.def.title}</small>}
             {t.goal !== null && <span className="foot"><Reward {...TIER_REWARD[t.got]} />{t.ready && <Btn color="green" disabled={busy} onClick={async () => { setBusy(true); if (await act({ type: 'trophy', trophy: t.def.id })) { sfx('level'); toast(`${t.def.name}: ${TIER_NAMES[t.got]} erreicht!`, { icon: `trophy${t.got + 1}` }); } setBusy(false); }}>Abholen</Btn>}</span>}</div>
         </li>))}</ul>
+      <h3>Fundstücke</h3><p>{Object.keys(s.player.life.curios).length} von {CURIO_IDS.length} entdeckt. Klicke unterwegs auf alles, was dir auffällt.</p><Btn onClick={() => set({ phone: 'curios' })}><Icon n="curios" />Sammlung ansehen</Btn>
       <h3>Fischkunde</h3>
       <ul className="lines">{FISH_IDS.map((f) => { const n = s.player.life.fish[f] ?? 0; return <li key={f} className={n ? '' : 'unknown'}><Icon n={f} /><b>{n ? itemName(f) : 'Unbekannt'}<small>{FISH[f].hint}</small></b><span>{n ? `${n}x` : ''}</span></li>; })}</ul>
     </>
@@ -51,6 +52,7 @@ export function EstateApp() {
       <p>Felder: {Object.keys(s.plots).length} von {fieldLimit(level, s.objects)}. Holz findest du im Flüsterwald, Stein und Erz im Alten Steinbruch.</p>
       <h3>Haus</h3><div className="houses">{['house', 'house2', 'house3'].map((h, i) => <span key={h} className={i === house ? 'on' : i > house ? 'later' : ''}><WorldSprite frame={h} size={84} /></span>)}</div>
       <Plan s={s} what="house" step={HOUSE_PLAN[house]} home={home} done="Dein Haus ist voll ausgebaut." />
+      <p>Zimmer, Möbel und Tapeten suchst du drinnen aus. Klicke dafür auf dein Haus.</p>
       <h3>Grundstück</h3><div className="acres" role="img" aria-label={`${land} von ${LAND_PLAN.length} Erweiterungen`}><i className="on big" />{LAND_PLAN.map((l, i) => <i key={l.title} className={i < land ? 'on' : ''} />)}</div>
       <Plan s={s} what="land" step={LAND_PLAN[land]} home={home} done="Dir gehört alles bis zum Hügelkamm." />
       <h3>Farmbewertung</h3><RatingBox r={rateFarm(s)} />

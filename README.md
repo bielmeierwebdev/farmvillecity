@@ -1,6 +1,6 @@
 # FarmVille Life
 
-Gemütliches Social-Farming-Browsergame in isometrischer Pixel-Art. Stand: Phase 7, eigene ausbaubare Farm mit Feldern, Tieren und Betrieben, gemeinsames Dorf mit sechs Bewohnern, Konto, Chat, Freunde, Farmbesuche, Gruppen, Marktplatz, Tausch und Geschenke. Dazu Wald, See, Strand, Obstplantage, Steinbruch und Festwiese, Angeln, Bootsfahrten, vier Jahreszeitenfeste und Erfolge.
+Gemütliches Social-Farming-Browsergame in isometrischer Pixel-Art. Stand: Phase 8, eigene ausbaubare Farm mit Feldern, Tieren und Betrieben, gemeinsames Dorf mit sechs Bewohnern, Konto, Chat, Freunde, Farmbesuche, Gruppen, Marktplatz, Tausch und Geschenke. Dazu Wald, See, Strand, Obstplantage, Steinbruch und Festwiese, Angeln, Bootsfahrten, vier Jahreszeitenfeste und Erfolge. Das eigene Haus ist begehbar, lässt sich einrichten und um Zimmer erweitern, und an allen Orten gibt es Dinge zum Anklicken und Fundstücke zu sammeln.
 
 ## Starten
 
@@ -28,7 +28,7 @@ Fertiger Build mit einem einzigen Prozess: `npm run build`, dann `npm start` (Po
 
 ## Steuerung
 
-Klicken oder tippen: hingehen, Werkzeug benutzen oder jemanden ansprechen. Die Straßen am Kartenrand führen in andere Gebiete. Auf Wasser tippen (Farmteich mit der Hand als Werkzeug, Dorf, See, Strand, auf dem Boot): angeln, beim Biss erneut tippen oder Leertaste. Über Felder ziehen: mehrere bearbeiten. WASD oder Pfeile: laufen. E oder Leertaste: Werkzeug. 1 bis 7: Werkzeugwahl. Q: winken. Enter: chatten. R: drehen. Mausrad: zoomen.
+Klicken oder tippen: hingehen, Werkzeug benutzen oder jemanden ansprechen. Die Straßen am Kartenrand führen in andere Gebiete. Auf Wasser tippen (Farmteich mit der Hand als Werkzeug, Dorf, See, Strand, auf dem Boot): angeln, beim Biss erneut tippen oder Leertaste. Über Felder ziehen: mehrere bearbeiten. WASD oder Pfeile: laufen. E oder Leertaste: Werkzeug. 1 bis 7: Werkzeugwahl (im Haus 1 bis 3). Auf das Haus klicken: hineingehen. Q: winken. Enter: chatten. R: drehen. Mausrad: zoomen.
 
 ## Aufbau
 

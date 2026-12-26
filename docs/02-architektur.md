@@ -45,3 +45,6 @@ Eine bezahlte Fahrt steht in `players.life.trip`. Jeder Kutter auf See ist ein e
 
 ## Langzeitspiel (seit Phase 5)
 Sammelzeiten, Angel, Erfolge, Wochenaufgaben und Festmarken einer Person liegen in `players.life`, das gemeinsame Dorfziel in der Tabelle `fests`. Feste ergeben sich mit `festAt` aus der Serverzeit, Sammelstellen mit `nodeState` aus dem letzten Sammeln. Die Größe des Grundstücks folgt aus der Zahl der Grenzsteine. Details in `08-phase-5.md`.
+
+## Haus und Ausprobieren (seit Phase 8)
+Jedes Haus ist ein eigener Raum `house:<Besitzer>` mit der Tabelle `furniture`. Zimmer, Tapeten, Fundstücke und Wartezeiten stehen in `players.life`. Änderungen gehen als `world:house` an alle im Haus, Ausprobiertes als `world:play` an alle am Ort. Details in `12-phase-8.md`.

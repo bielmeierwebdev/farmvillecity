@@ -16,7 +16,7 @@ import type { Area } from './map';
 export const NPC_IDS = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma'] as const;
 export type NpcId = (typeof NPC_IDS)[number];
 /** Ort und Tätigkeit. x, y ist die Kachel, von der aus gehandelt wird. */
-interface Spot { x: number; y: number; dir: number; anim: AnimName; text: string; face?: Face; /** genaue Sitzposition */ seat?: Pt; farm?: 'mailbox' | 'stable'; /** außerhalb des Dorfs */ area?: SharedArea }
+interface Spot { x: number; y: number; dir: number; anim: AnimName; text: string; face?: Face; /** genaue Sitzposition */ seat?: Pt; farm?: 'mailbox' | 'stable' | 'garden'; /** außerhalb des Dorfs */ area?: SharedArea }
 interface Stop { h: number; spots: Spot[]; /** im Haus, nicht ansprechbar */ inside?: string }
 export interface NpcDef {
   name: string; job: string; home: PlaceId; look: Avatar; about: string;
@@ -80,31 +80,34 @@ export const isPartyDay = (day: number) => ((day % 7) + 7) % 7 === 6 && !['rain'
 
 function plan(id: NpcId, day: number): Stop[] {
   const wet = ['rain', 'snow'].includes(weatherOf(day)), winter = seasonOf(day) === 'winter', P = PLACES;
+  /** Reihum schaut nachmittags jemand auf der Farm vorbei. */
+  const guest = ({ 1: 'martha', 2: 'ben', 3: 'oskar', 4: 'clara' } as Record<number, NpcId>)[((day % 5) + 5) % 5] === id && !wet;
+  const visit = (h: number, anim: AnimName, text: string): Stop => ({ h, spots: [s(0, 0, 1, anim, text, { farm: 'garden', face: 'smile' })] });
   const home = (h: number, inside: string): Stop => ({ h, inside, spots: [s(P[NPCS[id].home].door.x, P[NPCS[id].home].door.y, 2, 'idle', inside)] });
   let l: Stop[];
   switch (id) {
     case 'martha': l = [
       home(0, 'schläft'), home(3.5, 'backt in der Backstube'), { h: 5.5, spots: COUNTER },
-      wet ? home(12, 'macht drinnen Mittagspause') : { h: 12, spots: [sit('west', 0, 'macht Mittagspause')] }, { h: 13, spots: COUNTER },
+      wet ? home(12, 'macht drinnen Mittagspause') : { h: 12, spots: [sit('west', 0, 'macht Mittagspause')] }, { h: 13, spots: COUNTER }, ...(guest ? [visit(13.75, 'idle', 'bewundert deinen Hof'), { h: 15.25, spots: COUNTER }] : []),
       { h: 16.5, spots: winter ? [s(9, 10, 2, 'harvest', 'räumt den Weg frei')] : [s(8, 10, 5, 'water', 'gießt die Blumen'), s(9, 10, 1, 'idle', 'genießt die Abendluft')] },
       ...(wet ? [] : [{ h: 18, spots: [s(18, 25, 0, 'idle', 'schaut auf den See')] }]), home(19.5, 'rührt den Teig für morgen an'), home(21, 'schläft'),
     ]; break;
     case 'ben': l = [
       home(0, 'schläft'), { h: 4.5, spots: FISH }, { h: 10, spots: [s(7, 11, 6, 'idle', 'bringt Martha Fisch und nimmt Brot mit')] },
       { h: 11, spots: wet ? [s(15, 23, 2, 'use', 'flickt Netze unter dem Vordach')] : [sit('east', 0, 'döst in der Sonne')] }, { h: 12.5, spots: [s(15, 23, 2, 'use', 'flickt seine Netze'), s(17, 23, 1, 'harvest', 'sortiert Schwimmer')] },
-      ...(day % 2 ? [{ h: 13.5, spots: [s(13, 17, 0, 'fish', 'angelt am Spiegelsee', { area: 'lake' })] }, { h: 17, spots: FISH }] : [{ h: 15, spots: FISH }]), { h: 19, spots: [s(18, 26, 0, 'idle', 'lauscht dem See')] }, home(21.5, 'schläft'),
+      ...(guest ? [visit(13.75, 'idle', 'schaut sich deinen Teich an'), { h: 15.5, spots: FISH }] : day % 2 ? [{ h: 13.5, spots: [s(13, 17, 0, 'fish', 'angelt am Spiegelsee', { area: 'lake' })] }, { h: 17, spots: FISH }] : [{ h: 15, spots: FISH }]), { h: 19, spots: [s(18, 26, 0, 'idle', 'lauscht dem See')] }, home(21.5, 'schläft'),
     ]; break;
     case 'clara': l = [
       home(0, 'schläft'), { h: 6.75, spots: winter ? [s(5, 23, 2, 'idle', 'trinkt Tee vor der Tür')] : [s(5, 23, 2, 'water', 'gießt ihren Vorgarten'), s(6, 25, 4, 'harvest', 'zupft Unkraut')] },
       { h: 8.5, spots: [s(18, 12, 7, 'use', 'hängt Neuigkeiten ans Brett')] }, { h: 9.5, inside: 'arbeitet im Rathaus', spots: [s(P.townhall.door.x, P.townhall.door.y, 2, 'idle', 'arbeitet im Rathaus')] },
       { h: 11, spots: [s(13, 16, 1, 'idle', 'hört sich im Dorf um'), s(16, 16, 1, 'wave', 'grüßt alle auf dem Platz'), s(17, 16, 2, 'idle', 'macht sich Notizen')] },
       { h: 13, spots: wet ? [s(18, 10, 2, 'idle', 'wartet den Schauer ab')] : [sit('side', 0, 'isst ihr Pausenbrot')] }, festAt(dayStart(day) + 14 * HOUR) ? { h: 14, spots: [s(8, 13, 4, 'use', 'schmückt den Feststand', { area: 'fair' }), s(12, 13, 1, 'wave', 'begrüßt die Festgäste', { area: 'fair', face: 'laugh' })] } : { h: 14, inside: 'arbeitet im Rathaus', spots: [s(P.townhall.door.x, P.townhall.door.y, 2, 'idle', 'arbeitet im Rathaus')] },
-      { h: 15.25, spots: [s(7, 11, 6, 'idle', 'holt sich ein Stück Kuchen')] }, { h: 16.5, spots: [s(22, 17, 7, 'idle', 'plaudert mit Oskar')] },
+      guest ? visit(14.75, 'idle', 'macht sich Notizen über deine Farm') : { h: 15.25, spots: [s(7, 11, 6, 'idle', 'holt sich ein Stück Kuchen')] }, { h: 16.5, spots: [s(22, 17, 7, 'idle', 'plaudert mit Oskar')] },
       { h: 18.25, spots: wet ? [s(18, 10, 2, 'idle', 'schließt das Rathaus ab')] : [sit('east', 0, 'liest auf der Bank')] }, home(20.5, 'schreibt Listen'), home(22, 'schläft'),
     ]; break;
     case 'oskar': l = [
       home(0, 'schläft'), { h: 7.5, spots: FORGE }, { h: 11.25, spots: [s(6, 11, 6, 'idle', 'holt sich ein großes Brot')] }, { h: 12, spots: [s(13, 15, 0, 'use', 'kühlt sich am Brunnen ab')] },
-      { h: 13, spots: FORGE }, { h: 18.5, spots: wet ? [s(22, 15, 2, 'idle', 'schaut dem Wetter zu')] : [sit('side', 1, 'ruht sich am Brunnen aus')] },
+      { h: 13, spots: FORGE }, ...(guest ? [visit(13.75, 'use', 'prüft deine Zäune'), { h: 15.25, spots: FORGE }] : []), { h: 18.5, spots: wet ? [s(22, 15, 2, 'idle', 'schaut dem Wetter zu')] : [sit('side', 1, 'ruht sich am Brunnen aus')] },
       { h: 20.5, spots: [s(19, 23, 1, 'idle', 'sucht Sternbilder')] }, home(23, 'schläft'),
     ]; break;
     case 'emma': {
@@ -152,7 +155,7 @@ export function legsOf(id: NpcId, day: number): Leg[] {
 }
 
 /** Wege auf der Farm hängen davon ab, was dort steht. */
-type Ground = { spot: Pt; /** vor dem ersten Stall */ yard: Pt; route: (a: Pt, b: Pt) => Pt[] };
+type Ground = { spot: Pt; /** vor dem ersten Stall */ yard: Pt; /** wo Besuch steht */ garden: Pt; route: (a: Pt, b: Pt) => Pt[] };
 const grounds = new WeakMap<object, Ground>();
 function router(blocked: (x: number, y: number) => boolean, cost: (x: number, y: number) => number) {
   const memo = new Map<string, Pt[]>();
@@ -181,9 +184,9 @@ export function farmGround(objects: Record<string, FarmObject>): Ground {
   if (!g) {
     const occ = occupancy(objects), all = Object.values(objects), o = all.find((e) => e.kind === 'mailbox') ?? all.find((e) => isHouse(e.kind));
     const blocked = (x: number, y: number) => isBlocked(occ, x, y), base = o ? (isHouse(o.kind) ? { x: o.x + 2, y: o.y + 4 } : { x: o.x + 1, y: o.y }) : gate(EXITS.farm[0]).inner;
-    const free = (b: Pt): Pt => { let r = gate(EXITS.farm[0]).inner, best = 1e9; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const x = b.x + i, y = b.y + j, d = i * i + j * j; if (d < best && !blocked(x, y)) { best = d; r = { x, y }; } } return r; };
-    const stable = all.filter((e) => isHome(e.kind)).sort((a, b) => a.x - b.x || a.y - b.y)[0], spot = free(base), yard = stable ? free({ x: stable.x + 1, y: stable.y + footprint(stable.kind, stable.rot)[1] }) : spot;
-    g = { spot, yard, route: router(blocked, (x, y) => (isPath(occ.get(`${x},${y}`)?.kind ?? 'house') ? 0.8 : 1.2)) };
+    const free = (b: Pt, taken: Pt[] = []): Pt => { let r = gate(EXITS.farm[0]).inner, best = 1e9; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const x = b.x + i, y = b.y + j, d = i * i + j * j; if (d < best && !blocked(x, y) && !taken.some((t) => t.x === x && t.y === y)) { best = d; r = { x, y }; } } return r; };
+    const stable = all.filter((e) => isHome(e.kind)).sort((a, b) => a.x - b.x || a.y - b.y)[0], spot = free(base), yard = stable ? free({ x: stable.x + 1, y: stable.y + footprint(stable.kind, stable.rot)[1] }) : spot, garden = free({ x: spot.x + 2, y: spot.y + 1 }, [spot, yard]);
+    g = { spot, yard, garden, route: router(blocked, (x, y) => (isPath(occ.get(`${x},${y}`)?.kind ?? 'house') ? 0.8 : 1.2)) };
     grounds.set(objects, g);
   }
   return g;
@@ -197,7 +200,7 @@ export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>):
   const day = dayIndexOf(now), t = now - dayStart(day), legs = legsOf(id, day);
   let i = 0;
   while (i + 1 < legs.length && legs[i + 1].t <= t) i++;
-  const leg = legs[i], prev = legs[i - 1] ?? leg, g = farmGround(farm), tile = (l: Leg): Pt => (l.spot.farm ? (l.spot.farm === 'stable' ? g.yard : g.spot) : { x: l.spot.x, y: l.spot.y });
+  const leg = legs[i], prev = legs[i - 1] ?? leg, g = farmGround(farm), tile = (l: Leg): Pt => (l.spot.farm ? (l.spot.farm === 'stable' ? g.yard : l.spot.farm === 'garden' ? g.garden : g.spot) : { x: l.spot.x, y: l.spot.y });
   const a = tile(prev), b = tile(leg), walk: { area: Area; pts: Pt[] }[] = [];
   const way = (area: Area, p: Pt, q: Pt) => walk.push({ area, pts: area === 'farm' ? g.route(p, q) : areaRoute(area as SharedArea)(p, q) });
   const chain = areaPath(prev.area, leg.area); let at = a;

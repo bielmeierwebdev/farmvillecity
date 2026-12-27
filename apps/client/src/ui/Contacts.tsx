@@ -13,7 +13,7 @@ const date = (ms: number) => { const g = gameTime(ms); return `${g.day}. ${SEASO
 /** Kontakte: Mitspieler, Gruppe und Dorfbewohner. */
 export function Contacts() {
   const tab = useStore((s) => s.contacts), n = useAsks(), g = useGroupAsks(), button = (t: typeof tab, l: string) => <button type="button" className={tab === t ? 'on' : ''} onClick={() => { sfx('click'); set({ contacts: t }); }}>{l}</button>;
-  return <><div className="tabs">{button('friends', n ? `Freunde (${n})` : 'Freunde')}{button('group', g ? `Gruppe (${g})` : 'Gruppe')}{button('folk', 'Dorfleute')}</div>{tab === 'friends' ? <Friends /> : tab === 'group' ? <Group /> : <Folk />}</>;
+  return <><div className="tabs">{button('folk', 'Dorfleute')}{button('friends', n ? `Mitspieler (${n})` : 'Mitspieler')}{button('group', g ? `Gruppe (${g})` : 'Gruppe')}</div>{tab === 'friends' ? <Friends /> : tab === 'group' ? <Group /> : <Folk />}</>;
 }
 /** Dorfbewohner: Freundschaft, Aufenthaltsort und gemeinsame Erinnerungen. */
 function Folk() {

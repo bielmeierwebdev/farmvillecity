@@ -79,7 +79,7 @@ export interface ClientEvents {
   'player:profile': (id: string, ack: Ack<Profile>) => void;
   'player:report': (input: { id: string; reason: string }, ack: Ack<null>) => void;
 }
-export interface FestState { key: string; points: number; /** So viele haben schon gespendet */ people: number }
+export interface FestState { key: string; points: number; /** So viele haben schon gespendet */ people: number; /** davon Punkte aus dem Dorf */ village?: number }
 export interface FriendSpot { id: string; name: string; area: Area; /** wessen Farm, null in gemeinsamen Gebieten */ farm: string | null; x: number; y: number }
 export interface ServerEvents {
   /** Weltzeit und verschlafene Zeit. `woke`: gerade wurde bis zum Morgen geschlafen */ 'world:clock': (c: { now: number; slept: number; woke: boolean }) => void;

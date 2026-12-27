@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { festAt, FESTS, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, objectDef, OBJECTS, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView } from '@fl/shared';
+import { storyOf, festAt, FESTS, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, objectDef, OBJECTS, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
@@ -11,6 +11,7 @@ import { Chat } from './Chat';
 import { num, two } from './format';
 import { readyTrophies } from './Goals';
 import { HouseArea } from './House';
+import { StoryRow } from './Story';
 import { showMessages, useAsks, useUnread } from './Friends';
 import { useOffers } from './Market';
 import { MiniMap } from './MiniMap';
@@ -48,7 +49,7 @@ function Clock() {
 }
 function SideMenu() {
   const home = useStore(atHome), indoors = useStore(inMyHouse), unread = useUnread(), asks = useAsks(), offers = useOffers();
-  const items: [string, string, () => void, number?][] = [['home', home ? 'Kamera zu mir' : 'Meine Farm', () => (home ? emit('center') : emit('travel', { to: 'home', door: indoors }))], ['friends', 'Freunde', () => set({ phone: 'contacts' }), asks], ['messages', 'Nachrichten', showMessages, unread], ['market', 'Marktplatz', () => set({ phone: 'market', ...(offers ? { marketTab: 'deals' as const } : {}) }), offers], ['shop', 'Hofladen', () => set({ panel: 'shop', shopTab: 'seeds' })], ['storage', 'Lager', () => set({ panel: 'storage' })], ['settings', 'Einstellungen', () => set({ panel: 'settings' })]];
+  const items: [string, string, () => void, number?][] = [['home', home ? 'Kamera zu mir' : 'Meine Farm', () => (home ? emit('center') : emit('travel', { to: 'home', door: indoors }))], ['friends', 'Kontakte', () => set({ phone: 'contacts', contacts: asks ? 'friends' : 'folk' }), asks], ['messages', 'Post', showMessages, unread], ['market', 'Marktplatz', () => set({ phone: 'market', ...(offers ? { marketTab: 'deals' as const } : {}) }), offers], ['shop', 'Hofladen', () => set({ panel: 'shop', shopTab: 'seeds' })], ['storage', 'Lager', () => set({ panel: 'storage' })], ['settings', 'Einstellungen', () => set({ panel: 'settings' })]];
   return <nav className="side">{items.map(([i, l, f, n]) => <button key={i} type="button" className="slot" title={l} aria-label={l} onClick={() => { sfx('click'); f(); }}><Icon n={i} s={48} />{!!n && <i className="badge">{n}</i>}</button>)}</nav>;
 }
 export function QuestRow({ q }: { q: QuestView }) {
@@ -74,11 +75,11 @@ export function FavorRow({ f }: { f: FavorDef }) {
 function Quests() {
   const favors = activeFavors(useStore((s) => s.state!.bonds));
   const p = useStore((s) => s.state!.player), t = useNow(5000), [open, setOpen] = useState(innerWidth > 820);
-  const all = activeQuests(p, t), list = all.filter((q) => !q.claimed), ready = list.filter((q) => q.done).length, show = [...list.filter((q) => q.done), ...list.filter((q) => !q.done)].slice(0, favors.length ? 2 : 3);
+  const tale = storyOf(p), all = activeQuests(p, t), list = all.filter((q) => !q.claimed), ready = list.filter((q) => q.done).length, show = [...list.filter((q) => q.done), ...list.filter((q) => !q.done)].slice(0, 3 - Math.min(2, (favors.length ? 1 : 0) + (tale?.open ? 1 : 0)));
   return (
     <aside className={`quests panel ${open ? '' : 'shut'}`}>
       <button type="button" className="qhead" aria-expanded={open} onClick={() => { sfx('click'); setOpen(!open); }}><Icon n="tasks" /><b>Aufgaben</b>{ready > 0 && <i className="badge">{ready}</i>}</button>
-      {open && <><ul>{favors.slice(0, 2).map((f) => <FavorRow key={f.id} f={f} />)}{show.map((q) => <QuestRow key={q.def.id} q={q} />)}</ul>{!show.length && !favors.length && <p>Für heute ist alles geschafft.</p>}<button type="button" className="link" onClick={() => set({ phone: 'tasks' })}>Alle Aufgaben ansehen</button></>}
+      {open && <><ul>{tale?.open && <StoryRow />}{favors.slice(0, tale?.open ? 1 : 2).map((f) => <FavorRow key={f.id} f={f} />)}{show.map((q) => <QuestRow key={q.def.id} q={q} />)}</ul>{!show.length && !favors.length && !tale?.open && <p>Für heute ist alles geschafft.</p>}<button type="button" className="link" onClick={() => set({ phone: 'tasks' })}>Alle Aufgaben ansehen</button></>}
     </aside>
   );
 }

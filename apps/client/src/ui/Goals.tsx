@@ -80,7 +80,7 @@ function Goal({ claim }: { claim?: boolean }) {
   return (
     <>
       <div className="goalbar"><Bar v={points} max={top} color="#e8708a" label="Dorfziel" />{FEST_GOALS.map((g) => <i key={g.points} className={points >= g.points ? 'on' : ''} style={{ left: `${(g.points / top) * 100}%` }} />)}</div>
-      <p><b>{num(points)} Punkte</b> von {fest?.key === now?.key ? fest?.people ?? 0 : 0} {fest?.people === 1 ? 'Person' : 'Leuten'}. Du hast {num(mine?.given ?? 0)} beigetragen.</p>
+      <p><b>{num(points)} Punkte</b> von {fest?.key === now?.key ? fest?.people ?? 0 : 0} {fest?.people === 1 ? 'Person' : 'Leuten'}. Davon kommen {num(fest?.key === now?.key ? fest?.village ?? 0 : 0)} aus dem Dorf und {num(mine?.given ?? 0)} von dir.</p>
       <ul className="goals">{FEST_GOALS.map((g, i) => { const got = mine?.claimed.includes(`goal:${i}`), ready = points >= g.points; return <li key={g.points} className={ready && !got && mine?.given ? 'ready' : ''}><i className="medal"><Icon n={ready ? 'star' : 'star_empty'} s={48} /></i><div><b>{num(g.points)} Punkte</b><span className="foot"><Reward {...g} />{got ? <Icon n="check" alt="Abgeholt" /> : ready && (claim ? <Btn color="green" disabled={busy || !mine?.given} title={mine?.given ? undefined : 'Spende zuerst etwas'} onClick={async () => { setBusy(true); if (await claimFest(i)) sfx('coin'); setBusy(false); }}>Abholen</Btn> : <small>Am Feststand abholen</small>)}</span></div></li>; })}</ul>
     </>
   );

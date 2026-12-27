@@ -5,7 +5,7 @@ export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
   price?: number; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
-  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
+  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
   /** Möbel: Reiter im Katalog, Ebene (sonst Boden) und Sitzhöhe in Pixeln */ tab?: HomeTab; layer?: 'rug' | 'wall'; lift?: number;
 }
 const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
@@ -33,6 +33,7 @@ export const OBJECTS = {
   cottage: { name: 'Claras Haus', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
   fisher_hut: { name: 'Fischerhütte', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
   vet: { name: 'Tierarztpraxis', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
+  /** Sieht je nach Fortschritt der Geschichte anders aus */ glasshouse: { name: 'Glashaus', w: 3, h: 3, category: 'building', solid: true, use: 'story' },
   bread_stand: { name: 'Brottheke', w: 2, h: 1, category: 'building', solid: true },
   anvil: { name: 'Amboss', w: 1, h: 1, category: 'building', solid: true }, forge: { name: 'Esse', w: 1, h: 1, category: 'building', solid: true },
   jetty: { name: 'Steg', w: 1, h: 1, category: 'building', solid: false },

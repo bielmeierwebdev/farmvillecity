@@ -12,6 +12,7 @@ import { CuriosApp } from './House';
 import { EstateApp, FestApp, readyTrophies, Stars, TitlePick, TrophyApp } from './Goals';
 import { FavorRow, MoodButtons, QuestRow } from './Hud';
 import { Messages, showMessages, useAsks, useUnread } from './Friends';
+import { StoryBook } from './Story';
 import { useGroupAsks } from './Group';
 import { MarketApp, useOffers } from './Market';
 import { FRIEND, MiniMap, npcColor, PEER } from './MiniMap';
@@ -84,7 +85,7 @@ function MapApp() {
 function Tasks() {
   const p = useStore((s) => s.state!.player), t = useNow(1000), q = activeQuests(p, t), left = 86_400_000 - (t % 86_400_000);
   const favors = activeFavors(useStore((s) => s.state!.bonds));
-  return <>{favors.length > 0 && <><h3>Für das Dorf</h3><ul>{favors.map((f) => <FavorRow key={f.id} f={f} />)}</ul></>}<h3>Dein Start auf dem Hof</h3><small>{p.claimed.length} von {STORY_QUESTS.length} geschafft</small><ul>{q.filter((e) => e.kind === 'story').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Heute</h3><small>Neue Aufgaben in {duration(left)}</small><ul>{q.filter((e) => e.kind === 'daily').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Diese Woche</h3><small>Neue Aufgaben in {duration(weekEnd(t) - t)}</small><ul>{q.filter((e) => e.kind === 'week').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul>{q.some((e) => e.kind === 'fest') && <Btn onClick={() => set({ phone: 'fest' })}><Icon n="fest" />Zu den Festaufgaben</Btn>}</>;
+  return <><StoryBook />{favors.length > 0 && <><h3>Für das Dorf</h3><ul>{favors.map((f) => <FavorRow key={f.id} f={f} />)}</ul></>}<h3>Dein Start auf dem Hof</h3><small>{p.claimed.length} von {STORY_QUESTS.length} geschafft</small><ul>{q.filter((e) => e.kind === 'story').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Heute</h3><small>Neue Aufgaben in {duration(left)}</small><ul>{q.filter((e) => e.kind === 'daily').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Diese Woche</h3><small>Neue Aufgaben in {duration(weekEnd(t) - t)}</small><ul>{q.filter((e) => e.kind === 'week').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul>{q.some((e) => e.kind === 'fest') && <Btn onClick={() => set({ phone: 'fest' })}><Icon n="fest" />Zu den Festaufgaben</Btn>}</>;
 }
 function Calendar() {
   const t = useNow(1000), g = gameTime(t), plots = useStore((s) => s.state!.plots), first = g.dayIndex - g.day + 1, next = SEASONS[(SEASONS.indexOf(g.season) + 1) % 4];

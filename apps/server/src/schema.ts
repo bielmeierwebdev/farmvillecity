@@ -90,7 +90,7 @@ export const groupLines = pgTable('group_lines', { id: bigint('id', { mode: 'num
 export const offers = pgTable('offers', {
   id: uuid('id').primaryKey(), kind: text('kind').$type<OfferKind>().notNull(), fromId: ref('from_id'), toId: uuid('to_id').references(() => players.id, { onDelete: 'cascade' }), item: text('item').$type<ItemId>(),
   give: jsonb('give').$type<Goods>().notNull(), giveCoins: integer('give_coins').notNull(), want: jsonb('want').$type<Goods>().notNull(), wantCoins: integer('want_coins').notNull(), note: text('note').notNull(),
-  at: ms('at'), until: ms('until'), state: text('state').$type<'open' | 'done'>().notNull(), doneAt: bigint('done_at', { mode: 'number' }), byId: uuid('by_id').references(() => players.id, { onDelete: 'set null' }),
+  at: ms('at'), until: ms('until'), state: text('state').$type<'open' | 'done'>().notNull(), doneAt: bigint('done_at', { mode: 'number' }), byId: uuid('by_id').references(() => players.id, { onDelete: 'set null' }), /** Käufer aus dem Dorf */ byNpc: text('by_npc').$type<NpcId>(),
 }, (t) => [index('offers_market').on(t.kind, t.state, t.until), index('offers_from').on(t.fromId, t.state), index('offers_to').on(t.toId, t.state), check('offers_not_negative', sql`${t.giveCoins} >= 0 and ${t.wantCoins} >= 0`)]);
 
 /** Werte der ganzen Welt. `slept`: um so viele Millisekunden geht die Weltzeit vor, weil Nächte verschlafen wurden. */

@@ -58,6 +58,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.data.since = since + sec * 1000;
     await game.addPlayTime(playerId, sec);
   };
+  const stroll = setInterval(() => { shopping([...online.keys()]).catch(console.error); }, 20_000);
   const timer = setInterval(() => { for (const s of online.values()) flush(s).catch(console.error); }, 60_000), beat = setInterval(() => world.tick(now()), 100), dream = setInterval(() => { night().catch(console.error); }, 1000);
   /** Wer schläft, und wann sich jede Person zuletzt gerührt hat. */
   const asleep = new Set<string>(), stirred = new Map<string, number>(); let turning = false, told = '';
@@ -100,6 +101,8 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
   const profileOf = async (mine: string, id: string): Promise<Profile> => { const p = await social.profile(mine, id), state = await game.load(id), { title, trophies } = state.player.life; const [group, lead] = await Promise.all([groups.tag(id), mine === id ? false : groups.canInvite(mine)]); return { ...p, title, trophies, rating: rateFarm(state), group, canInvite: lead && !group && p.relation !== 'blocked' }; };
   /** Meldet der anderen Seite, was beim Handeln passiert ist. */
   const tell = async (n: News) => { settled(n.id, n.patch); if (online.has(n.id)) { const list = await deals.list(n.id, now()); online.get(n.id)?.emit('deal:news', { patch: veil(n.patch), text: n.text, kind: n.kind, deals: list }); } };
+  /** Die Bewohner schauen an den Ständen vorbei. */
+  const shopping = async (ids: string[]) => { for (const n of await deals.neighbors(ids, now())) await tell(n); };
   const sendHome = async (id: string, why: string) => { online.get(id)?.emit('world:home', why); };
   /** Beendet Besuche, die nicht mehr erlaubt sind. */
   const reviewGuests = async (owner: string) => { for (const g of world.guests(owner)) if (!(await social.canVisit(g.id, owner))) await sendHome(g.id, 'Der Besuch ist zu Ende.'); };
@@ -240,7 +243,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     const offerId = (id: unknown) => parse(IdSchema.safeParse(id), 'Dieses Angebot gibt es nicht mehr.'), name = () => world.get(me()).name;
     s.on('market:list', (input, ack) => answer(ack, async () => { const id = me(), b = parse(BrowseSchema.safeParse(input), 'Ungültige Anfrage.'); slow(looks()); return deals.market(id, b.item, now()); }));
     s.on('market:sell', (input, ack) => answer(ack, async () => { const id = me(), o = parse(SellSchema.safeParse(input), 'Ungültige Anfrage.'); slow(trades()); return deals.sell(id, o, now()); }));
-    s.on('deal:list', (ack) => answer(ack, async () => deals.list(me(), now())));
+    s.on('deal:list', (ack) => answer(ack, async () => { const id = me(); await shopping([id]); return deals.list(id, now()); }));
     s.on('deal:trade', (input, ack) => answer(ack, async () => { const id = me(), o = parse(TradeSchema.safeParse(input)); slow(trades()); const p = await deals.trade(id, o, now()); void tell({ id: o.to, kind: 'trade', text: `${name()} möchte mit dir tauschen.` }).catch(console.error); return p; }));
     s.on('deal:gift', (input, ack) => answer(ack, async () => { const id = me(), o = parse(GiftSchema.safeParse(input)); slow(trades()); const p = await deals.gift(id, o, now()); void tell({ id: o.to, kind: 'gift', text: `${name()} hat dir ein Geschenk geschickt.` }).catch(console.error); return p; }));
     s.on('deal:accept', (input, ack) => answer(ack, async () => { const id = me(), o = offerId(input); slow(trades()); const { mine, news } = await deals.accept(id, o, now()); settled(id, mine); if (news) void tell(news).catch(console.error); return mine; }));
@@ -284,5 +287,5 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.on('disconnect', leave);
   });
   const ready = game.slept().then((ms) => { slept = ms; setSlept(ms); return new Promise<number>((res, rej) => { http.once('error', rej); http.listen(o.port, () => res((http.address() as { port: number }).port)); }); });
-  return { ready, close: async () => { clearInterval(timer); clearInterval(beat); clearInterval(dream); await Promise.all([...online.values()].map(flush)); await io.close(); } };
+  return { ready, close: async () => { clearInterval(stroll); clearInterval(timer); clearInterval(beat); clearInterval(dream); await Promise.all([...online.values()].map(flush)); await io.close(); } };
 }

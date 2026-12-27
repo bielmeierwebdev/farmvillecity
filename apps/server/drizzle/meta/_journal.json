@@ -64,6 +64,13 @@
       "when": 1798324145404,
       "tag": "0008_sleep",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798373822921,
+      "tag": "0009_village",
+      "breakpoints": true
     }
   ]
 }

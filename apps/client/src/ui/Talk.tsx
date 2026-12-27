@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BOND_NAMES, checkPrice, moodOf, dayIndexOf, ITEM_IDS, itemName, favorDef, favorOf, fill, greeting, heartsOf, isBirthday, levelOf, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type ItemId, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
+import { chapterDone, storyOf, storyReady, BOND_NAMES, checkPrice, moodOf, dayIndexOf, ITEM_IDS, itemName, favorDef, favorOf, fill, greeting, heartsOf, isBirthday, levelOf, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type ItemId, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { send } from '../net/session';
@@ -8,7 +8,7 @@ import { AvatarView, Btn, Icon } from './bits';
 
 export const Hearts = ({ n }: { n: number }) => <span className="hearts" role="img" aria-label={`${n} von 5 Herzen`}>{[1, 2, 3, 4, 5].map((i) => <Icon key={i} n={i <= n ? 'heart' : 'heart_empty'} />)}</span>;
 type Say = Line & { note?: boolean };
-type Mode = 'menu' | 'gift' | 'offer' | 'bye' | Topic;
+type Mode = 'menu' | 'gift' | 'offer' | 'story' | 'bye' | Topic;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let chatCount = 0;
 
@@ -34,7 +34,8 @@ export function Talk({ id }: { id: NpcId }) {
       if (!p) { close(); return; }
       const told = (p.arrived ?? []).flatMap((f): Say[] => { const d = favorDef(f)!; return [{ face: 'laugh', text: d.answer! }, { face: 'laugh', note: true, text: `Auftrag „${d.title}“ erledigt.` }]; });
       if (told.length) sfx('coin');
-      setBusy(false); say([...hello, ...told, ...news(p)]);
+      const gift: Say[] = p.brought ? [{ face: 'smile', text: `Mit leeren Händen wollte ich nicht kommen: ${p.brought.qty} ${itemName(p.brought.item)}, für dich!` }] : [];
+      setBusy(false); say([...hello, ...gift, ...told, ...news(p)]);
     });
   });
   // Buchstabe für Buchstabe
@@ -60,6 +61,13 @@ export function Talk({ id }: { id: NpcId }) {
     if (well.length && well.length === l.length) out.push({ face: 'smile', text: 'Meine Untersuchung wirkt noch. Ums Striegeln musst du dich gerade nicht kümmern.' });
     return out;
   };
+  const v = storyOf(state.player), tale = v?.open && v.step.npc === id ? v : null, able = !!tale && storyReady(tale.step, state);
+  /** Ein Schritt der Geschichte ist geschafft. Danach erzählt die Person weiter. */
+  const tell = () => run(async () => {
+    if (!tale) return; const p = await send({ type: 'story', step: tale.step.id, npc: id }); if (!p) { setMode('menu'); return; }
+    const end = !!p.player && chapterDone(p.player, tale.chapter), r = tale.chapter.reward; happy(); sfx(end ? 'level' : 'heart');
+    say([...tale.step.done.map((l) => fill(l, me)), ...(end ? [{ face: 'laugh' as const, note: true, text: `Kapitel ${tale.chapter.no} geschafft: ${tale.chapter.title}! Du bekommst ${r.coins} Münzen und ${r.gems} Sonnentaler, und das ganze Dorf hat dich ein Stück lieber.` }] : []), ...news(p)]);
+  });
   const run = async (f: () => Promise<void>) => { setBusy(true); await f(); setBusy(false); };
   const happy = () => emit('mood', { face: 'laugh', ms: 2500 });
   const give = (item: ItemId) => run(async () => {
@@ -72,7 +80,9 @@ export function Talk({ id }: { id: NpcId }) {
     if (typeof mode === 'object') return mode.options.map((o, i) => [o.text, () => void run(async () => { const p = await send({ type: 'answer', npc: id, topic: mode.id, option: i }); if (p) { happy(); say([fill(o.reply, me), ...news(p)]); } else setMode('menu'); })]);
     if (mode === 'offer' && favor) return [['Mache ich gern!', () => void run(async () => { if (await send({ type: 'favor', npc: id, favor: favor.def.id, step: 'accept' })) { happy(); say([{ face: 'smile', text: favor.def.remind }]); } else setMode('menu'); }), 'favor'], ['Ein anderes Mal.', () => say([{ face: 'neutral', text: 'Kein Problem. Das Angebot steht.' }])]];
     if (mode === 'gift') return [later];
+    if (mode === 'story' && tale) { const { items, coins } = tale.step, pay = [...(coins ? [`${coins} Münzen`] : []), ...Object.entries(items ?? {}).map(([i, n]) => `${n} ${itemName(i)}`)].join(' und '); return [...(able ? [[`Hier: ${pay}`, () => void tell(), 'story'] as [string, () => void, string]] : []), [able ? 'Später.' : `Ich besorge es: ${pay}`, () => setMode('menu')]]; }
     const out: [string, () => void, string?][] = [];
+    if (tale) out.push([tale.step.open!, () => { if (tale.step.ask) say(tale.step.ask.map((l) => fill(l, me)), 'story'); else void tell(); }, 'story']);
     if (favor?.state === 'ready') out.push([`Hier: ${Object.entries(favor.def.items!).map(([i, n]) => `${n} ${itemName(i)}`).join(' und ')}`, () => void run(async () => { const p = await send({ type: 'favor', npc: id, favor: favor.def.id, step: 'deliver' }); if (p) { happy(); sfx('coin'); say([{ face: 'laugh', text: favor.def.thanks }, ...news(p)]); } }), 'favor_ready']);
     if (favor?.state === 'offer') out.push([voice.offer, () => say([{ face: 'smile', text: favor.def.ask }], 'offer'), 'favor']);
     if (favor?.state === 'active') out.push(['Worum ging es noch mal?', () => say([{ face: 'smile', text: favor.def.remind }]), 'tasks']);
@@ -80,11 +90,11 @@ export function Talk({ id }: { id: NpcId }) {
       out.push(['Wie geht es meinen Tieren?', () => say(health()), 'heart']);
       if (due.length) out.push([`Untersuche sie bitte (${price} Münzen)`, () => void run(async () => { const p = await send({ type: 'checkup', npc: 'emma' }); if (p) { happy(); sfx('heart'); say([{ face: 'smile', text: due.length > 1 ? 'Einmal alle der Reihe nach! Ohren, Hufe, Schnäbel ... wunderbar.' : `Dann schauen wir mal, ${due[0].name}. Ohren gut, Augen gut, Laune hervorragend.` }, { face: 'laugh', note: true, text: 'Rundum gesund! 48 Stunden lang bleiben die untersuchten Tiere gepflegt, ganz ohne Striegeln.' }]); } }), 'vet']);
     }
-    out.push(['Plaudern', () => { const t = openTopic(id, bond); if (t) say(t.lines.map((l) => fill(l, me)), t); else say([smallTalk({ id, bond, name: me, now: now() }, chatCount++)]); }, 'talk']);
+    out.push(['Plaudern', () => { const t = openTopic(id, bond); if (t) say(t.lines.map((l) => fill(l, me)), t); else say([smallTalk({ id, bond, name: me, now: now() }, chatCount++, state.player)]); }, 'talk']);
     out.push(['Etwas schenken', () => { if (bond.giftDay === today) say([fill(voice.gift.full, me)]); else setMode('gift'); }, 'gift'], ['Auf Wiedersehen', () => say([fill(voice.bye, me)], 'bye')]);
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, favor?.def.id, favor?.state, bond, state.inventory, state.animals, today]);
+  }, [mode, tale?.step.id, able, favor?.def.id, favor?.state, bond, state.inventory, state.animals, today]);
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -106,7 +116,7 @@ export function Talk({ id }: { id: NpcId }) {
           <header><h2>{def.name}</h2><small>{def.job}</small><Hearts n={heartsOf(bond.points)} /></header>
           <p className={`said ${line?.note ? 'note' : ''}`} onClick={next}>{line?.note && <Icon n="heart" s={48} />}<span aria-live="polite" aria-label={line?.text}>{line?.text.slice(0, shown)}<span className="rest">{line?.text.slice(shown)}</span></span></p>
           {choosing && mode === 'gift' && <div className="grid">{goods.length ? goods.map((c) => <button key={c} type="button" className="slot" title={`${itemName(c)} schenken`} aria-label={`${itemName(c)} schenken`} onClick={() => void give(c)}><Icon n={c} s={48} /><i className="qty">{state.inventory[c]}</i></button>) : <p className="empty">Du hast gerade nichts zum Verschenken dabei.</p>}</div>}
-          {choosing && mode !== 'bye' ? <div className="choices">{choices.map(([label, go, icon], i) => <Btn key={label} onClick={go} color={icon?.startsWith('favor') ? 'green' : 'wood'}>{icon && <Icon n={icon} />}{i + 1}. {label}</Btn>)}</div>
+          {choosing && mode !== 'bye' ? <div className="choices">{choices.map(([label, go, icon], i) => <Btn key={label} onClick={go} color={icon?.startsWith('favor') || icon === 'story' ? 'green' : 'wood'}>{icon && <Icon n={icon} />}{i + 1}. {label}</Btn>)}</div>
             : line && !typing && !busy && <Btn className="more" onClick={next}>{mode === 'bye' && last ? 'Weitergehen' : 'Weiter'}</Btn>}
         </div>
         <button type="button" className="x" aria-label="Gespräch beenden" onClick={() => { sfx('click'); close(); }}><Icon n="close" /></button>

@@ -1,5 +1,6 @@
-import { Model, type Tex } from '../render';
+import { Model, T, type Tex } from '../render';
 import { box, cap, cut, cyl, ell, lumpy, profile, rot, sph, torus, uni, type Shape } from '../sdf';
+import { h3 } from '../sdf';
 import { bricks, glass, grain, leaves, planks, shingles, speckle, stones, stripes } from '../tex';
 import { gable, window_ } from './buildings';
 
@@ -128,4 +129,72 @@ export function forge(): Model {
 export function jetty(): Model {
   const m = new Model(); m.noShadow = true; for (const x of [-0.4, 0.4]) for (const y of [-0.42, 0.42]) m.add(DARK, grain, cyl(x, y, -0.2, 0.1, 0.05));
   for (let i = 0; i < 4; i++) m.add('#b98a5c', grain, box(-0.375 + i * 0.25, 0, 0.0, 0.112, 0.47, 0.035, 0.01)); return m;
+}
+
+/** Das Glashaus aus Kapitel 1: überwuchert, freigeräumt, im Bau und fertig. */
+export function glasshouse(look: 'ruin' | 'clear' | 'frame' | 'done'): Model {
+  const m = new Model(), hw = 1.24, hd = 1.16, z0 = 0.46, wall = 1.34, top = 2.12, ruin = look === 'ruin', old = ruin || look === 'clear', done = look === 'done', F = old ? '#8d8372' : done ? '#fbf6ea' : '#d9a566', R = 0.052;
+  const fr = (v: number) => v - Math.floor(v), beam = (a: [number, number, number], b: [number, number, number], r = R) => m.add(F, done ? undefined : grain, cap(a, b, r));
+  // Sockel und Boden
+  const base = old ? '#a67a66' : '#c07a5c', W = 0.09;
+  m.add('#b9795f', bricks(0.24, 0.12), box(0, 0, 0.03, hw, hd, 0.05));
+  const wallAt = (x: number, y: number, hx: number, hy: number) => m.add(base, bricks(0.24, 0.12), box(x, y, z0 / 2, hx, hy, z0 / 2));
+  wallAt(0, -hd, hw, W); wallAt(-hw, 0, W, hd); if (look !== 'clear') wallAt(hw, 0, W, hd); else { wallAt(hw, -0.5, W, 0.62); m.add(base, bricks(0.24, 0.12), box(hw, 0.62, 0.12, W, 0.5, 0.12)); }
+  wallAt(-0.8, hd, 0.44, W); wallAt(0.8, hd, 0.44, W);
+  if (!old) m.add(STONE, undefined, box(0, -hd, z0, hw + 0.04, W + 0.03, 0.03), box(-hw, 0, z0, W + 0.03, hd, 0.03), box(hw, 0, z0, W + 0.03, hd, 0.03), box(-0.8, hd, z0, 0.46, W + 0.03, 0.03), box(0.8, hd, z0, 0.46, W + 0.03, 0.03));
+  m.add(STONE, stones(0.2), box(0, hd + 0.2, 0.06, 0.42, 0.18, 0.07));
+  // Rahmen: Pfosten, Traufe, First und Sparren
+  const xs = [-hw, -hw / 2, 0, hw / 2, hw];
+  const posts: [number, number][] = [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd], [-0.36, hd], [0.36, hd], [-hw, 0], [hw, 0]];
+  posts.forEach(([x, y], i) => { const h = look === 'clear' ? [1.3, 0.95, 1.2, 0.7, 1.05, 0.62, 1.32, 0.55][i] : wall; m.add(F, done ? undefined : grain, box(x, y, (z0 + h) / 2, R, R, (h - z0) / 2 + 0.02)); });
+  if (look !== 'clear') {
+    for (const y of [-hd, hd]) beam([-hw, y, wall], [hw, y, wall]); for (const x of [-hw, hw]) beam([x, -hd, wall], [x, hd, wall]);
+    beam([-hw, 0, top], [hw, 0, ruin ? top - 0.22 : top]);
+    for (const x of xs) for (const s of [-1, 1]) if (!(ruin && s > 0 && x === hw / 2)) beam([x, s * hd, wall], [x, 0, ruin ? top - 0.11 - (x / hw) * 0.11 : top]);
+  }
+  // Scheiben. Dahinter schimmern Pflanzen durch.
+  const leaf = m.mat('#5fa24c'), leaf2 = m.mat('#87bf5a'), berry = m.mat('#e0534a'), bar = m.mat(F), sky = m.mat('#d3f0ee');
+  const pane = (axis: 'x' | 'y'): Tex => (x, y, z) => {
+    const u = axis === 'x' ? x : y; if (fr((u + 9) / 0.41) < 0.11 || Math.abs(z - 0.92) < 0.025) { T.m = bar; return 0.4; }
+    const h = 0.86 + Math.sin(u * 7.3) * 0.13 + Math.sin(u * 17) * 0.07, n = h3(u / 0.055, z / 0.055, 4);
+    if (z < h) { T.m = n > 0.93 ? berry : n > 0.5 ? leaf2 : leaf; return (n - 0.5) * 1.1; }
+    return glass(x, y, z, 0, 0, 0);
+  };
+  const roofTex: Tex = (x, y, z) => { if (fr((x + 9) / 0.41) < 0.1) { T.m = bar; return 0.4; } if (fr((x * 0.8 + y * 1.3 + 9) / 1.15) < 0.16) { T.m = sky; return 1; } return glass(x, y, z, 0, 0, 0) * 0.6; };
+  const holes: Tex = (x, y, z) => { const n = h3(Math.floor((x + 9) / 0.41), Math.floor((y + 9) / 0.41), Math.floor(z / 0.5)); return (n - 0.5) * 2.2; };
+  const mid = (z0 + wall) / 2, hh = (wall - z0) / 2, slope = Math.hypot(hd, top - wall), ang = Math.atan2(top - wall, hd);
+  if (done) {
+    m.add(GLASS, pane('x'), box(-0.8, hd, mid, 0.44, 0.03, hh), box(0.8, hd, mid, 0.44, 0.03, hh)); m.add(GLASS, pane('y'), box(hw, 0, mid, 0.03, hd, hh)); m.add(GLASS, glass, box(0, -hd, mid, hw, 0.03, hh), box(-hw, 0, mid, 0.03, hd, hh));
+    for (const s of [-1, 1]) m.add('#a9dfe0', roofTex, rot(box(0, (s * hd) / 2, (wall + top) / 2, hw, slope / 2, 0.028), 'x', -s * ang, [0, (s * hd) / 2, (wall + top) / 2]));
+    m.add('#bfe8e6', glass, profile('x', 0, hw - 0.02, 0.03, [[-hd, wall], [0, top], [hd, wall]]), profile('x', 0, -hw + 0.02, 0.03, [[-hd, wall], [0, top], [hd, wall]]));
+    beam([hw, 0, wall], [hw, 0, top], 0.04); m.add(GOLD, undefined, sph(hw, 0, top + 0.1, 0.075), sph(-hw, 0, top + 0.1, 0.075));
+    // Tür mit Kranz, Wimpel und Kübel
+    m.add('#4f8f86', planks(0.14), box(0, hd + 0.03, 0.7, 0.31, 0.04, 0.6)); m.add(GLASS, glass, box(0, hd + 0.07, 0.96, 0.2, 0.03, 0.24)); m.add(GOLD, undefined, sph(0.23, hd + 0.1, 0.6, 0.035));
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; m.add(i % 3 ? GREEN : '#ef6f8c', i % 3 ? leaves(1.2, 0.05) : undefined, sph(Math.cos(a) * 0.15, hd + 0.12, 0.98 + Math.sin(a) * 0.15, 0.062)); }
+    ['#e0534a', '#f6c945', '#5b8bc9', '#ef6f8c', '#6fae52', '#f6c945'].forEach((c, i) => { const x = -1.05 + i * 0.42; m.add(c, undefined, cap([x, hd + 0.08, wall - 0.02], [x, hd + 0.09, wall - 0.17], 0.075, 0.02)); });
+    for (const x of [-0.78, 0.82]) { m.add('#c9744f', undefined, cyl(x, hd + 0.28, 0, 0.24, 0.13, 0.18)); m.add(GREEN, leaves(1.4, 0.06), sph(x, hd + 0.28, 0.4, 0.2)); for (let k = 0; k < 5; k++) m.add(x < 0 ? '#e0453f' : '#f7c548', undefined, sph(x + Math.cos(k * 1.4) * 0.16, hd + 0.34 + Math.sin(k * 2.1) * 0.08, 0.4 + Math.sin(k * 1.9) * 0.13, 0.042)); }
+    // Die Igelkiste neben der Tür
+    m.add('#c99a62', planks(0.1), box(1.2, hd + 0.3, 0.1, 0.17, 0.13, 0.1)); m.add('#8a6a4c', speckle(2, 0.04), ell(1.2, hd + 0.32, 0.23, 0.12, 0.09, 0.09)); m.add('#e9c9a0', undefined, ell(1.2, hd + 0.42, 0.21, 0.05, 0.05, 0.04)); m.add('#3a2a30', undefined, sph(1.2, hd + 0.47, 0.215, 0.018));
+    m.lights.push([0.2, hd, 0.95, 62], [hw, 0, 0.95, 62], [0, 0, 1.8, 54]); return m;
+  }
+  if (look === 'frame') {
+    // Baugerüst, Leiter, Holz und die ersten Bretter
+    for (const x of [-1.3, 0.1, 1.3]) m.add('#b98550', grain, cap([x, hd + 0.33, 0], [x, hd + 0.33, 1.72], 0.045)); m.add('#d9b07a', planks(0.3), box(0, hd + 0.3, 1.06, 1.38, 0.17, 0.035)); m.add('#b98550', grain, cap([-1.3, hd + 0.35, 0.12], [0.1, hd + 0.35, 1.0], 0.03), cap([1.3, hd + 0.35, 0.12], [0.1, hd + 0.35, 1.0], 0.03));
+    for (const s of [0, 0.28]) m.add('#e2bd85', grain, cap([hw + 0.42, -0.35 + s, 0], [hw + 0.04, -0.35 + s, 1.6], 0.03)); for (let i = 1; i < 7; i++) m.add('#e2bd85', undefined, cap([hw + 0.42 - i * 0.053, -0.35, i * 0.225], [hw + 0.42 - i * 0.053, -0.07, i * 0.225], 0.022));
+    for (let i = 0; i < 5; i++) m.add('#d9a566', grain, cap([hw + 0.2 + (i % 3) * 0.12, 0.3, 0.07 + Math.floor(i / 3) * 0.12], [hw + 0.2 + (i % 3) * 0.12, 1.1, 0.07 + Math.floor(i / 3) * 0.12], 0.06));
+    m.add('#7fa9c9', undefined, cyl(-0.6, hd + 0.3, 1.09, 1.28, 0.08, 0.1)); return m;
+  }
+  // Alte, blinde Scheiben
+  if (ruin) {
+    m.add('#9db5ac', holes, box(-1.02, hd, mid, 0.2, 0.025, hh), box(0.6, hd, mid - 0.14, 0.2, 0.025, hh - 0.16), box(hw, -0.62, mid, 0.025, 0.5, hh), rot(box(-0.62, hd / 2, (wall + top) / 2, 0.55, slope / 2, 0.025), 'x', -ang, [-0.62, hd / 2, (wall + top) / 2]), rot(box(0, -hd / 2, (wall + top) / 2, hw, slope / 2, 0.025), 'x', ang, [0, -hd / 2, (wall + top) / 2]));
+    m.add('#7a6a58', planks(0.14), box(0, hd + 0.03, 0.66, 0.31, 0.04, 0.58)); m.add('#9a8468', grain, rot(box(0, hd + 0.09, 0.74, 0.46, 0.025, 0.06), 'y', 0.35, [0, hd + 0.09, 0.74]), rot(box(0, hd + 0.09, 0.5, 0.46, 0.025, 0.06), 'y', -0.3, [0, hd + 0.09, 0.5]));
+    // Efeu und Dornen
+    const ivy: [number, number, number, number][] = [[-1.2, hd + 0.1, 0.3, 0.3], [-1.25, hd, 0.8, 0.24], [-1.1, 0.95, 1.38, 0.27], [-0.8, 0.6, 1.7, 0.22], [0.95, hd + 0.12, 0.26, 0.3], [1.25, 0.95, 0.5, 0.29], [1.28, 0.8, 1.05, 0.24], [1.1, 0.62, 1.52, 0.25], [0.75, 0.2, 1.98, 0.2], [1.32, -0.2, 0.28, 0.27], [1.3, -0.9, 0.42, 0.3], [0.5, hd + 0.2, 0.14, 0.2], [-0.62, hd + 0.2, 0.15, 0.2], [0.2, 0.9, 1.5, 0.18]];
+    ivy.forEach(([x, y, z, r], i) => m.add(i % 3 ? '#557f45' : '#6d9150', leaves(1.7, 0.065), lumpy(ell(x, y, z, r, r * 0.85, r), 0.06, 7, i)));
+    for (const [x, y, z] of [[1.42, 0.9, 0.62], [-1.1, hd + 0.34, 0.42], [1.3, 0.72, 1.24], [0.98, hd + 0.38, 0.36]]) m.add('#e79ab4', undefined, sph(x, y, z, 0.06)); return m;
+  }
+  m.add('#9db5ac', holes, box(-1.02, hd, 0.68, 0.2, 0.025, 0.2), box(-0.6, -hd, 0.75, 0.5, 0.025, 0.26)); beam([-hw, -hd, 1.3], [-hw, 0, 1.32]);
+  // Ausgeräumtes: Laubhaufen, Besen und die kleine Kelle
+  m.add('#a8894e', leaves(1.9, 0.06), lumpy(ell(0.5, 0.1, 0.12, 0.42, 0.34, 0.2), 0.05, 6)); m.add('#7f9a4f', leaves(1.9, 0.06), lumpy(ell(0.86, 0.3, 0.1, 0.26, 0.22, 0.15), 0.05, 6, 3)); m.add('#c9744f', undefined, cyl(-0.6, 0.35, 0.05, 0.27, 0.1, 0.15), cyl(-0.3, 0.55, 0.05, 0.24, 0.09, 0.13));
+  m.add('#d9b07a', undefined, cap([-0.9, hd + 0.16, 0.1], [-1.05, hd + 0.12, 1.2], 0.028)); m.add('#d9b45c', grain, cap([-0.88, hd + 0.17, 0.02], [-0.92, hd + 0.16, 0.26], 0.13, 0.05)); return m;
 }

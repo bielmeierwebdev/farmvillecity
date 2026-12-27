@@ -7,13 +7,13 @@ export const VILLAGE_NAME = 'Sonnental';
 /** Das Dorf ist für alle gleich und steht deshalb als Daten im Code, nicht in der Datenbank. */
 function build(): Record<string, FarmObject> {
   const { out, put, row } = layout('village', 'v');
-  put('townhall', 15, 5); put('bakery', 6, 5); put('post', 4, 13); put('smithy', 21, 11); put('cottage', 5, 20); put('fisher_hut', 14, 20); put('vet', 23, 5);
+  put('townhall', 15, 5); put('bakery', 6, 5); put('post', 4, 13); put('smithy', 21, 11); put('cottage', 5, 20); put('fisher_hut', 14, 20); put('vet', 23, 5); put('glasshouse', 26, 11);
   put('fountain', 14, 14); put('bread_stand', 6, 10); put('anvil', 23, 16); put('forge', 25, 15); put('board', 19, 11);
   for (let x = 20; x <= 22; x++) put('jetty', x, 24);
   put('bench', 11, 12); put('bench', 16, 12); put('bench', 11, 15, 1);
   put('lantern', 10, 11); put('lantern', 18, 17); put('lantern', 10, 18); put('lantern', 12, 8); put('lantern', 19, 22); put('lantern', 9, 13); put('lantern', 20, 16);
   put('planter', 16, 10); put('planter', 19, 10); put('planter', 6, 16); put('planter', 6, 23); put('planter', 8, 23); put('planter', 18, 14); put('planter', 13, 11);
-  put('mailbox', 9, 15); put('barrel', 24, 17); put('barrel', 13, 22); put('hay', 26, 13); put('barrel', 5, 9);
+  put('mailbox', 9, 15); put('barrel', 24, 17); put('barrel', 13, 22); put('barrel', 5, 9);
   // Wege
   row('path_brick', 13, 13, 3, 10); row('path_stone', 10, 18, 11, 18); row('path_stone', 17, 18, 10);
   row('path_dirt', 5, 9, 11); row('path_dirt', 9, 9, 9, 10);
@@ -25,10 +25,10 @@ function build(): Record<string, FarmObject> {
   // Gärten und Bäume
   for (const [k, x, y] of [
     ['flowers_red', 5, 24], ['flowers_yellow', 6, 24], ['flowers_blue', 4, 23], ['hydrangea', 4, 21], ['hydrangea', 9, 20], ['bush', 9, 22],
-    ['oak', 3, 26], ['apple', 7, 27], ['birch', 11, 27], ['apple', 16, 27], ['pine', 28, 18], ['pine', 27, 11], ['birch', 24, 8], ['oak', 27, 6], ['pine', 23, 4], ['apple', 3, 6], ['birch', 4, 10], ['oak', 10, 3], ['bush', 11, 6], ['hydrangea', 10, 7], ['hydrangea', 14, 6],
+    ['oak', 3, 26], ['apple', 7, 27], ['birch', 11, 27], ['apple', 16, 27], ['pine', 28, 18], ['birch', 24, 8], ['oak', 27, 6], ['pine', 23, 4], ['apple', 3, 6], ['birch', 4, 10], ['oak', 10, 3], ['bush', 11, 6], ['hydrangea', 10, 7], ['hydrangea', 14, 6],
     ['flowers_yellow', 14, 8], ['flowers_red', 14, 9], ['flowers_blue', 12, 6], ['bush', 21, 7], ['hydrangea', 21, 9], ['rock', 25, 5], ['flowers_yellow', 22, 8], ['flowers_red', 23, 9],
-    ['bush', 3, 14], ['flowers_red', 8, 14], ['flowers_yellow', 8, 13], ['oak', 3, 18], ['flowers_blue', 11, 20], ['flowers_red', 11, 21], ['bush', 12, 25], ['stump', 10, 25], ['flowers_yellow', 14, 26],
-    ['fence', 12, 19], ['oak', 21, 19], ['flowers_yellow', 20, 20], ['rock', 19, 27], ['bush', 27, 14], ['flowers_blue', 19, 19], ['flowers_red', 20, 18], ['birch', 25, 19],
+    ['bush', 3, 14], ['flowers_red', 8, 14], ['flowers_yellow', 8, 13], ['oak', 3, 18], ['bush', 12, 25], ['stump', 10, 25], ['flowers_yellow', 14, 26],
+    ['fence', 12, 19], ['oak', 21, 19], ['flowers_yellow', 20, 20], ['rock', 19, 27], ['flowers_blue', 11, 20], ['flowers_red', 11, 21], ['flowers_blue', 19, 19], ['flowers_red', 20, 18], ['birch', 25, 19],
   ] as [ObjectKind, number, number][]) if (k !== 'fence') put(k, x, y);
   return out;
 }

@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { areaBlocked, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents } from '@fl/shared';
+import { areaBlocked, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -56,7 +56,7 @@ describe('Gebiete und Feste auf dem Server', () => {
     for (const p of [a, b]) { ok(await go(p.c, 'village')); const e = ok(await go(p.c, 'fair')); await walk(p.c, 'fair', e, stall.x, stall.y, w, h); }
     const news = new Promise<FestState>((r) => b.c.once('fest:news', r));
     await Promise.all([ask(a.c, 'fest:give', { item: 'bread', qty: 4 }), ask(b.c, 'fest:give', { item: 'bread', qty: 3 }), ask(a.c, 'fest:give', { item: 'bread', qty: 1 })]).then((l) => l.forEach(ok));
-    expect((await news).key).toBe('5-spring'); expect(ok(await ask<FestState>(a.c, 'fest:get'))).toMatchObject({ points: 40, people: 2 });
+    expect((await news).key).toBe('5-spring'); expect(ok(await ask<FestState>(a.c, 'fest:get'))).toMatchObject({ points: 40 + villageGifts(t).points, people: 2 + villageGifts(t).people, village: villageGifts(t).points });
     for (const bad of [{ item: 'bread', qty: -5 }, { item: 'gold', qty: 1 }, { item: 'bread', qty: 1.5 }, null]) expect((await ask(a.c, 'fest:give', bad)).ok).toBe(false);
     const r = await Promise.all([ask(a.c, 'fest:claim', 0), ask(a.c, 'fest:claim', 0)]); expect(r.filter((e) => e.ok)).toHaveLength(1); expect((await ask(b.c, 'fest:claim', 1)).ok).toBe(false);
     expect((await game.load(a.id)).player.life.marks).toBe(5 + 5);

@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { AvatarSchema } from './avatar';
 import { favorOf, hasItems, heartReward, heartsOf, met, NO_BOND, remember, TALK_POINTS, TASTE_POINTS, tasteOf, type Bond } from './bonds';
 import { favorDef, type FavorDef } from './favors';
-import { canTalk, isBirthday, NPC_IDS, NPCS, type NpcId } from './npcs';
+import { canTalk, isBirthday, NPC_IDS, npcAt, NPCS, type NpcId } from './npcs';
+import { BRINGS, stallWares, WISH_POINTS, WISH_XP, wishesOf } from './neighbors';
+import { basketFor, chapterDone, CHAPTERS, storyOf, storyReady } from './story';
+import { keepMail, lettersFor } from './letters';
 import { VOICES } from './talk';
 import { hash, LAND_STEP, levelOf, MAP_SIZE, SIZE } from './config';
 import { AREAS, GATHER, nodeDef, nodeState, seasonHint } from './areas';
@@ -75,6 +78,11 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('addRoom'), room: z.enum(ROOM_IDS) }),
   z.object({ type: z.literal('rest'), id }),
   /** Etwas anklicken und ausprobieren. Der Server prüft Ort und Art. */ z.object({ type: z.literal('play'), id: z.string().max(60), kind: z.enum(OBJECT_KINDS), area: z.enum(['farm', 'house', ...PUBLIC_AREAS, 'sea']) }),
+  /** Schritt der Geschichte: bei einer Person oder am Bauplatz */ z.object({ type: z.literal('story'), step: id, npc: z.enum(NPC_IDS).optional() }),
+  z.object({ type: z.literal('basket') }),
+  z.object({ type: z.literal('letter'), id }),
+  /** Bei Bewohnern kaufen oder ihnen etwas Gesuchtes bringen. `day` verhindert Verwechslungen um Mitternacht. */ z.object({ type: z.literal('stall'), npc: z.enum(NPC_IDS), day: z.number().int() }),
+  z.object({ type: z.literal('wish'), npc: z.enum(NPC_IDS), day: z.number().int() }),
   z.object({ type: z.literal('trophy'), trophy: id }),
   z.object({ type: z.literal('title'), title: id.nullable() }),
   z.object({ type: z.literal('avatar'), avatar: AvatarSchema }),
@@ -100,7 +108,7 @@ export function countStat(p: Player, stat: StatKey, n: number, now: number) {
 /** Wendet eine Aktion an. Ändert `s` nicht, sondern liefert die Unterschiede. */
 export function applyAction(s: FarmState, a: Action, now: number, newId: () => string): Patch {
   const player = { ...s.player };
-  const patch: Required<Omit<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played'>> & Pick<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
+  const patch: Required<Omit<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought'>> & Pick<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
   const have = (i: string) => patch.inventory[i] ?? s.inventory[i] ?? 0;
   const add = (i: string, n: number) => { patch.inventory[i] = have(i) + n; };
   const level = levelOf(player.xp), today = dayIndexOf(now);
@@ -267,10 +275,11 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       near(a.npc);
       let b = bond(a.npc);
       if (!met(b)) { b = remember(b, 'met', 'first', now); countStat(player, 'meet', 1, now); }
-      befriend(a.npc, { ...b, talkDay: today }, b.talkDay === today ? 0 : TALK_POINTS);
+      const fresh = b.talkDay !== today; befriend(a.npc, { ...b, talkDay: today }, fresh ? TALK_POINTS : 0);
       const done = NPC_IDS.flatMap((n) => { const f = s.bonds[n]?.favor, def = f ? favorDef(f) : undefined; return def?.visit === a.npc ? [def] : []; });
       done.forEach(finish);
       if (done.length) patch.arrived = done.map((f) => f.id);
+      const gift = BRINGS[a.npc]; if (gift && fresh && npcAt(a.npc, now, s.objects).area === 'farm' && room() >= gift[1]) { add(gift[0], gift[1]); patch.brought = { item: gift[0], qty: gift[1] }; patch.gains.push({ item: gift[0], qty: gift[1] }); }
       break;
     }
     case 'answer': {
@@ -521,6 +530,41 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       } else if (def.items && r < 0.55 && room() >= 1) { const i = def.items[Math.floor(hash(seed, own, 8) * def.items.length)]; add(i, 1); gain.item = i; gain.qty = 1; }
       else if (a.area !== 'house' && r > 0.88) { const n = 2 + Math.floor(hash(seed, own, 9) * 5); player.coins += n; gain.coins = n; }
       patch.gains.push(gain); countStat(player, 'play', 1, now);
+      break;
+    }
+    case 'story': {
+      const v = storyOf(player); need(v && v.step.id === a.step && v.step.npc === a.npc, 'Das ist gerade nicht dran.'); need(v.open, `Dieses Kapitel beginnt mit Stufe ${v.chapter.level}.`);
+      const { step, chapter } = v; if (step.npc) { near(step.npc); need(met(bond(step.npc)), 'Stell dich zuerst vor.'); }
+      need(player.coins >= (step.coins ?? 0), 'Dafür reichen deine Münzen nicht.'); need(storyReady(step, s), 'Dafür fehlt dir noch etwas.');
+      for (const [i, q] of Object.entries(step.items ?? {})) add(i, -q!);
+      player.coins -= step.coins ?? 0; player.xp += step.xp; player.life = { ...player.life, story: { ...player.life.story, [chapter.id]: v.index + 1 } };
+      if (step.coins || step.xp) patch.gains.push({ coins: step.coins ? -step.coins : undefined, xp: step.xp || undefined });
+      if (step.npc && step.points) befriend(step.npc, bond(step.npc), step.points);
+      if (chapterDone(player, chapter)) { const { coins, gems, xp, points } = chapter.reward; player.coins += coins; player.gems += gems; player.xp += xp; patch.gains.push({ coins, gems, xp }); for (const n of NPC_IDS) if (met(bond(n))) befriend(n, bond(n), points); }
+      break;
+    }
+    case 'basket': {
+      need(chapterDone(player, CHAPTERS[0]), 'Das Glashaus ist noch nicht fertig.'); need(player.life.basket !== today, 'Den Korb von heute hast du schon. Morgen steht ein neuer da.');
+      player.life = { ...player.life, basket: today }; for (const [i, q] of basketFor(level)) { add(i, q); patch.gains.push({ item: i, qty: q }); }
+      break;
+    }
+    case 'letter': {
+      const e = lettersFor(s, now).find((x) => x.id === a.id); need(e && !player.life.mail.includes(e.id), 'Diesen Brief hast du schon geöffnet.');
+      player.life = { ...player.life, mail: keepMail(player.life.mail, e.id) }; player.coins += e.coins ?? 0; player.gems += e.gems ?? 0;
+      if (e.coins || e.gems) patch.gains.push({ coins: e.coins, gems: e.gems });
+      for (const [i, q] of Object.entries(e.items ?? {})) { add(i, q); patch.gains.push({ item: i, qty: q }); }
+      break;
+    }
+    case 'stall': case 'wish': {
+      need(a.day === today, 'Das war das Angebot von gestern. Schau, was es heute gibt.');
+      const buy = a.type === 'stall', ware = (buy ? stallWares(today) : wishesOf(today, level)).find((e) => e.npc === a.npc); need(ware, 'Dieses Angebot gibt es nicht.');
+      const mine = player.life.stall.day === today ? player.life.stall : { day: today, bought: [], filled: [] }; need(!(buy ? mine.bought : mine.filled).includes(a.npc), 'Das ist für heute schon erledigt.');
+      if (buy) { need(player.coins >= ware.price, 'Dafür reichen deine Münzen nicht.'); player.coins -= ware.price; add(ware.item, ware.qty); patch.gains.push({ item: ware.item, qty: ware.qty, coins: -ware.price }); }
+      else {
+        need(have(ware.item) >= ware.qty, 'Dafür fehlt dir noch etwas.'); add(ware.item, -ware.qty); player.coins += ware.price; player.xp += WISH_XP; patch.gains.push({ coins: ware.price, xp: WISH_XP });
+        if (met(bond(a.npc))) befriend(a.npc, bond(a.npc), WISH_POINTS); countStat(player, 'help', 1, now);
+      }
+      player.life = { ...player.life, stall: buy ? { ...mine, bought: [...mine.bought, a.npc] } : { ...mine, filled: [...mine.filled, a.npc] } }; countStat(player, 'trade', 1, now);
       break;
     }
     case 'trophy': {

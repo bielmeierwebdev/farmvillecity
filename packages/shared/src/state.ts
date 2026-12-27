@@ -1,6 +1,7 @@
 import type { Avatar } from './avatar';
 import type { Bonds, Reward } from './bonds';
 import type { NpcId } from './npcs';
+import type { ItemId } from './goods';
 import type { CropId } from './crops';
 import type { FarmObject } from './objects';
 import type { Animal } from './animals';
@@ -11,7 +12,7 @@ import { NEW_HOME, type Home } from './rooms';
 import type { CurioId, Played } from './plays';
 
 export interface Plot { x: number; y: number; crop: CropId | null; /** wirksame Wachstumszeit bis `at` */ progress: number; at: number; wetUntil: number }
-export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Feld bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest' | /** Dinge ausprobiert */ 'play' | /** Möbel aufgestellt */ 'furnish';
+export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Gesuche im Dorf erfüllt oder bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest' | /** Dinge ausprobiert */ 'play' | /** Möbel aufgestellt */ 'furnish';
 export type Counters = Partial<Record<StatKey, number>>;
 /** Langzeitstand: Sammelstellen, Angel, Wochenaufgaben, Erfolge und Feste. */
 export interface Life {
@@ -19,9 +20,10 @@ export interface Life {
   week: { week: number; counts: Counters; claimed: string[] }; trophies: string[]; title: string | null;
   /** bezahlte Bootsfahrt */ trip: Trip | null;
   /** Zimmer, Tapeten und Böden */ home: Home; /** Fundstücke der Sammlung */ curios: Partial<Record<CurioId, number>>; /** wann eine Stelle zuletzt etwas gebracht hat */ played: Record<string, number>; /** wie oft in der laufenden Stunde */ luck: { hour: number; n: number };
+  /** Geschichte: geschaffte Schritte je Kapitel */ story: Record<string, number>; /** geöffnete Briefe */ mail: string[]; /** Spieltag des letzten Korbs aus dem Glashaus */ basket: number; /** Handel mit den Bewohnern am laufenden Spieltag */ stall: { day: number; bought: NpcId[]; filled: NpcId[] };
   marks: number; fest: { key: string; counts: Counters; claimed: string[]; given: number };
 }
-export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
+export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, story: {}, mail: [], basket: -1, stall: { day: -1, bought: [], filled: [] }, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
 export interface Player {
   id: string; name: string; avatar: Avatar; coins: number; gems: number; xp: number;
   stats: Counters; claimed: string[]; daily: { day: number; counts: Counters; claimed: string[] };
@@ -40,6 +42,7 @@ export interface Patch {
   /** Botengänge, die gerade ihr Ziel erreicht haben */ arrived?: string[];
   /** Ergebnis beim Einholen der Angel */ caught?: { fish: FishId | null; why: 'ok' | 'early' | 'late' | 'full'; first?: boolean };
   /** Was beim Ausprobieren passiert ist */ played?: Played;
+  /** Mitbringsel eines Farmbesuchs */ brought?: { item: ItemId; qty: number };
 }
 export const key = (x: number, y: number) => `${x},${y}`;
 export function mergePatch(s: FarmState, p: Patch): FarmState {

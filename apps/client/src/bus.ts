@@ -10,6 +10,7 @@ export interface Events {
   walkTo: { x: number; y: number };
   /** In ein anderes Gebiet wechseln */ travel: Goto;
   /** Zu jemandem hingehen und ein Gespräch beginnen */ visit: NpcId;
+  /** Zum Bauplatz der Geschichte laufen */ site: void;
   npcMood: { npc: NpcId; face: Face; ms: number };
   /** Eigene Position sofort melden */ flush: void;
   /** Verbindung steht wieder: Gebiet neu betreten */ rejoin: void;

@@ -3,6 +3,8 @@ import { heartsOf, met, NO_BOND, type Bond } from './bonds';
 import { hash } from './config';
 import { itemName } from './goods';
 import { isBirthday, isPartyDay, NPC_IDS, NPCS, PARTY_END, PARTY_START, type NpcId } from './npcs';
+import { chapterDone, CHAPTERS } from './story';
+import type { Player } from './state';
 import { gameTime, weatherOf, type Weather } from './time';
 
 export interface Line { face: Face; text: string }
@@ -143,8 +145,8 @@ export function greeting({ id, bond, name, now }: TalkContext, favorName: (id: s
   return pool[Math.floor(hash(g.dayIndex, NPC_IDS.indexOf(id), 9) * pool.length)];
 }
 /** Plauderei ohne Folgen. `n` zählt mit, damit sich nichts sofort wiederholt. */
-export function smallTalk({ id, bond, name, now }: TalkContext, n: number): Line {
-  const v = VOICES[id], h = heartsOf(bond?.points ?? 0), pool = [...v.chat, ...v.close.slice(0, h >= 4 ? 2 : h >= 2 ? 1 : 0)];
+export function smallTalk({ id, bond, name, now }: TalkContext, n: number, player?: Player): Line {
+  const v = VOICES[id], h = heartsOf(bond?.points ?? 0), pool = [...(player ? CHAPTERS.filter((c) => chapterDone(player, c)).map((c) => c.chat[id]) : []), ...v.chat, ...v.close.slice(0, h >= 4 ? 2 : h >= 2 ? 1 : 0)];
   return fill(pool[(gameTime(now).dayIndex * 2 + n) % pool.length], name);
 }
 export const npcName = (id: NpcId) => NPCS[id].name;

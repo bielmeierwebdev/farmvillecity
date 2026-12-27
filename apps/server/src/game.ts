@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, sql, inArray } from 'drizzle-orm';
-import { STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
+import { villageGifts, withVillage, STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
   applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, starterFarm,
   type Action, type Avatar, type Bonds, type NpcId, type FarmState, type Patch, type PhotoMeta, type Player, type FestState, type ItemId,
 } from '@fl/shared';
@@ -86,7 +86,7 @@ export class Game {
   async fest(now: number): Promise<FestState | null> {
     const f = festAt(now); if (!f) return null;
     const [row] = await this.db.select().from(fests).where(eq(fests.key, f.key));
-    return row ?? { key: f.key, points: 0, people: 0 };
+    return withVillage(row ?? { key: f.key, points: 0, people: 0 }, now);
   }
   /** Spende ins Dorfziel: Lager und gemeinsamer Topf ändern sich zusammen oder gar nicht. */
   festGive(id: string, item: ItemId, qty: number, now: number): Promise<{ patch: Patch; fest: FestState }> {
@@ -94,13 +94,13 @@ export class Game {
       const { patch, points, key: k, first } = festGive(await this.read(tx, id, true), item, qty, now), people = first ? 1 : 0;
       await this.write(tx, id, patch);
       const [fest] = await tx.insert(fests).values({ key: k, points, people }).onConflictDoUpdate({ target: fests.key, set: { points: sql`${fests.points} + ${points}`, people: sql`${fests.people} + ${people}` } }).returning();
-      return { patch, fest };
+      return { patch, fest: withVillage(fest, now) };
     });
   }
   festClaim(id: string, step: number, now: number): Promise<Patch> {
     return this.db.transaction(async (tx) => {
       const s = await this.read(tx, id, true), f = festAt(now), [row] = f ? await tx.select().from(fests).where(eq(fests.key, f.key)) : [];
-      const patch = festClaim(s, step, row?.points ?? 0, now); await this.write(tx, id, patch);
+      const patch = festClaim(s, step, (row?.points ?? 0) + villageGifts(now).points, now); await this.write(tx, id, patch);
       return patch;
     });
   }

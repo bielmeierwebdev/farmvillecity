@@ -131,6 +131,7 @@ export class World {
       if (a.area !== w.room.area || !o || o.kind !== a.kind || !playOf(o.kind)) throw new RuleError('Das ist nicht mehr hier.');
       this.beside(w, o);
     }
+    if (a.type === 'basket' || (a.type === 'story' && !a.npc)) { if (w.room.area !== 'village') throw new RuleError('Das geht nur am Glashaus im Dorf.'); this.beside(w, Object.values(MAPS.village).find((o) => o.kind === 'glasshouse')); }
     if (a.type === 'expand' && !home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
     if (a.type === 'gather') { const n = GATHER.get(a.node); if (!n || n.area !== w.room.area || dist(n.x + 0.5, n.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
     if (a.type === 'cast') { if (a.area !== w.room.area || dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('So weit reicht deine Angel nicht.'); w.line = { x: w.body.x, y: w.body.y }; }
@@ -144,8 +145,8 @@ export class World {
       if (!near) throw new RuleError('Dafür stehst du zu weit weg.');
       w.talk = { npc: a.npc, x: w.body.x, y: w.body.y, at: now };
     }
-    if (a.type === 'answer' || a.type === 'gift' || a.type === 'favor' || a.type === 'checkup') {
-      if (w.talk?.npc !== a.npc || dist(w.talk.x, w.talk.y) > 1.5) throw new RuleError('Sprich die Person zuerst an.');
+    if (a.type === 'answer' || a.type === 'gift' || a.type === 'favor' || a.type === 'checkup' || (a.type === 'story' && a.npc)) {
+      if (!w.talk || w.talk.npc !== a.npc || dist(w.talk.x, w.talk.y) > 1.5) throw new RuleError('Sprich die Person zuerst an.');
       w.talk.at = now;
     }
   }

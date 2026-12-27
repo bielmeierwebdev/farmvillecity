@@ -44,7 +44,7 @@ function draw(part: number, parts: number, only?: RegExp): Part {
     if (m.smoke) meta[name] = { ...meta[name], smoke: project(...m.smoke).map(Math.round) };
   };
   add('house', house()); add('barn', barn()); add('stall', stall()); add('board', board());
-  add('townhall', V.townhall()); add('bakery', V.bakery()); add('smithy', V.smithy()); add('post', V.post()); add('cottage', V.cottage()); add('fisher_hut', V.fisherHut()); add('vet', V.vet()); add('crate', L.crate()); add('press', L.press());
+  add('townhall', V.townhall()); add('bakery', V.bakery()); add('smithy', V.smithy()); add('post', V.post()); add('cottage', V.cottage()); add('fisher_hut', V.fisherHut()); add('vet', V.vet()); for (const l of ['ruin', 'clear', 'frame', 'done'] as const) add(`glasshouse.${l}`, V.glasshouse(l)); add('crate', L.crate()); add('press', L.press());
   add('bread_stand', V.breadStand()); add('anvil', V.anvil()); add('forge', V.forge()); add('jetty', V.jetty());
   add('coop', Y.coop()); add('shed', Y.shed()); add('mill', Y.mill()); add('oven', Y.oven()); add('dairy', Y.dairy()); add('jam_kitchen', Y.jamKitchen()); add('loom', Y.loom());
   for (let i = 0; i < 6; i++) add(`sails.${i}`, Y.sails(i), false);

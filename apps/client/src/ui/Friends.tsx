@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, levelOf, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { itemName, lettersFor, unopened, type Letter, areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, levelOf, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
-import { ask, done, groupAct, openThread, write } from '../net/session';
+import { act as play, ask, done, groupAct, openThread, write } from '../net/session';
 import { get, set, toast, useStore } from '../store';
 import { AvatarView, Btn, Icon, useNow, Window } from './bits';
 import { ago, clock } from './format';
@@ -76,9 +76,9 @@ export function Messages() {
   const npcs = NPC_IDS.flatMap((id) => { const v = met(st.bonds[id]) ? favorOf(id, st.bonds[id], level, st.inventory) : null; return v && (v.state === 'offer' || v.state === 'ready') ? [{ id, ready: v.state === 'ready', title: v.def.title }] : []; });
   return (
     <>
-      <h3>Freunde</h3>
-      {list.length ? <ul className="people">{list.map((e) => <li key={e.id}><button type="button" onClick={() => { sfx('click'); void openThread(e.id); }}><Mug p={e} on={e.online} /><span><b>{e.name}</b><small>{e.lastAt ? ago(realTime(t) - e.lastAt) : 'Noch nichts geschrieben'}</small></span>{e.unread > 0 && <i className="badge">{e.unread}</i>}</button></li>)}</ul> : <p className="empty">Schreiben kannst du allen, mit denen du befreundet bist. Freunde findest du in den Kontakten.</p>}
-      {npcs.length > 0 && <><h3>Aus dem Dorf</h3><ul className="people">{npcs.map((n) => <li key={n.id}><button type="button" onClick={() => { set({ phone: null }); emit('visit', n.id); }}><i className="mug"><AvatarView avatar={NPCS[n.id].look} crop="head" scale={2} /></i><span><b>{NPCS[n.id].name}</b><small>{n.ready ? `„${n.title}“: Du hast alles beisammen. Kommst du vorbei?` : `„${n.title}“: Kannst du mir helfen?`}</small></span></button></li>)}</ul></>}
+      <Post />
+      {list.length > 0 && <h3>Mitspieler</h3>}{list.length ? <ul className="people">{list.map((e) => <li key={e.id}><button type="button" onClick={() => { sfx('click'); void openThread(e.id); }}><Mug p={e} on={e.online} /><span><b>{e.name}</b><small>{e.lastAt ? ago(realTime(t) - e.lastAt) : 'Noch nichts geschrieben'}</small></span>{e.unread > 0 && <i className="badge">{e.unread}</i>}</button></li>)}</ul> : null}
+      {npcs.length > 0 && <><h3>Das Dorf braucht dich</h3><ul className="people">{npcs.map((n) => <li key={n.id}><button type="button" onClick={() => { set({ phone: null }); emit('visit', n.id); }}><i className="mug"><AvatarView avatar={NPCS[n.id].look} crop="head" scale={2} /></i><span><b>{NPCS[n.id].name}</b><small>{n.ready ? `„${n.title}“: Du hast alles beisammen. Kommst du vorbei?` : `„${n.title}“: Kannst du mir helfen?`}</small></span></button></li>)}</ul></>}
     </>
   );
 }
@@ -94,6 +94,14 @@ function Thread({ f }: { f: Friend }) {
     </div>
   );
 }
-export const useUnread = () => useStore((s) => s.social?.friends.reduce((n, f) => n + f.unread, 0) ?? 0);
+export const useUnread = () => { const s = useStore((e) => e.state!), t = useNow(10_000), post = useMemo(() => unopened(s, t).length, [s, t]); return post + useStore((e) => e.social?.friends.reduce((n, f) => n + f.unread, 0) ?? 0); };
+/** Briefe aus dem Dorf. Beim Öffnen legt der Server die Beilage ins Lager. */
+function Post() {
+  const s = useStore((e) => e.state!), t = useNow(10_000), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), list = lettersFor(s, t), read = (id: string) => s.player.life.mail.includes(id), all = [...list.filter((l) => !read(l.id)), ...list.filter((l) => read(l.id))], l = list.find((e) => e.id === open);
+  const gifts = (e: Letter) => <span className="reward">{!!e.coins && <><Icon n="coin" alt="Münzen" />{e.coins}</>}{!!e.gems && <><Icon n="gem" alt="Sonnentaler" />{e.gems}</>}{Object.entries(e.items ?? {}).map(([i, n]) => <span key={i} title={itemName(i)}><Icon n={i} alt={itemName(i)} />{n}</span>)}</span>;
+  const show = async (e: Letter) => { sfx('click'); if (read(e.id)) { setOpen(e.id); return; } setBusy(true); if (await play({ type: 'letter', id: e.id })) { sfx(e.items || e.coins || e.gems ? 'coin' : 'heart'); setOpen(e.id); } setBusy(false); };
+  if (l) return <article className="letter"><header><i className="mug"><AvatarView avatar={NPCS[l.from].look} crop="head" scale={2} /></i><div><b>{l.title}</b><small>von {NPCS[l.from].name}</small></div></header><p>{l.text}</p>{(l.items || l.coins || l.gems) && <p>Beigelegt: {gifts(l)}</p>}<Btn onClick={() => setOpen(null)}>Zurück</Btn></article>;
+  return <><h3>Deine Post</h3><ul className="people">{all.map((e) => <li key={e.id} className={read(e.id) ? 'read' : ''}><button type="button" disabled={busy} onClick={() => void show(e)}><i className="mug"><AvatarView avatar={NPCS[e.from].look} crop="head" scale={2} /></i><span><b>{e.title}</b><small>{NPCS[e.from].name}{read(e.id) ? '' : ' hat dir geschrieben'}</small></span>{!read(e.id) && <i className="badge">!</i>}</button></li>)}</ul></>;
+}
 export const useAsks = () => useStore((s) => s.social?.incoming.length ?? 0);
 export const showMessages = () => { if (!get().social?.friends.some((f) => f.id === get().thread && f.unread)) set({ thread: null }); set({ phone: 'messages' }); };

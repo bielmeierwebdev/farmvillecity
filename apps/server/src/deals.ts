@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, gt, gte, inArray, ne, or } from 'drizzle-orm';
 import {
-  countStat, feeOf, GIFTS_PER_DAY, goodsList, itemName, levelOf, MARKET_MAX, OFFER_MS, OFFERS_MAX, priceRange, realDay, RuleError, stored, storeRoom,
+  countStat, feeOf, NPCS, shopperFor, GIFTS_PER_DAY, goodsList, itemName, levelOf, MARKET_MAX, OFFER_MS, OFFERS_MAX, priceRange, realDay, RuleError, stored, storeRoom,
   type DealsView, type GiftInput, type Goods, type ItemId, type Offer, type OfferKind, type Patch, type Person, type SellInput, type TradeInput,
 } from '@fl/shared';
 import type { Game, Tx } from './game';
@@ -26,7 +26,7 @@ export class DealBook {
   private async view(rows: Row[]): Promise<Offer[]> {
     const ids = [...new Set(rows.flatMap((r) => [r.fromId, r.toId, r.byId].filter((i): i is string => !!i)))];
     const who = new Map(ids.length ? (await this.db.select({ id: players.id, name: players.name, avatar: players.avatar, xp: players.xp }).from(players).where(inArray(players.id, ids))).map(({ xp, ...p }): [string, Person] => [p.id, { ...p, level: levelOf(xp) }]) : []);
-    return rows.map((r) => ({ id: r.id, kind: r.kind, from: who.get(r.fromId)!, to: r.toId ? who.get(r.toId) ?? null : null, give: r.give, giveCoins: r.giveCoins, want: r.want, wantCoins: r.wantCoins, note: r.note, at: r.at, until: r.until, state: r.state, doneAt: r.doneAt, by: r.byId ? who.get(r.byId)?.name ?? null : null }));
+    return rows.map((r) => ({ id: r.id, kind: r.kind, from: who.get(r.fromId)!, to: r.toId ? who.get(r.toId) ?? null : null, give: r.give, giveCoins: r.giveCoins, want: r.want, wantCoins: r.wantCoins, note: r.note, at: r.at, until: r.until, state: r.state, doneAt: r.doneAt, by: r.byNpc ? NPCS[r.byNpc].name : r.byId ? who.get(r.byId)?.name ?? null : null }));
   }
   /** Eigene Angebote samt kürzlich Erledigtem und alles, was auf eine Antwort wartet. */
   async list(id: string, now: number): Promise<DealsView> {
@@ -106,6 +106,24 @@ export class DealBook {
       const [item, qty] = goodsList(r.give)[0] ?? [];
       return { mine, news: { id: r.fromId, patch: theirs, kind: r.kind, text: r.kind === 'market' ? `Verkauft: ${qty} ${itemName(item!)} für ${paid} Münzen.` : r.kind === 'trade' ? `${me.player.name} hat deinen Tausch angenommen.` : `${me.player.name} hat dein Geschenk ausgepackt.` } };
     });
+  }
+  /** Wann an einem offenen Marktangebot jemand aus dem Dorf zugreift, falls überhaupt. */
+  private shopper(r: Row) { const [item, qty] = goodsList(r.give)[0] ?? []; const s = item && shopperFor({ id: r.id, item, qty: qty!, price: r.wantCoins, at: r.at }); return s && s.at < r.until ? s : null; }
+  /** Lässt die Bewohner einkaufen, was inzwischen fällig ist. Auch Käufe während der Abwesenheit werden so nachgeholt. */
+  async neighbors(ids: string[], now: number): Promise<News[]> {
+    if (!ids.length) return [];
+    const due = (await this.db.select().from(offers).where(and(inArray(offers.fromId, ids), eq(offers.kind, 'market'), eq(offers.state, 'open')))).filter((r) => (this.shopper(r)?.at ?? Infinity) <= now), out: News[] = [];
+    for (const { id } of due) {
+      try {
+        out.push(await this.db.transaction(async (tx) => {
+          const r = await this.take(tx, id, (o) => o.kind === 'market', (o) => [o.fromId]), who = this.shopper(r)!, s = await this.game.read(tx, r.fromId), paid = r.wantCoins - feeOf(r.wantCoins), patch: Patch = { player: { ...s.player, coins: s.player.coins + paid }, gains: [{ coins: paid }] };
+          countStat(patch.player!, 'trade', 1, now); await this.game.write(tx, r.fromId, patch);
+          await tx.update(offers).set({ state: 'done', doneAt: who.at, byNpc: who.npc }).where(eq(offers.id, r.id));
+          const [item, qty] = goodsList(r.give)[0]; return { id: r.fromId, patch, kind: r.kind, text: `${NPCS[who.npc].name} hat bei dir eingekauft: ${qty} ${itemName(item)} für ${paid} Münzen.` };
+        }));
+      } catch (e) { if (!(e instanceof RuleError)) throw e; } // Jemand anderes war schneller
+    }
+    return out;
   }
   /** Gibt Hinterlegtes zurück. Das klappt immer, auch wenn das Lager inzwischen voll ist. */
   private async refund(tx: Tx, r: Row): Promise<Patch> {

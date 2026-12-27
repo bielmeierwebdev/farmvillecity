@@ -57,6 +57,19 @@ group('Markt', () => {
     ok(await ask(a.c, 'deal:cancel', id)); expect((await has(a)).inv.milk).toBe(5);
   });
 });
+group('Dorf kauft ein', () => {
+  it('faire Angebote gehen genau einmal an jemanden aus dem Dorf, überteuerte bleiben liegen', async () => {
+    const a = await person('Solo', { egg: 20 }); ok(await ask(a.c, 'market:sell', { item: 'egg', qty: 5, price: 60 })); ok(await ask(a.c, 'market:sell', { item: 'egg', qty: 5, price: 200 }));
+    expect((await deals(a)).mine.filter((o) => o.state === 'open')).toHaveLength(2); t += 60 * 60_000;
+    const news = once<{ patch: Patch; text: string }>(a.c, 'deal:news'), [l] = await Promise.all([deals(a), deals(a), deals(a)]); expect((await news).text).toContain('bei dir eingekauft');
+    expect(l.mine.filter((o) => o.state === 'open')).toHaveLength(1); expect(l.mine.find((o) => o.state === 'done')!.by).toMatch(/Martha|Ben|Clara|Oskar|Finn|Emma/); expect(await has(a)).toMatchObject({ coins: 1000 + 60 - feeOf(60), inv: { egg: 10 } });
+    expect((await game.load(a.id)).player.stats.trade).toBe(1); t += OFFER_MS; const [open] = (await deals(a)).mine.filter((o) => o.state === 'open'); ok(await ask(a.c, 'deal:cancel', open.id)); expect((await has(a)).inv.egg).toBe(15);
+  });
+  it('Glashaus und Korb gibt es nur vor Ort', async () => {
+    const a = await person('Fern'); for (const x of [{ type: 'basket' }, { type: 'story', step: 'clear' }]) expect(await ask(a.c, 'action', x)).toMatchObject({ ok: false, error: expect.stringContaining('Glashaus') });
+    expect(await ask(a.c, 'action', { type: 'story', step: 'key', npc: 'clara' })).toMatchObject({ ok: false, error: 'Sprich die Person zuerst an.' });
+  });
+});
 group('Tausch', () => {
   it('tauscht beide Seiten auf einmal und nie doppelt', async () => {
     const a = await person('Jana', { wool: 4 }), b = await person('Karl', { cheese: 2 }), x = await person('Lea'), offer = { to: b.id, give: { wool: 3 }, giveCoins: 50, want: { cheese: 1 }, wantCoins: 0 };

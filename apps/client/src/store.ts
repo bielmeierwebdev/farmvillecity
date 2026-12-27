@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, PhotoMeta, Social, Visit } from '@fl/shared';
 
 export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | /** Wände und Böden im Haus */ 'paint';
-export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | null;
+export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | null;
 export type AppId = 'home' | 'map' | 'tasks' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'curios';
 /** Was im Dekorationsmodus gerade am Zeiger hängt. */
 export type Deco = { kind: ObjectKind; rot: number; moveId?: string } | null;
@@ -15,7 +15,7 @@ interface Store {
   state: FarmState | null;
   offset: number;
   tool: Tool; seed: CropId; deco: Deco; selected: string | null;
-  panel: Panel; /** Stall oder Betrieb, dessen Fenster offen ist */ building: string | null; shopTab: 'seeds' | 'sell'; marketTab: 'buy' | 'sell' | 'deals';
+  panel: Panel; /** Stall oder Betrieb, dessen Fenster offen ist */ building: string | null; shopTab: 'seeds' | 'sell'; marketTab: 'village' | 'buy' | 'sell' | 'deals';
   /** Angebote, Tausch und Geschenke */ deals: DealsView | null; /** Offenes Tauschfenster */ barter: { id: string; name: string; kind: 'trade' | 'gift' } | null; phone: AppId | null;
   toasts: Toast[]; levelUp: number | null;
   photos: PhotoMeta[] | null;
@@ -33,13 +33,14 @@ interface Store {
   hover: { x: number; y: number; title: string; text: string } | null;
   settings: Settings;
 }
-const saved = (() => { try { return JSON.parse(localStorage.getItem('fl_settings') ?? '{}') as Partial<Settings>; } catch { return {}; } })();
+// Der Chat war früher von selbst offen. Einmalig zuklappen, danach gilt wieder die eigene Wahl.
+const saved = (() => { try { const s = JSON.parse(localStorage.getItem('fl_settings') ?? '{}') as Partial<Settings> & { solo?: boolean }; if (!s.solo) delete s.chat; return s; } catch { return {}; } })();
 
 export const useStore = create<Store>(() => ({
   phase: 'connecting', online: false, state: null, offset: 0,
   tool: 'hand', seed: 'wheat', deco: null, selected: null,
-  panel: null, building: null, shopTab: 'seeds', marketTab: 'buy', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, fishing: null, fest: null, talk: null, visit: null, social: null, chat: [], group: null, contacts: 'friends', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
-  settings: { volume: 0.5, zoom: Math.min(innerWidth, innerHeight) < 600 ? 1 : 2, grid: false, chat: innerWidth > 1080, ...saved },
+  panel: null, building: null, shopTab: 'seeds', marketTab: 'village', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, fishing: null, fest: null, talk: null, visit: null, social: null, chat: [], group: null, contacts: 'folk', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
+  settings: { volume: 0.5, zoom: Math.min(innerWidth, innerHeight) < 600 ? 1 : 2, grid: false, chat: false, ...saved },
 }));
 export const get = useStore.getState;
 export const set = useStore.setState;
@@ -57,7 +58,7 @@ export function toast(text: string, o: { icon?: string; bad?: boolean } = {}) {
 export function setTool(tool: Tool) { set({ tool, deco: null, selected: null }); }
 export function setSettings(p: Partial<Settings>) {
   set((s) => ({ settings: { ...s.settings, ...p } }));
-  localStorage.setItem('fl_settings', JSON.stringify(get().settings));
+  localStorage.setItem('fl_settings', JSON.stringify({ ...get().settings, solo: true }));
 }
 /** Steht die Figur auf der eigenen Farm? */
 export const atHome = (s: Store) => s.area === 'farm' && !s.visit;

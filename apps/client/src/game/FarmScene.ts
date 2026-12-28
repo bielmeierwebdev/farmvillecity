@@ -2,13 +2,13 @@ import Phaser from 'phaser';
 import {
   canFurnish, CURIOS, homeMask, HOUSE_EXIT, houseOcc, layerOf, lookOf, planOf, playOf, realDay, roomNear, seatOn, SEAT_REACH, SEATS, type Home, type Played, type PlayFx,
   activeFavors, seasonHint, ANIMALS, applyAction, ITEM_IDS, isWork, jobsAt, moodOf, recipe, BORDER, favorOf, AREAS, areaName, BIG_LAKE, duneY, SHORE, shoreY, exitAt, EXITS, gate, GATHER, isNode, itemName, LAG as FISH_LAG, landSize, leaving, MAPS, nodeDef, nodeState, SIZE, festAt, isPlace, levelOf, met, NPC_IDS, npcAt, NPCS, outAgain, PLACES, canPlace, connections, CROPS, findPath, footprint, gameTime, hash, isBlocked, isPath, isRipe, isWet, key, LAKE_DY, MAP_SIZE, objectDef, Occupancy, occupancy, ripeAt, RuleError, SPAWN, stageOf, terrainAt, weatherOf,
-  groundAt, isFlat, isGround, gnomeDef, type GnomeId, type Hideout, areaCells, designFits, lineCells, MAX_DESIGN, NO_DESIGN, pickArea, planCells, shift,
+  groundAt, lookSig, type Paintwork, isFlat, isGround, gnomeDef, type GnomeId, type Hideout, areaCells, type Design, designFits, lineCells, MAX_DESIGN, NO_DESIGN, pickArea, planCells, shift,
   type Action, type Animal, type Area, type Job as WorkJob, type Entered, type Face, type FarmObject, type Goto, type Move, type Peer, type NpcId, type NpcPose, type FarmState, type Gain, type ObjectKind, type Exit, type Plot, type Pt, type Season, type Weather, BRINGS, CHAPTERS, chapterDone, glassLook, storyOf } from '@fl/shared';
 import { avatarPos, on, peers } from '../bus';
 import { act, enterWorld, help, send, sendMood, sendMove } from '../net/session';
 import { atHome, inMyHouse, get, now, set, setSettings, setTool, toast, useStore, type Panel } from '../store';
 import { duration, hhmm } from '../ui/format';
-import type { Atlas } from './assets';
+import { repaint, type Atlas } from './assets';
 import { AvatarSprite } from './Avatar';
 import { design, undo } from '../net/design';
 import { Gnomes } from './Gnomes';
@@ -31,7 +31,7 @@ const NO_PLOTS: Record<string, Plot> = {}, NO_ANIMALS: Record<string, Animal> = 
 const SWAY = new Set<ObjectKind>(['oak', 'apple', 'birch', 'pine']);
 /** Sammelstellen mit eigenem Bild je Jahreszeit */
 const BY_SEASON = new Set<ObjectKind>(['berrybush', 'cherry_tree', 'apple_tree', 'plum_tree', 'hive']);
-const SEASONAL = new Set<ObjectKind>(['bush', 'hydrangea', 'planter', 'flowers_red', 'flowers_yellow', 'flowers_blue']);
+const SEASONAL = new Set<ObjectKind>(['bush', 'hydrangea', 'planter', 'flowers_red', 'flowers_yellow', 'flowers_blue', 'sunflowers', 'lavender', 'roses', 'rose_arch']);
 /** Fundstücke am Strand sehen in jeder Jahreszeit gleich aus */
 const PLAIN = new Set<ObjectKind>(['shells', 'driftwood']);
 const WATERS: Partial<Record<Area, string>> = { farm: 'Farmteich', village: 'Dorfsee', lake: 'Spiegelsee', beach: 'Muschelbucht', sea: 'Offenes Meer' };
@@ -174,7 +174,18 @@ export class FarmScene extends Phaser.Scene {
   /** Gibt die Sammelstelle gerade etwas her? */
   private full(id: string) { return !GATHER.has(id) || nodeState(id, get().state!.player.life.gathered, now()).ready; }
   /** Bildname eines Objekts samt Jahreszeit, Verbindung und Drehung. */
-  private frameOf(o: Pick<FarmObject, 'kind' | 'x' | 'y' | 'rot' | 'on'>, occ = this.occ): string {
+  private frameOf(o: Pick<FarmObject, 'kind' | 'x' | 'y' | 'rot' | 'on' | 'look'>, occ = this.occ): string { return this.painted(this.plainFrame(o, occ), o); }
+  /** Gestrichenes bekommt ein eigenes Bild mit getauschten Farben, einmal je Anstrich. */
+  private painted(base: string, o: Pick<FarmObject, 'kind' | 'look'>): string {
+    const sig = lookSig(o.kind, o.look), f = this.atlas.frames[base]; if (!sig || !f) return base;
+    const n = `${base}~${sig}`; if (this.atlas.frames[n]) return n;
+    const c = document.createElement('canvas'), [x, y, w, h, ox, oy] = f; c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(this.textures.get(this.sheet(base)).getSourceImage() as HTMLImageElement, x, y, w, h, 0, 0, w, h); repaint(g, w, h, o.kind, o.look);
+    this.textures.addCanvas(`paint~${n}`, c)!.add(n, 0, 0, 0, w, h); this.sheets.set(n, `paint~${n}`); this.atlas.frames[n] = [0, 0, w, h, ox, oy]; if (this.atlas.meta[base]) this.atlas.meta[n] = this.atlas.meta[base];
+    const sh = this.atlas.frames[`${base}#s`]; if (sh) { const k = this.sheet(`${base}#s`); this.textures.get(k).add(`${n}#s`, 0, sh[0], sh[1], sh[2], sh[3]); this.sheets.set(`${n}#s`, k); this.atlas.frames[`${n}#s`] = sh; }
+    return n;
+  }
+  private plainFrame(o: Pick<FarmObject, 'kind' | 'x' | 'y' | 'rot' | 'on'>, occ = this.occ): string {
     const k = o.kind, s = this.season, def = objectDef(k);
     if (def.category === 'home') return `${k}.${o.rot % (def.rots ?? 1)}${o.on ? '.on0' : ''}`;
     if (k === 'pine') return `pine.${s === 'winter' ? 'winter' : 'spring'}.0`;
@@ -190,9 +201,11 @@ export class FarmScene extends Phaser.Scene {
     if (k === 'rock') return s === 'winter' ? 'rock.winter' : 'rock.spring';
     if (k === 'water' || k === 'lawn') return k;
     if (k === 'lily') return s === 'winter' ? 'lily.winter' : `lily.${hash(o.x, o.y, 5) > 0.5 ? 1 : 0}`;
-    if (isFlat(k) || k === 'fence') return `${k}.${connections(occ, o)}`;
+    if (k === 'hedge') return `hedge.${s === 'summer' ? 'spring' : s}.${connections(occ, o)}`;
+    if (k === 'flower_cart') return `${k}.${s}.${o.rot % 2}`;
+    if (isFlat(k) || k === 'fence' || k === 'wall_stone') return `${k}.${connections(occ, o)}`;
     if (k === 'gate') return connections(occ, o) & 5 ? 'gate.y' : 'gate.x';
-    return k === 'bench' ? `bench.${o.rot % 2}` : k;
+    return ['bench', 'swing', 'picnic'].includes(k) ? `${k}.${o.rot % 2}` : k;
   }
   /** Zerlegt große Objekte in 16 Pixel breite Streifen mit eigener Tiefe. So stimmt die Verdeckung an jeder Hauskante. */
   private strips(name: string, o: { x: number; y: number }, w: number, h: number): Img[] {
@@ -1035,12 +1048,14 @@ export class FarmScene extends Phaser.Scene {
   }
   /** Kacheln, die der Pinsel gerade belegt */
   private brushed(q: NonNullable<typeof this.press>) { const d = get().deco!; return get().brush === 'area' ? areaCells(q.from, q.to, objectDef(d.kind).category === 'fence') : q.cells; }
+  /** Neue Teile bekommen den gewählten Anstrich. */
+  private dyed(d: Design): Design { const look = get().deco?.look; return look ? { ...d, add: d.add.map((a) => ({ ...a, look })) } : d; }
   private drop(q: NonNullable<typeof this.press>) {
     const s = get(), st = s.state!;
     if (q.mode === 'brush' && s.deco) {
       const plan = planCells(st, s.deco.kind, s.deco.rot, this.brushed(q), now()); this.drawHover();
       if (!plan.design.add.length && !plan.design.stow.length) { if (plan.why) { toast(plan.why, { bad: true }); sfx('bad'); } return; }
-      void design(plan.design).then((ok) => { if (ok && plan.why && plan.why !== 'Hier ist kein Platz.') toast(plan.why, { bad: true }); });
+      void design(this.dyed(plan.design)).then((ok) => { if (ok && plan.why && plan.why !== 'Hier ist kein Platz.') toast(plan.why, { bad: true }); });
     } else if (q.mode === 'frame') {
       const l = pickArea(st, q.from, q.to), any = l.ids.length + l.plots.length; if (!any) toast('Im Rahmen steht nichts.'); else sfx('click'); set({ framing: !any, picked: any ? l : null }); this.drawHover();
     } else if (q.mode === 'carry' && s.picked) {
@@ -1050,9 +1065,9 @@ export class FarmScene extends Phaser.Scene {
       const plots = d.plots.map((p) => key(p.tx, p.ty)); void design(d).then((ok) => { set({ picked: one || !ok ? null : { ids: d.move.map((m) => m.id), plots } }); });
     }
   }
-  private ghostOf(kind: ObjectKind, x: number, y: number, rot: number, ok: boolean): Img[] {
+  private ghostOf(kind: ObjectKind, x: number, y: number, rot: number, ok: boolean, look?: Paintwork | null): Img[] {
     const [w, h] = footprint(kind, rot), path = isFlat(kind), cx = x + (path ? 0 : w / 2), cy = y + (path ? 0 : h / 2), make = (n: string, d: number) => this.sprite(n, isoX(cx, cy), isoY(cx, cy)).setDepth(d).setAlpha(0.75).setTint(ok ? 0xffffff : 0xff9a8a);
-    return [...(kind === 'mill' ? [make('sails.0', 951 + (x + y) / 100)] : []), make(this.frameOf({ kind, rot, x, y }), path ? DEPTH.mark : 950 + (x + y) / 100)];
+    return [...(kind === 'mill' ? [make('sails.0', 951 + (x + y) / 100)] : []), make(this.frameOf({ kind, rot, x, y, look }), path ? DEPTH.mark : 950 + (x + y) / 100)];
   }
   /** Vorschau beim Ziehen: neue Teile, Rahmen oder die mitgenommene Auswahl. */
   private drawDrag(q: NonNullable<typeof this.press>) {
@@ -1061,7 +1076,7 @@ export class FarmScene extends Phaser.Scene {
     if (q.mode === 'brush' && s.deco) {
       const cells = this.brushed(q), { design: d, stock, coins, gems, marks } = planCells(st, s.deco.kind, s.deco.rot, cells, now()), lawn = s.deco.kind === 'lawn', cut = lawn ? d.stow.map((id) => st.objects[id]) : [], on = new Set([...d.add, ...cut].map((a) => key(a.x, a.y)));
       for (const c of cells) this.diamond(this.mark, c.x, c.y, 1, 1, on.has(key(c.x, c.y)) ? 0xc8ff9a : 0xff7a6a, on.has(key(c.x, c.y)) ? 0.8 : 0.4, on.has(key(c.x, c.y)) ? 0.3 : 0.12);
-      this.ghost = [...d.add, ...cut.map((o) => ({ kind: 'lawn' as const, x: o.x, y: o.y, rot: 0 }))].flatMap((a) => this.ghostOf(a.kind, a.x, a.y, a.rot, true));
+      this.ghost = [...d.add, ...cut.map((o) => ({ kind: 'lawn' as const, x: o.x, y: o.y, rot: 0 }))].flatMap((a) => this.ghostOf(a.kind, a.x, a.y, a.rot, true, s.deco!.look));
       const p = this.input.activePointer, k = this.game.canvas.clientWidth / this.scale.width, price = [coins && `${coins} Münzen`, gems && `${gems} Sonnentaler`, marks && `${marks} Festmarken`, stock && `${stock} aus dem Lager`].filter(Boolean).join(', ');
       set({ hover: { x: p.x * k, y: p.y * k, title: lawn ? 'Boden wegnehmen' : `${d.add.length}x ${objectDef(s.deco.kind).name}`, text: lawn ? (cut.length ? `${cut.length} ins Lager` : 'Hier ist schon Wiese.') : price || 'Hier ist kein Platz.' } }); return;
     }
@@ -1069,7 +1084,7 @@ export class FarmScene extends Phaser.Scene {
       const d = shift(st, s.picked, q.to.x - q.from.x, q.to.y - q.from.y), ok = designFits(st, d);
       for (const p of d.plots) this.diamond(this.mark, p.tx, p.ty, 1, 1, ok ? 0xb98656 : 0xff7a6a, 1, 0.6);
       for (const m of d.move) { const o = st.objects[m.id], [w, h] = footprint(o.kind, m.rot); this.diamond(this.mark, m.x, m.y, w, h, ok ? 0xc8ff9a : 0xff7a6a, 1, 0.3); this.views.get(m.id)?.imgs.forEach((i) => i.setTint(0x8f86a8)); }
-      this.ghost = d.move.flatMap((m) => this.ghostOf(st.objects[m.id].kind, m.x, m.y, m.rot, ok));
+      this.ghost = d.move.flatMap((m) => this.ghostOf(st.objects[m.id].kind, m.x, m.y, m.rot, ok, st.objects[m.id].look));
     }
   }
   private placeDeco(t: Pt, touch: boolean, world: Pt) {
@@ -1080,7 +1095,7 @@ export class FarmScene extends Phaser.Scene {
     const at = touch ? this.ghostAt! : { x, y }, plan = !d!.moveId && w * h === 1 ? planCells(get().state!, d!.kind, d!.rot, [at], now()) : null, part = plan?.design ?? { ...NO_DESIGN, ...(d!.moveId ? { move: [{ id: d!.moveId, ...at, rot: d!.rot }] } : { add: [{ kind: d!.kind, ...at, rot: d!.rot }] }) };
     const why = plan && !part.add.length && !part.stow.length ? plan.why ?? (d!.kind === 'lawn' ? 'Hier ist schon Wiese.' : 'Das liegt hier schon.') : this.check({ type: 'design', ...part });
     if (why) { toast(why, { bad: true }); sfx('bad'); return; }
-    this.ghostAt = null; void design(part).then((ok) => { if (ok && d!.moveId) set({ deco: null, selected: null }); });
+    this.ghostAt = null; void design(this.dyed(part)).then((ok) => { if (ok && d!.moveId) set({ deco: null, selected: null }); });
   }
 
   // ---------- Anzeige ----------

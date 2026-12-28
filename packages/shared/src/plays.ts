@@ -14,7 +14,7 @@ export const PLAYS: Partial<Record<ObjectKind, PlayDef>> = {
   well: p('Münze hineinwerfen', 'use', 'coin', WISH, { cost: 1 }), fountain: p('Münze hineinwerfen', 'use', 'coin', WISH, { cost: 1 }),
   oak: tree('wood'), birch: tree('wood'), pine: tree('wood'), apple: tree('apple'), palm: p('Schütteln', 'use', 'leaves', ['Kokosnuss von oben!', 'Aloha!', 'Die Palme schüttelt zurück.'], { shake: true }),
   bush: p('Hineinfassen', 'harvest', 'leaves', ['Irgendwas hat gequiekt.', 'Autsch, Dornen!', 'Nur ein Vogelnest. Pst!'], { items: ['berry'], shake: true }),
-  hydrangea: flower, planter: flower, flowers_red: flower, flowers_yellow: flower, flowers_blue: flower,
+  hydrangea: flower, planter: flower, flowers_red: flower, flowers_yellow: flower, flowers_blue: flower, sunflowers: flower, lavender: flower, roses: flower, flower_cart: flower,
   rock: p('Umdrehen', 'harvest', 'dust', ['Darunter wohnt ein Käfer. Guten Tag!', 'Uff, der ist schwer!', 'Hier hat lange niemand nachgesehen.'], { items: ['stone'], shake: true }),
   hay: p('Im Heu wühlen', 'harvest', 'dust', ['Die Nadel ist hier nicht drin.', 'Hatschi! Heu in der Nase.', 'Riecht nach Sommerferien.'], { shake: true }),
   barrel: p('Planschen', 'harvest', 'splash', ['Brr, ist das kalt!', 'Platsch!', 'Da schwimmt ein Blatt wie ein Boot.']),

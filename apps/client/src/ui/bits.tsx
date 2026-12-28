@@ -1,7 +1,8 @@
+import type { ObjectKind, Paintwork } from '@fl/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Avatar, Face } from '@fl/shared';
 import { AVATAR_FRAME as F } from '@fl/shared/pixel';
-import { composeAvatar, loadAtlas } from '../game/assets';
+import { composeAvatar, loadAtlas, repaint } from '../game/assets';
 import { sfx } from '../game/sfx';
 import { now } from '../store';
 
@@ -32,7 +33,7 @@ export function useNow(every = 1000): number {
   return t;
 }
 /** Bild aus dem Welt-Atlas, eingepasst in ein Quadrat. */
-export function WorldSprite({ frame, size = 64, big }: { frame: string; size?: number; /** Kleines doppelt so groß zeigen, wenn es passt */ big?: boolean }) {
+export function WorldSprite({ frame, size = 64, big, kind, look }: { frame: string; size?: number; /** Anstrich zeigen */ kind?: ObjectKind; look?: Paintwork | null; /** Kleines doppelt so groß zeigen, wenn es passt */ big?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;
@@ -43,10 +44,12 @@ export function WorldSprite({ frame, size = 64, big }: { frame: string; size?: n
       const parts = frame === 'mill' ? [f, json.frames['sails.1']] : [f], l = Math.max(...parts.map((p) => p[4])), t = Math.max(...parts.map((p) => p[5])), w = l + Math.max(...parts.map((p) => p[2] - p[4])), h = t + Math.max(...parts.map((p) => p[3] - p[5]));
       const fit = size / Math.max(w, h), k = big && fit >= 2 ? 2 : Math.min(1, fit), g = c.getContext('2d')!;
       c.width = c.height = size; g.imageSmoothingEnabled = k < 1;
-      for (const [x, y, pw, ph, ox, oy] of parts) g.drawImage(sheet(frame), x, y, pw, ph, Math.round((size - w * k) / 2 + (l - ox) * k), Math.round((size - h * k) / 2 + (t - oy) * k), Math.round(pw * k), Math.round(ph * k));
+      let src: CanvasImageSource = sheet(frame), shift = [0, 0];
+      if (kind && look) { const own = document.createElement('canvas'); own.width = f[2]; own.height = f[3]; const q = own.getContext('2d', { willReadFrequently: true })!; q.drawImage(src, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); repaint(q, f[2], f[3], kind, look); src = own; shift = [f[0], f[1]]; }
+      for (const [x, y, pw, ph, ox, oy] of parts) g.drawImage(src, x - shift[0], y - shift[1], pw, ph, Math.round((size - w * k) / 2 + (l - ox) * k), Math.round((size - h * k) / 2 + (t - oy) * k), Math.round(pw * k), Math.round(ph * k));
     });
     return () => { live = false; };
-  }, [frame, size, big]);
+  }, [frame, size, big, kind, look]);
   return <canvas ref={ref} width={size} height={size} className="icon" />;
 }
 /** Ausschnitte aus dem Avatarbild: [x, y, Breite, Höhe] */

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { boxKey, canStow, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, levelOf, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
+import { coatsOf, fenceRun, paintName, PAINTS, type FarmObject, type Paintwork, boxKey, canStow, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, levelOf, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { design, forget, undo } from '../net/design';
 import { act } from '../net/session';
@@ -17,15 +17,31 @@ function Undo() {
   const n = useStore((s) => s.undo);
   return <Btn disabled={!n} title="Rückgängig (Strg+Z)" onClick={() => void undo()}><Icon n="undo" />Rückgängig</Btn>;
 }
+/** Farbtöpfe für eine Fläche nach der anderen. */
+function Pots({ kind, look, onPick }: { kind: ObjectKind; look?: Paintwork | null; onPick: (look: Paintwork) => void }) {
+  const coats = coatsOf(kind), [at, setAt] = useState(coats[0].id), coat = coats.find((c) => c.id === at) ?? coats[0], now = look?.[coat.id], pick = (id?: string) => { const { [coat.id]: _, ...rest } = look ?? {}; onPick(id ? { ...rest, [coat.id]: id } : rest); };
+  return <div className="pots">{coats.length > 1 && <div className="tabs">{coats.map((c) => <button key={c.id} type="button" className={c === coat ? 'on' : ''} aria-pressed={c === coat} onClick={() => { sfx('click'); setAt(c.id); }}>{c.name}</button>)}</div>}
+    <div className="swatches"><button type="button" className="plain" title="Wie am Anfang" aria-label="Wie am Anfang" aria-pressed={!now} style={{ backgroundColor: coat.from[0] }} onClick={() => pick()} />
+      {Object.entries(PAINTS[coat.set]).map(([id, [name, color]]) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={now === id} style={{ background: color }} onClick={() => pick(id)} />)}</div><small>{now ? paintName(coat.set, now)[0] : 'Wie am Anfang'}</small></div>;
+}
+/** Gebäude, Zäune und Möbel im Garten streichen. Kostet nichts. */
+function Dye({ o, close }: { o: FarmObject; close: () => void }) {
+  const objects = useStore((s) => s.state!.objects), run = fenceRun(objects, o), fence = o.kind === 'fence' || o.kind === 'gate', [all, setAll] = useState(true), list = fence && all ? run : [o];
+  return <div className="tray panel info design paintbox"><WorldSprite frame={frameFor(o.kind)} size={64} kind={o.kind} look={o.look} /><b>{objectDef(o.kind).name}</b>
+    <Pots kind={o.kind} look={o.look} onPick={(look) => void design({ paint: list.slice(0, MAX_DESIGN).map((e) => ({ id: e.id, look: Object.keys(look).length ? look : null })) })} />
+    {fence && run.length > 1 && <div className="tabs"><button type="button" className={all ? 'on' : ''} aria-pressed={all} onClick={() => setAll(true)}>Ganzer Zaun ({run.length})</button><button type="button" className={all ? '' : 'on'} aria-pressed={!all} onClick={() => setAll(false)}>Nur dieses Stück</button></div>}
+    <Undo /><Btn color="green" onClick={close}>Fertig</Btn></div>;
+}
 /** Leiste zum Gestalten der Farm: Katalog, Pinsel, Auswahl und Dekolager. */
 export function DecoBar() {
-  const fest = festAt(useNow(10_000)), deco = useStore((s) => s.deco), st = useStore((s) => s.state!), selected = useStore((s) => s.selected), picked = useStore((s) => s.picked), framing = useStore((s) => s.framing), brush = useStore((s) => s.brush), [cat, setCat] = useState<string>('path');
+  const fest = festAt(useNow(10_000)), deco = useStore((s) => s.deco), st = useStore((s) => s.state!), selected = useStore((s) => s.selected), picked = useStore((s) => s.picked), framing = useStore((s) => s.framing), brush = useStore((s) => s.brush), [cat, setCat] = useState<string>('path'), [dye, setDye] = useState<string | null>(null);
   const p = st.player, inv = st.inventory, sel = selected ? st.objects[selected] : undefined, stock = (k: ObjectKind) => inv[boxKey(k)] ?? 0;
-  const pick = (k: ObjectKind) => { sfx('click'); set({ deco: { kind: k, rot: 0 }, selected: null, picked: null, brush: small(k) && (isPath(k) || k === 'bridge' || objectDef(k).category === 'fence') ? 'row' : isGround(k) ? 'area' : 'one' }); };
+  const pick = (k: ObjectKind, look?: Paintwork | null) => { sfx('click'); set({ deco: { kind: k, rot: 0, look }, selected: null, picked: null, brush: small(k) && (isPath(k) || k === 'bridge' || objectDef(k).category === 'fence') ? 'row' : isGround(k) ? 'area' : 'one' }); };
   if (deco) {
     const d = objectDef(deco.kind), n = stock(deco.kind), many = !deco.moveId && small(deco.kind), rim = d.category === 'fence';
-    return <div className="tray panel info design"><WorldSprite frame={frameFor(deco.kind)} size={48} /><span><b>{d.name}{n > 0 && ` (${n} im Lager)`}</b><small>{deco.moveId ? 'Tippe auf den neuen Platz.' : deco.kind === 'lawn' ? 'Nimmt Wasser und Böden weg, sie kommen ins Lager.' : d.category === 'wet' ? 'Kommt aufs Wasser.' : !many || brush === 'one' ? 'Tippe auf eine freie Stelle.' : brush === 'row' ? 'Ziehe eine Linie über die Farm.' : rim ? 'Ziehe ein Gehege auf.' : 'Ziehe eine Fläche auf.'}</small></span>
+    return <div className="tray panel info design"><WorldSprite frame={frameFor(deco.kind)} size={48} kind={deco.kind} look={deco.look} /><span><b>{d.name}{n > 0 && ` (${n} im Lager)`}</b><small>{deco.moveId ? 'Tippe auf den neuen Platz.' : deco.kind === 'lawn' ? 'Nimmt Wasser und Böden weg, sie kommen ins Lager.' : d.category === 'wet' ? 'Kommt aufs Wasser.' : !many || brush === 'one' ? 'Tippe auf eine freie Stelle.' : brush === 'row' ? 'Ziehe eine Linie über die Farm.' : rim ? 'Ziehe ein Gehege auf.' : 'Ziehe eine Fläche auf.'}</small></span>
       {many && <div className="tabs">{BRUSHES.map(([b, l]) => <button key={b} type="button" className={brush === b ? 'on' : ''} aria-pressed={brush === b} onClick={() => { sfx('click'); set({ brush: b }); }}>{b === 'area' && rim ? 'Gehege' : l}</button>)}</div>}
+      {!deco.moveId && coatsOf(deco.kind).length > 0 && <Pots key={deco.kind} kind={deco.kind} look={deco.look} onPick={(look) => { sfx('click'); set({ deco: { ...deco, look } }); }} />}
       {(d.rots ?? 1) > 1 && <Btn title="Drehen (R)" onClick={() => set({ deco: { ...deco, rot: (deco.rot + 1) % d.rots! } })}><Icon n="turn" /></Btn>}<Undo /><Btn color="green" onClick={() => set({ deco: null, selected: null })}>Fertig</Btn></div>;
   }
   if (picked) {
@@ -34,10 +50,11 @@ export function DecoBar() {
       {away.length > 0 && <Btn onClick={async () => { if (await design({ ...NO_DESIGN, stow: away.slice(0, MAX_DESIGN).map((o) => o.id) })) set({ picked: null }); }}><Icon n="chest" />{away.length} einlagern</Btn>}<Undo /><Btn color="green" onClick={() => set({ picked: null })}>Fertig</Btn></div>;
   }
   if (framing) return <div className="tray panel info design"><span><b>Mehrere auswählen</b><small>Ziehe einen Rahmen um alles, was mit soll.</small></span><Btn onClick={() => set({ framing: false })}>Abbrechen</Btn></div>;
+  if (sel && dye === sel.id) return <Dye key={sel.id} o={sel} close={() => { setDye(null); set({ selected: null }); }} />;
   if (sel) {
     const d = objectDef(sel.kind), r = refund(sel.kind), turns = d.rots ?? 1, fixed = d.category === 'building', buyable = !fixed && !d.max;
-    return <div className="tray panel info design"><WorldSprite frame={frameFor(sel.kind)} size={48} /><b>{d.name}</b><Btn onClick={() => set({ deco: { kind: sel.kind, rot: sel.rot, moveId: sel.id } })}><Icon n="move" />Verschieben</Btn>
-      {turns > 1 && <Btn onClick={() => void design({ move: [{ id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % turns }] })}><Icon n="turn" />Drehen</Btn>}{buyable && <Btn onClick={() => pick(sel.kind)}>Mehr davon</Btn>}
+    return <div className="tray panel info design"><WorldSprite frame={frameFor(sel.kind)} size={48} kind={sel.kind} look={sel.look} /><b>{d.name}</b>{coatsOf(sel.kind).length > 0 && <Btn onClick={() => { sfx('click'); setDye(sel.id); }}><Icon n="paint" />Streichen</Btn>}<Btn onClick={() => set({ deco: { kind: sel.kind, rot: sel.rot, moveId: sel.id, look: sel.look } })}><Icon n="move" />Verschieben</Btn>
+      {turns > 1 && <Btn onClick={() => void design({ move: [{ id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % turns }] })}><Icon n="turn" />Drehen</Btn>}{buyable && <Btn onClick={() => pick(sel.kind, sel.look)}>Mehr davon</Btn>}
       {!fixed && (canStow(st, sel) ? <><Btn onClick={async () => { if (await design({ stow: [sel.id] })) set({ selected: null }); }}><Icon n="chest" />Einlagern</Btn>{!d.marks && <Btn color="red" onClick={async () => { if (await act({ type: 'remove', id: sel.id })) { forget(sel.id); sfx('coin'); set({ selected: null }); } }}>Verkaufen: {r.n} <Icon n={r.icon} /></Btn>}</> : <small>Zum Einlagern muss es leer sein.</small>)}<Btn onClick={() => set({ selected: null })}>Zurück</Btn></div>;
   }
   const outside = OBJECT_KINDS.filter((k) => objectDef(k).category !== 'home'), boxed = outside.filter((k) => stock(k) > 0), sum = boxed.reduce((n, k) => n + stock(k), 0), box = cat === 'box', kinds = box ? boxed : outside.filter((k) => group(k) === cat);

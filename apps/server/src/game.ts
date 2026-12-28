@@ -152,7 +152,7 @@ export class Game {
     return {
       animals: Object.fromEntries(as.map(({ playerId: _, ...a }) => [a.id, a])), jobs: Object.fromEntries(js.map(({ playerId: _, ...j }) => [j.id, j])),
       furniture: Object.fromEntries(fs.map(({ playerId: _, on, ...f }) => [f.id, { ...f, ...(on === null ? {} : { on }) }])), bonds: known, player, plots: Object.fromEntries(ps.map(({ playerId: _, ...p }) => [key(p.x, p.y), p])),
-      objects: Object.fromEntries(os.map(({ playerId: _, ...o }) => [o.id, o])), inventory: Object.fromEntries(inv.map((i) => [i.item, i.qty])),
+      objects: Object.fromEntries(os.map(({ playerId: _, look, ...o }) => [o.id, look ? { ...o, look } : o])), inventory: Object.fromEntries(inv.map((i) => [i.item, i.qty])),
     };
   }
   async write(tx: Tx, id: string, p: Patch) {
@@ -167,7 +167,7 @@ export class Game {
     }
     const gone = Object.entries(p.objects ?? {}).filter(([, v]) => !v).map(([oid]) => oid), built = Object.values(p.objects ?? {}).filter((v) => !!v);
     if (gone.length) await tx.delete(objects).where(and(eq(objects.playerId, id), inArray(objects.id, gone)));
-    if (built.length) await tx.insert(objects).values(built.map((v) => ({ ...v, playerId: id }))).onConflictDoUpdate({ target: objects.id, set: { kind: sql`excluded.kind`, x: sql`excluded.x`, y: sql`excluded.y`, rot: sql`excluded.rot` } });
+    if (built.length) await tx.insert(objects).values(built.map((v) => ({ ...v, look: v.look ?? null, playerId: id }))).onConflictDoUpdate({ target: objects.id, set: { kind: sql`excluded.kind`, x: sql`excluded.x`, y: sql`excluded.y`, rot: sql`excluded.rot`, look: sql`excluded.look` } });
     const put = Object.values(p.furniture ?? {}).filter((v) => !!v);
     for (const [fid, v] of Object.entries(p.furniture ?? {})) if (!v) await tx.delete(furniture).where(and(eq(furniture.playerId, id), eq(furniture.id, fid)));
     if (put.length) await tx.insert(furniture).values(put.map((v) => ({ ...v, playerId: id }))).onConflictDoUpdate({ target: furniture.id, set: { x: sql`excluded.x`, y: sql`excluded.y`, rot: sql`excluded.rot`, on: sql`excluded.is_on` } });

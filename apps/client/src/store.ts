@@ -1,11 +1,11 @@
 import { create } from 'zustand';
-import type { Brush, GnomeId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, PhotoMeta, Social, Visit } from '@fl/shared';
+import type { Brush, GnomeId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, Paintwork, PhotoMeta, Social, Visit } from '@fl/shared';
 
 export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | /** Wände und Böden im Haus */ 'paint';
 export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | null;
 export type AppId = 'home' | 'map' | 'tasks' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'curios' | 'gnomes';
 /** Was im Dekorationsmodus gerade am Zeiger hängt. */
-export type Deco = { kind: ObjectKind; rot: number; moveId?: string } | null;
+export type Deco = { kind: ObjectKind; rot: number; moveId?: string; /** Anstrich für neue Teile */ look?: Paintwork | null } | null;
 export interface Toast { id: number; text: string; icon?: string; bad?: boolean }
 interface Settings { volume: number; zoom: number; grid: boolean; chat: boolean }
 

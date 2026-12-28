@@ -38,3 +38,4 @@ export * from './trade';
 export * from './move';
 export * from './help';
 export * from './protocol';
+export * from './paint';

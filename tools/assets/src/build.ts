@@ -21,6 +21,7 @@ import * as P from './models/props';
 import * as L from './models/lands';
 import * as M from './models/sea';
 import * as H from './models/house';
+import * as B from './models/garden';
 import { icon, Model, paint, paintShadow, project, render, type Sprite } from './render';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/client/public/assets');
@@ -102,7 +103,7 @@ function houseSheet(): Part {
   for (const f of FLOOR_IDS) for (let i = 0; i < 4; i++) sprites[`floor.${f}.${i}`] = H.floor(f, i);
   return { sprites, meta };
 }
-/** Gelände: Wasserkacheln, Böden, Brücken und Uferpflanzen. */
+/** Gelände: Wasserkacheln, Böden, Brücken und Uferpflanzen, dazu Mauern, Hecken und Gartenschmuck. */
 function landSheet(): Part {
   const sprites: Record<string, Sprite> = {}, meta: Meta = {};
   for (let m = 1; m < 16; m++) for (let v = 0; v < 4; v++) for (let f = 0; f < 5; f++) sprites[`w.${m}.${v}.${f}`] = G.waterTile(m, v, f);
@@ -110,6 +111,10 @@ function landSheet(): Part {
   sprites.lawn = G.soil('lawn', 0); sprites.water = G.soil('water', 0);
   for (let i = 0; i < 16; i++) sprites[`bridge.${i}`] = G.bridge(i);
   const m = N.lily(false, true); sprites['lily.winter'] = paint(m, render(m, { shadow: false }), 0.12);
+  const add = (name: string, md: Model, r = 0) => { const b = render(md, { rot: (-r * Math.PI) / 2 }); sprites[name] = paint(md, b, 0.12); if (b.shadow) sprites[`${name}#s`] = paintShadow(b); };
+  for (let i = 0; i < 16; i++) { add(`wall_stone.${i}`, B.stoneWall(i)); for (const s of ['spring', 'autumn', 'winter'] as const) add(`hedge.${s}.${i}`, B.hedge(i, s)); }
+  for (const s of SEASONS) { add(`sunflowers.${s}`, B.bed('sun', s)); add(`lavender.${s}`, B.bed('lavender', s)); add(`roses.${s}`, B.bed('rose', s)); add(`rose_arch.${s}`, B.roseArch(s)); for (const r of [0, 1]) add(`flower_cart.${s}.${r}`, B.flowerCart(s), r); }
+  for (const [k, f] of Object.entries(B.GARDEN)) for (const r of (objectDef(k as ObjectKind).rots ?? 1) > 1 ? [0, 1] : [0]) add((objectDef(k as ObjectKind).rots ?? 1) > 1 ? `${k}.${r}` : k, f(), r);
   return { sprites, meta };
 }
 /** Alle Teile laufen in eigenen Prozessen, zusammengesetzt wird hier. */

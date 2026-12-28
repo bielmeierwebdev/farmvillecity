@@ -1,5 +1,5 @@
-import { avatarColors, avatarLayers, type Avatar, type Face } from '@fl/shared';
-import { AVATAR_FRAME as F, composeLayers, FRAMES_PER_DIR } from '@fl/shared/pixel';
+import { avatarColors, avatarLayers, swapsOf, type Avatar, type Face, type ObjectKind, type Paintwork } from '@fl/shared';
+import { AVATAR_FRAME as F, composeLayers, FRAMES_PER_DIR, ramp } from '@fl/shared/pixel';
 
 export interface Atlas { size: [number, number]; frames: Record<string, [x: number, y: number, w: number, h: number, ox: number, oy: number]>; meta: Record<string, { lights?: [number, number, number][]; smoke?: [number, number] }> }
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
@@ -29,4 +29,12 @@ export async function composeAvatar(a: Avatar, col = 0, cols = FRAMES_PER_DIR, r
   composeLayers(w, h, cut, avatarColors(a), out.data);
   c.getContext('2d')!.putImageData(out, 0, 0);
   return c;
+}
+
+/** Streicht ein Bild neu: Jede Stufe der alten Farbrampe wird zur selben Stufe der neuen. */
+export function repaint(g: CanvasRenderingContext2D, w: number, h: number, kind: ObjectKind, look: Paintwork | null | undefined) {
+  const map = new Map<number, readonly number[]>(); for (const [a, b] of swapsOf(kind, look)) { const to = ramp(b); ramp(a).forEach(([r, gr, bl], i) => map.set((r << 16) | (gr << 8) | bl, to[i])); }
+  if (!map.size) return; const d = g.getImageData(0, 0, w, h), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const c = map.get((p[i] << 16) | (p[i + 1] << 8) | p[i + 2]); if (c) { p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; } }
+  g.putImageData(d, 0, 0);
 }

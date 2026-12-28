@@ -20,6 +20,7 @@ import { ANIMAL_IDS, ANIMALS, CARE_MS, checkPrice, FOOD_MS, WELL_MS, HAPPY, HOME
 import { FEED_PRICE, ITEM_IDS, itemDef, stored, storePrice, storeRoom, STORE_MAX, type ItemId } from './goods';
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
+import { lookFits } from './paint';
 import { canPlace, groundAt, isGround, occupancy, PUBLIC_AREAS, terrainAt } from './map';
 import { type ObjectKind, objectDef, OBJECT_KINDS, type FarmObject } from './objects';
 import { boxKey, canFurnish, comfortOf, homeMask, isFurniture, MAX_FURNITURE, misfits, restXp } from './house';
@@ -31,6 +32,7 @@ import { activeQuests } from './quests';
 import { key, mergePatch, type FarmState, type Patch, type Player, type StatKey } from './state';
 import { dayIndexOf, gameTime, realDay, realWeek } from './time';
 
+const look = z.partialRecord(z.string().max(12), z.string().max(12));
 const LAND = 'Den Boden änderst du mit dem Geländepinsel.';
 const c = z.number().int().min(0).max(MAP_SIZE - 1);
 const xy = { x: c, y: c };
@@ -48,7 +50,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('place'), kind: z.enum(OBJECT_KINDS), ...xy, rot }),
   z.object({ type: z.literal('move'), id, ...xy, rot }),
   z.object({ type: z.literal('remove'), id }),
-  /** Umbau in einem Rutsch: aufstellen, versetzen, einlagern */ z.object({ type: z.literal('design'), add: z.array(z.object({ kind: z.enum(OBJECT_KINDS), ...xy, rot })).max(MAX_DESIGN), move: z.array(z.object({ id, ...xy, rot })).max(MAX_DESIGN), stow: z.array(id).max(MAX_DESIGN), plots: z.array(z.object({ ...xy, tx: xy.x, ty: xy.y })).max(MAX_DESIGN) }),
+  /** Umbau in einem Rutsch: aufstellen, versetzen, einlagern */ z.object({ type: z.literal('design'), add: z.array(z.object({ kind: z.enum(OBJECT_KINDS), ...xy, rot, look: look.nullish() })).max(MAX_DESIGN), paint: z.array(z.object({ id, look: look.nullable() })).max(MAX_DESIGN).default([]), move: z.array(z.object({ id, ...xy, rot })).max(MAX_DESIGN), stow: z.array(id).max(MAX_DESIGN), plots: z.array(z.object({ ...xy, tx: xy.x, ty: xy.y })).max(MAX_DESIGN) }),
   z.object({ type: z.literal('sellStored'), kind: z.enum(OBJECT_KINDS) }),
   z.object({ type: z.literal('claim'), quest: id }),
   z.object({ type: z.literal('talk'), npc: z.enum(NPC_IDS) }),
@@ -255,11 +257,11 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       break;
     }
     case 'design': {
-      need(a.add.length + a.move.length + a.stow.length + a.plots.length, 'Hier gibt es nichts zu ändern.');
+      need(a.add.length + a.move.length + a.stow.length + a.plots.length + a.paint.length, 'Hier gibt es nichts zu ändern.');
       const ids = [...a.move.map((m) => m.id), ...a.stow], from = a.plots.map((p) => key(p.x, p.y)); need(new Set(ids).size === ids.length && new Set(from).size === from.length, 'Das geht nicht zweimal auf einmal.');
-      need(ids.every((e) => s.objects[e]) && from.every((k) => s.plots[k]), 'Das steht hier nicht mehr.'); need(a.move.every((m) => s.objects[m.id].kind !== 'marker'), 'Der Grenzstein bleibt, wo er ist.');
+      need([...ids, ...a.paint.map((e) => e.id)].every((e) => s.objects[e]) && from.every((k) => s.plots[k]), 'Das steht hier nicht mehr.'); need(a.move.every((m) => s.objects[m.id].kind !== 'marker'), 'Der Grenzstein bleibt, wo er ist.');
       const turn = <T extends { rot: number }>(o: T, kind: ObjectKind): T => ({ ...o, rot: o.rot % (objectDef(kind).rots ?? 1) }), adds = a.add.map((e) => turn(e, e.kind)), moves = a.move.map((e) => turn(e, s.objects[e.id].kind));
-      need(designFits(s, { add: adds, move: moves, stow: a.stow, plots: a.plots }), 'Hier ist kein Platz.');
+      need(designFits(s, { add: adds, move: moves, stow: a.stow, plots: a.plots, paint: [] }), 'Hier ist kein Platz.');
       const n = new Map<ObjectKind, number>(); for (const o of Object.values(s.objects)) if (!a.stow.includes(o.id)) n.set(o.kind, (n.get(o.kind) ?? 0) + 1);
       for (const e of adds) {
         const c = n.get(e.kind) ?? 0, box = boxKey(e.kind); if (have(box) > 0) { outdoors(e.kind, c); add(box, -1); } else buy(e.kind, c);
@@ -267,6 +269,8 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       }
       for (const e of a.stow) { const o = s.objects[e]; need(canStow(s, o), `${objectDef(o.kind).name} lässt sich gerade nicht einlagern.`); patch.objects[e] = null; add(boxKey(o.kind), 1); }
       for (const e of moves) patch.objects[e.id] = { ...s.objects[e.id], ...e };
+      need(adds.every((e) => lookFits(e.kind, e.look)) && a.paint.every((e) => !a.stow.includes(e.id) && lookFits(s.objects[e.id].kind, e.look)), 'Diese Farbe passt hier nicht.');
+      for (const e of a.paint) patch.objects[e.id] = { ...(patch.objects[e.id] ?? s.objects[e.id]), look: e.look && Object.keys(e.look).length ? e.look : null };
       for (const k of from) patch.plots[k] = null; for (const p of a.plots) patch.plots[key(p.tx, p.ty)] = { ...s.plots[key(p.x, p.y)], x: p.tx, y: p.ty };
       break;
     }

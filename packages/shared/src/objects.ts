@@ -1,3 +1,4 @@
+import type { Paintwork } from './paint';
 import type { Season } from './time';
 
 export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard' | 'home' | /** Bodenschicht: Wasser und Beläge, darauf darf etwas stehen */ 'ground' | /** Steht nur im Wasser */ 'wet';
@@ -50,16 +51,18 @@ export const OBJECTS = {
   mill: d('Windmühle', 'yard', 180, { w: 2, h: 2, use: 'work', level: 2, max: 1 }), oven: d('Backofen', 'yard', 240, { w: 2, h: 2, use: 'work', level: 3, max: 1 }),
   dairy: d('Käserei', 'yard', 420, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), jam_kitchen: d('Marmeladenküche', 'yard', 380, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), loom: d('Webstube', 'yard', 560, { w: 3, h: 2, use: 'work', level: 5, max: 1 }),
   path_dirt: d('Erdweg', 'path', 2), path_stone: d('Steinweg', 'path', 5), path_brick: d('Ziegelweg', 'path', 6),
-  fence: d('Holzzaun', 'fence', 4), gate: d('Gartentor', 'fence', 15, { solid: false }),
+  fence: d('Holzzaun', 'fence', 4), wall_stone: d('Steinmauer', 'fence', 8), hedge: d('Hecke', 'fence', 7), gate: d('Gartentor', 'fence', 15, { solid: false }),
   // Gelände. `lawn` ist nur der Pinsel, der Wasser und Beläge wieder wegnimmt.
   lawn: d('Wiese', 'ground', 0, { solid: false }), water: d('Wasser', 'ground', 3), bridge: d('Holzbrücke', 'wet', 12, { solid: false }), lily: d('Seerose', 'wet', 10), reeds: d('Schilf', 'wet', 8),
   soil_sand: d('Sand', 'ground', 2, { solid: false }), soil_gravel: d('Kies', 'ground', 2, { solid: false }), soil_slab: d('Steinplatten', 'ground', 5, { solid: false }), soil_deck: d('Holzdielen', 'ground', 5, { solid: false }),
   oak: d('Eiche', 'plant', 40), apple: d('Apfelbaum', 'plant', 55), birch: d('Birke', 'plant', 45), pine: d('Tanne', 'plant', 40),
   bush: d('Busch', 'plant', 12), hydrangea: d('Hortensie', 'plant', 25),
   flowers_red: d('Mohnblumen', 'plant', 8, { solid: false }), flowers_yellow: d('Narzissen', 'plant', 8, { solid: false }), flowers_blue: d('Kornblumen', 'plant', 8, { solid: false }),
+  sunflowers: d('Sonnenblumen', 'plant', 14), lavender: d('Lavendel', 'plant', 12, { solid: false }), roses: d('Rosen', 'plant', 16, { solid: false }),
   rock: d('Findling', 'decor', 10), stump: d('Baumstumpf', 'decor', 10, { use: 'sit', lift: 6 }), hay: d('Heuballen', 'decor', 15), barrel: d('Regentonne', 'decor', 20),
   bench: d('Gartenbank', 'decor', 45, { w: 2, h: 1, rots: 2, use: 'sit' }),
   lantern: d('Laterne', 'decor', 35), scarecrow: d('Vogelscheuche', 'decor', 60), planter: d('Blumenkübel', 'decor', 22),
+  log_pile: d('Holzstapel', 'decor', 25), windwheel: d('Windrad', 'decor', 40), bird_bath: d('Vogeltränke', 'decor', 60), rose_arch: d('Rosenbogen', 'decor', 80, { solid: false }), flower_cart: d('Blumenkarren', 'decor', 95, { w: 2, rots: 2 }), picnic: d('Picknicktisch', 'decor', 110, { w: 2, h: 2, rots: 2 }), swing: d('Hollywoodschaukel', 'decor', 160, { w: 2, rots: 2, use: 'sit', lift: 7, level: 3 }), rooster: d('Goldener Hahn', 'decor', 400, { level: 6 }),
   well: d('Brunnen', 'decor', 180, { w: 2, h: 2 }), mailbox: d('Briefkasten', 'decor', 30, { use: 'mail' }),
   gnome_home: d('Pilzhaus', 'decor', 150, { w: 2, h: 2, max: 1, use: 'gnomes' }),
   golden_sunflower: { name: 'Goldene Sonnenblume', w: 1, h: 1, category: 'decor', solid: true, gems: 12 },
@@ -81,7 +84,7 @@ export const OBJECTS = {
 export type ObjectKind = keyof typeof OBJECTS;
 export const OBJECT_KINDS = Object.keys(OBJECTS) as [ObjectKind, ...ObjectKind[]];
 export const objectDef = (k: ObjectKind): ObjectDef => OBJECTS[k];
-export interface FarmObject { id: string; kind: ObjectKind; x: number; y: number; rot: number; /** Lampe, Kamin oder Grammofon ist an */ on?: boolean }
+export interface FarmObject { id: string; kind: ObjectKind; x: number; y: number; rot: number; /** Lampe, Kamin oder Grammofon ist an */ on?: boolean; /** Anstrich */ look?: Paintwork | null }
 export function footprint(kind: ObjectKind, rot: number): [number, number] {
   const o = objectDef(kind);
   return rot % 2 && (o.rots ?? 1) > 1 ? [o.h, o.w] : [o.w, o.h];

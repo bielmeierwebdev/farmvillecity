@@ -4,11 +4,12 @@ import { key, type FarmState } from './state';
 import { fits, isGround, occupancy, put, terrainAt } from './map';
 import { festAt } from './fests';
 import { isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
+import type { Paintwork } from './paint';
 import type { Pt } from './path';
 
 /** Umbau der Farm in einem Rutsch. Gilt ganz oder gar nicht. */
-export interface Design { /** Neu aufstellen, zuerst aus dem Lager, sonst gekauft */ add: { kind: ObjectKind; x: number; y: number; rot: number }[]; move: { id: string; x: number; y: number; rot: number }[]; /** Einlagern */ stow: string[]; /** Beete samt Pflanzen versetzen */ plots: { x: number; y: number; tx: number; ty: number }[] }
-export const NO_DESIGN: Design = { add: [], move: [], stow: [], plots: [] };
+export interface Design { /** Neu aufstellen, zuerst aus dem Lager, sonst gekauft */ add: { kind: ObjectKind; x: number; y: number; rot: number; look?: Paintwork | null }[]; move: { id: string; x: number; y: number; rot: number }[]; /** Einlagern */ stow: string[]; /** Beete samt Pflanzen versetzen */ plots: { x: number; y: number; tx: number; ty: number }[]; /** Neu streichen, kostet nichts. `null` heißt Farbe ab Werk */ paint: { id: string; look: Paintwork | null }[] }
+export const NO_DESIGN: Design = { add: [], move: [], stow: [], plots: [], paint: [] };
 export const MAX_DESIGN = 400;
 /** Linie von Hand, gefüllte Fläche (bei Zäunen nur der Rand) oder einzeln */
 export type Brush = 'one' | 'row' | 'area';
@@ -78,7 +79,8 @@ export const shift = (s: Ground, sel: { ids: string[]; plots: string[] }, dx: nu
 });
 /** Umkehrung eines Umbaus. Gekauftes kommt dabei ins Lager, von dort lässt es sich ohne neue Kosten wieder aufstellen. `made` sind die IDs der neu aufgestellten Dinge. */
 export const undoDesign = (before: Ground, d: Design, made: string[]): Design => ({
-  add: d.stow.flatMap((id) => { const o = before.objects[id]; return o ? [{ kind: o.kind, x: o.x, y: o.y, rot: o.rot }] : []; }),
+  add: d.stow.flatMap((id) => { const o = before.objects[id]; return o ? [{ kind: o.kind, x: o.x, y: o.y, rot: o.rot, ...(o.look ? { look: o.look } : {}) }] : []; }),
+  paint: d.paint.flatMap(({ id }) => { const o = before.objects[id]; return o ? [{ id, look: o.look ?? null }] : []; }),
   move: d.move.flatMap(({ id }) => { const o = before.objects[id]; return o ? [{ id, x: o.x, y: o.y, rot: o.rot }] : []; }),
   stow: made, plots: d.plots.map((p) => ({ x: p.tx, y: p.ty, tx: p.x, ty: p.y })),
 });

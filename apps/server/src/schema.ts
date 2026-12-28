@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
-import type { AnimalKind, Goods, ItemId, OfferKind, RecipeId, Avatar, CropId, Entry, GroupIcon, Role, MemoryKind, NpcId, ObjectKind, Player, Visits } from '@fl/shared';
+import type { Paintwork, AnimalKind, Goods, ItemId, OfferKind, RecipeId, Avatar, CropId, Entry, GroupIcon, Role, MemoryKind, NpcId, ObjectKind, Player, Visits } from '@fl/shared';
 
 const ms = (n: string) => bigint(n, { mode: 'number' }).notNull();
 const owner = () => uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' });
@@ -33,7 +33,7 @@ export const plots = pgTable('plots', {
 
 export const objects = pgTable('objects', {
   id: uuid('id').primaryKey(), playerId: owner(), kind: text('kind').$type<ObjectKind>().notNull(),
-  x: integer('x').notNull(), y: integer('y').notNull(), rot: integer('rot').notNull(),
+  x: integer('x').notNull(), y: integer('y').notNull(), rot: integer('rot').notNull(), /** Anstrich, leer für die Farben ab Werk */ look: jsonb('look').$type<Paintwork>(),
 }, (t) => [index('objects_player').on(t.playerId)]);
 
 export const inventory = pgTable('inventory', {

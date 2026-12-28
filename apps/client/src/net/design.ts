@@ -22,9 +22,9 @@ export async function undo() {
     const p = await send({ type: 'design', ...d }); past = past.slice(0, -1); note(); if (!p) return;
     const fresh = Object.values(p.objects ?? {}).filter((o) => o && !before.objects[o.id]), left = [...fresh], ids = new Map<string, string>();
     d.add.forEach((a, i) => { const at = left.findIndex((o) => o!.kind === a.kind && o!.x === a.x && o!.y === a.y); if (at >= 0) ids.set(was[i], left.splice(at, 1)[0]!.id); });
-    const to = (id: string) => ids.get(id) ?? id; past = past.map((e) => ({ ...e, d: { ...e.d, stow: e.d.stow.map(to), move: e.d.move.map((m) => ({ ...m, id: to(m.id) })) } }));
+    const to = (id: string) => ids.get(id) ?? id; past = past.map((e) => ({ ...e, d: { ...e.d, stow: e.d.stow.map(to), move: e.d.move.map((m) => ({ ...m, id: to(m.id) })), paint: e.d.paint.map((m) => ({ ...m, id: to(m.id) })) } }));
     sfx('place'); set({ selected: null, picked: null }); if (d.stow.length) toast('Zurückgenommen. Gekauftes liegt jetzt in deinem Dekolager.', { icon: 'storage' });
   } finally { busy = false; }
 }
 /** Auf einer anderen Farm oder nach dem Verkaufen passen alte Schritte nicht mehr. */
-export function forget(id?: string) { past = id ? past.filter(({ d }) => !d.stow.includes(id) && !d.move.some((m) => m.id === id)) : []; note(); }
+export function forget(id?: string) { past = id ? past.filter(({ d }) => !d.stow.includes(id) && ![...d.move, ...d.paint].some((m) => m.id === id)) : []; note(); }

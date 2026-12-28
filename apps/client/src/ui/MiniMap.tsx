@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { homeMask, layerOf, footprint, isPath, met, type FriendSpot, NPC_IDS, npcAt, NPCS, CLOTH_COLORS, isHouse, isNode, landSize, landOf, MAPS, SIZE, groundAt, type Area, type Plot, isRipe, key, objectDef, occupancy, terrainAt } from '@fl/shared';
+import { mateOf, homeMask, layerOf, footprint, isPath, met, type FriendSpot, NPC_IDS, npcAt, NPCS, CLOTH_COLORS, isHouse, isNode, landSize, landOf, MAPS, SIZE, groundAt, type Area, type Plot, isRipe, key, objectDef, occupancy, terrainAt } from '@fl/shared';
 import { avatarPos, emit, peers } from '../bus';
 import { get, now, useStore } from '../store';
 
@@ -32,7 +32,7 @@ export function MiniMap({ scale, walk, area: show, spots }: { scale: number; wal
       raf = requestAnimationFrame(draw); const c = ref.current?.getContext('2d'); if (!c) return;
       c.clearRect(0, 0, W, H); c.drawImage(base, 0, 0);
       const st = get().state, dot = (px: number, py: number, col: string) => { const x = Math.round((px - py + N) * 2) - X0, y = Math.round(px + py) - Y0; c.fillStyle = '#4a2c2a'; c.fillRect(x - 2, y - 2, 4, 4); c.fillStyle = col; c.fillRect(x - 1, y - 1, 2, 2); };
-      if (st) for (const id of NPC_IDS) if (met(st.bonds[id])) { const p = npcAt(id, now(), get().visit?.house ? st.objects : get().visit?.objects ?? st.objects); if (p.area === area && !p.inside) dot(p.x, p.y, npcColor(id)); }
+      if (st) for (const id of NPC_IDS) if (met(st.bonds[id])) { const mate = mateOf(st.player) === id, p = npcAt(id, now(), get().visit?.house ? st.objects : get().visit?.objects ?? st.objects, mate); if (p.area === area && !p.inside && !(mate && p.area === 'farm' && get().visit)) dot(p.x, p.y, npcColor(id)); }
       const near = area === get().area; for (const f of spots ?? []) if (!near || !peers.has(f.id)) dot(f.x, f.y, FRIEND);
       if (!near) return;
       const pals = get().social?.friends; for (const p of peers.values()) dot(p.x, p.y, pals?.some((f) => f.id === p.id) ? FRIEND : PEER);

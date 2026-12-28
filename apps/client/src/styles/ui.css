@@ -188,3 +188,10 @@ input:not([type='range']):not([type='checkbox']) { background: #fffaf0; border: 
 .smith { list-style: none; padding: 0; margin: 8px 0 0; } .smith li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 2px solid #e2cba2; } .smith li > div { display: grid; gap: 2px; min-width: 0; } .smith .then { display: flex; align-items: center; gap: 4px; } .cost { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; } .cost span { display: inline-flex; align-items: center; gap: 3px; } .cost .lack { color: #b8402f; }
 @media (max-width: 640px) { .smith li { grid-template-columns: auto 1fr; } .smith li > .btn { grid-column: 2; justify-self: start; } }
 @media (max-width: 820px) { .tools[style*='9'] .slot { min-width: 0; border-width: 4px; } .tools[style*='9'] .slot .icon { width: min(40px, 8vw); height: min(40px, 8vw); } }
+/* Herzszenen */
+.scene { position: fixed; inset: 0; z-index: 26; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; } .scene > div { background: #1d1430; color: #fff3dc; }
+.bar-top { height: 62px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 27px; animation: from-top 0.4s steps(8) both; } .bar-low { min-height: 210px; padding: 14px max(20px, calc(50vw - 460px)) 18px; display: flex; gap: 18px; animation: rise 0.4s steps(8) both; }
+.scene h2 { color: #ffd98a; font-size: 30px; margin: 0; } .scene .said { font-size: 27px; } .tells { font-style: normal; color: #cfc3e6; } .scene .x { position: absolute; right: 8px; top: 8px; } .scene .portrait .frame { margin: 9px; }
+@keyframes from-top { from { transform: translateY(-100%); } }
+.lovebox { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .hearts.many { flex-wrap: wrap; max-width: 260px; }
+@media (max-width: 820px) { .bar-top { height: 48px; font-size: 23px; } .bar-low { position: relative; min-height: 230px; padding: 10px 12px 12px; } .scene .said { font-size: 24px; } .talkbox .hearts { max-width: 96px; gap: 1px; } .talkbox .hearts .icon { width: 16px; height: 16px; } }

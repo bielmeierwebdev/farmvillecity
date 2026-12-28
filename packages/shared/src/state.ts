@@ -11,6 +11,7 @@ import type { Trip } from './boat';
 import { NEW_HOME, type Home } from './rooms';
 import type { CurioId, Played } from './plays';
 import type { Gnomes } from './gnomes';
+import type { Love } from './romance';
 import { NEW_TOOLS, type Tools } from './tools';
 
 export interface Plot { x: number; y: number; crop: CropId | null; /** wirksame Wachstumszeit bis `at` */ progress: number; at: number; wetUntil: number; /** Ein Sprenger gießt hier jeden Morgen */ spray?: boolean }
@@ -25,9 +26,10 @@ export interface Life {
   /** Geschichte: geschaffte Schritte je Kapitel */ story: Record<string, number>; /** geöffnete Briefe */ mail: string[]; /** Spieltag des letzten Korbs aus dem Glashaus */ basket: number; /** Handel mit den Bewohnern am laufenden Spieltag */ stall: { day: number; bought: NpcId[]; filled: NpcId[] };
   /** Gefundene Wichtel und der Spieltag, an dem sie zuletzt geholfen haben (-1: noch nie) */ gnomes: Gnomes;
   /** Stufe je Werkzeug */ tools: Tools; /** wie viele Landstücke schon verwildert sind */ wild: number; /** in den Gebieten Gehacktes und Aufgesammeltes mit dem Tag */ cut: Record<string, number>;
+  /** Paar, Verlobung oder Ehe */ love: Love | null;
   marks: number; fest: { key: string; counts: Counters; claimed: string[]; given: number };
 }
-export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, story: {}, mail: [], basket: -1, stall: { day: -1, bought: [], filled: [] }, gnomes: {}, tools: NEW_TOOLS, wild: 0, cut: {}, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
+export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, story: {}, mail: [], basket: -1, stall: { day: -1, bought: [], filled: [] }, gnomes: {}, tools: NEW_TOOLS, wild: 0, cut: {}, love: null, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
 export interface Player {
   id: string; name: string; avatar: Avatar; coins: number; gems: number; xp: number;
   stats: Counters; claimed: string[]; daily: { day: number; counts: Counters; claimed: string[] };
@@ -47,6 +49,7 @@ export interface Patch {
   /** Ergebnis beim Einholen der Angel */ caught?: { fish: FishId | null; why: 'ok' | 'early' | 'late' | 'full'; first?: boolean };
   /** Was beim Ausprobieren passiert ist */ played?: Played;
   /** Mitbringsel eines Farmbesuchs */ brought?: { item: ItemId; qty: number };
+  /** Dein Mensch hat heute auf der Farm geholfen */ helped?: NpcId;
 }
 export const key = (x: number, y: number) => `${x},${y}`;
 export function mergePatch(s: FarmState, p: Patch): FarmState {

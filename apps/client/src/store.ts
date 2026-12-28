@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Brush, GnomeId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, Paintwork, PhotoMeta, Social, Visit } from '@fl/shared';
+import type { Scene, Brush, GnomeId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, Paintwork, PhotoMeta, Social, Visit } from '@fl/shared';
 
 export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | 'axe' | 'pick' | /** Wände und Böden im Haus */ 'paint';
 export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | 'smithy' | null;
@@ -28,6 +28,7 @@ interface Store {
   /** Angel im Wasser: warten oder ziehen */ fishing: 'wait' | 'bite' | null;
   /** Dorfziel des laufenden Festes */ fest: FestState | null;
   /** Offenes Gespräch */ talk: NpcId | null;
+  /** Laufende Herzszene */ scene: Scene | null;
   social: Social | null; chat: ChatLine[]; /** Gruppe, Einladungen und eigene Anfragen */ group: GroupHome | null; /** Reiter in der Chatleiste */ chatTab: 'here' | 'group' | 'all'; /** Reiter in den Kontakten */ contacts: 'friends' | 'group' | 'folk';
   /** Private Nachrichten je Person, `thread` ist der offene Verlauf */ threads: Record<string, Message[]>; thread: string | null;
   /** Offene Spielerkarte */ card: string | null;
@@ -41,7 +42,7 @@ const saved = (() => { try { const s = JSON.parse(localStorage.getItem('fl_setti
 export const useStore = create<Store>(() => ({
   phase: 'connecting', online: false, state: null, offset: 0,
   tool: 'hand', seed: 'wheat', deco: null, selected: null, brush: 'one', breadth: {}, framing: false, picked: null, undo: 0,
-  gnome: null, panel: null, building: null, shopTab: 'seeds', marketTab: 'village', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, fishing: null, fest: null, talk: null, visit: null, social: null, chat: [], group: null, contacts: 'folk', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
+  gnome: null, panel: null, building: null, shopTab: 'seeds', marketTab: 'village', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, fishing: null, fest: null, talk: null, scene: null, visit: null, social: null, chat: [], group: null, contacts: 'folk', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
   settings: { volume: 0.5, zoom: Math.min(innerWidth, innerHeight) < 600 ? 1 : 2, grid: false, chat: false, ...saved },
 }));
 export const get = useStore.getState;

@@ -81,9 +81,9 @@ describe('Tagesabläufe', () => {
 describe('Freundschaft', () => {
   it('Kennenlernen zählt einmal, Gespräche einmal je Tag', () => {
     const t = out('ben'); let s = run(fresh(), { type: 'talk', npc: 'ben' }, t);
-    expect(s.player.stats.meet).toBe(1); expect(s.bonds.ben!.points).toBe(4);
-    s = run(s, { type: 'talk', npc: 'ben' }, t); expect(s.bonds.ben!.points).toBe(4); expect(s.player.stats.meet).toBe(1);
-    s = run(s, { type: 'talk', npc: 'ben' }, out('ben', 1)); expect(s.bonds.ben!.points).toBe(8);
+    expect(s.player.stats.meet).toBe(1); expect(s.bonds.ben!.points).toBe(6);
+    s = run(s, { type: 'talk', npc: 'ben' }, t); expect(s.bonds.ben!.points).toBe(6); expect(s.player.stats.meet).toBe(1);
+    s = run(s, { type: 'talk', npc: 'ben' }, out('ben', 1)); expect(s.bonds.ben!.points).toBe(12);
   });
   it('Geschenke: Geschmack, ein Mal täglich, nur was man hat, und sie bleiben in Erinnerung', () => {
     const t = out('finn'); let s = fresh();
@@ -91,7 +91,7 @@ describe('Freundschaft', () => {
     s = run(s, { type: 'talk', npc: 'finn' }, t);
     expect(() => run(s, { type: 'gift', npc: 'finn', item: 'corn' }, t)).toThrow(RuleError);
     s = run(s, { type: 'gift', npc: 'finn', item: 'carrot' }, t);
-    expect(s.inventory.carrot).toBe(19); expect(s.bonds.finn!.points).toBe(18); expect(s.bonds.finn!.memories['gift:carrot']).toMatchObject({ value: 'love', count: 1 });
+    expect(s.inventory.carrot).toBe(19); expect(s.bonds.finn!.points).toBe(24); expect(s.bonds.finn!.memories['gift:carrot']).toMatchObject({ value: 'love', count: 1 });
     expect(() => run(s, { type: 'gift', npc: 'finn', item: 'carrot' }, t)).toThrow('heute schon');
   });
   it('Antworten zählen nur einmal und nur, wenn das Thema dran ist', () => {
@@ -99,7 +99,7 @@ describe('Freundschaft', () => {
     expect(() => run(s, { type: 'answer', npc: 'martha', topic: 'martha_oma', option: 0 }, t)).toThrow(RuleError);
     expect(() => run(s, { type: 'answer', npc: 'martha', topic: 'martha_bread', option: 3 }, t)).toThrow(RuleError);
     s = run(s, { type: 'answer', npc: 'martha', topic: 'martha_bread', option: 2 }, t);
-    expect(s.bonds.martha!.points).toBe(11);
+    expect(s.bonds.martha!.points).toBe(13);
     expect(() => run(s, { type: 'answer', npc: 'martha', topic: 'martha_bread', option: 0 }, t)).toThrow(RuleError);
     expect(openTopic('martha', s.bonds.martha)).toBeNull();
   });
@@ -120,7 +120,7 @@ describe('Freundschaft', () => {
     const t = out('finn'), t2 = out('ben', 1); let s = run(fresh(), { type: 'talk', npc: 'finn' }, t);
     s = run(s, { type: 'favor', npc: 'finn', favor: 'finn1', step: 'accept' }, t);
     const p = applyAction(s, { type: 'talk', npc: 'ben' }, t2, () => 'x'); s = mergePatch(s, p);
-    expect(p.arrived).toEqual(['finn1']); expect(s.bonds.finn).toMatchObject({ favor: null, done: ['finn1'], points: 24 }); expect(s.player.coins).toBe(150);
+    expect(p.arrived).toEqual(['finn1']); expect(s.bonds.finn).toMatchObject({ favor: null, done: ['finn1'], points: 26 }); expect(s.player.coins).toBe(150);
     expect(applyAction(s, { type: 'talk', npc: 'ben' }, t2, () => 'x').arrived).toBeUndefined();
   });
   it('Inhalte sind vollständig: Aufträge erfüllbar, Begrüßungen ohne Platzhalter', () => {

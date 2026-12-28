@@ -11,6 +11,8 @@ export interface Events {
   /** In ein anderes Gebiet wechseln */ travel: Goto;
   /** Zu jemandem hingehen und ein Gespräch beginnen */ visit: NpcId;
   /** Zum Bauplatz der Geschichte laufen */ site: void;
+  /** Bewegung in einer Herzszene, null lässt alles, wie es ist */ act: { npc: AnimName | null; me: AnimName | null };
+  /** Herzen steigen auf */ hearts: void;
   npcMood: { npc: NpcId; face: Face; ms: number };
   /** Eigene Position sofort melden */ flush: void;
   /** Verbindung steht wieder: Gebiet neu betreten */ rejoin: void;

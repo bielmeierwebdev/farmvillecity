@@ -1,22 +1,20 @@
-import type { Face } from './avatar';
 import { heartsOf, met, NO_BOND, type Bond } from './bonds';
 import { hash } from './config';
 import { itemName } from './goods';
+import { l, o, type Line, type Option } from './lines';
+import { LOVE, loveOf, mateOf } from './romance';
+import { sceneDef } from './scenes';
 import { isBirthday, isPartyDay, NPC_IDS, NPCS, PARTY_END, PARTY_START, type NpcId } from './npcs';
 import { chapterDone, CHAPTERS } from './story';
 import type { Player } from './state';
 import { gameTime, weatherOf, type Weather } from './time';
 
-export interface Line { face: Face; text: string }
-export interface Option { text: string; points: number; reply: Line; /** spätere Erinnerung an diese Antwort */ recall: string }
 export interface Topic { id: string; hearts: number; lines: Line[]; options: Option[] }
 interface Voice {
-  first: Line[]; /** Begrüßung für 0-1, 2-3 und 4-5 Herzen */ hello: [Line, Line, Line]; again: Line; weather: Record<Weather, Line>; party: Line;
+  first: Line[]; /** Begrüßung für 0-1, 2-3 und ab 4 Herzen */ hello: [Line, Line, Line]; again: Line; weather: Record<Weather, Line>; party: Line;
   chat: Line[]; close: Line[]; topics: Topic[]; bye: Line; offer: string;
   gift: Record<'love' | 'like' | 'neutral' | 'dislike' | 'birthday' | 'full', Line>; recallGift: Line; recallFavor: Line; birthday: Line;
 }
-const l = (face: Face, text: string): Line => ({ face, text });
-const o = (text: string, points: number, face: Face, reply: string, recall: string): Option => ({ text, points, reply: l(face, reply), recall });
 
 export const VOICES: Record<NpcId, Voice> = {
   martha: {
@@ -122,7 +120,7 @@ export const VOICES: Record<NpcId, Voice> = {
     recallGift: l('smile', '{item} von dir, das war ein Fest! Für mich und elf andere.'), recallFavor: l('smile', 'Weißt du noch, „{favor}“? Da hast du wirklich jemandem geholfen.'), birthday: l('laugh', 'Ich habe heute Geburtstag! Der Papagei hat gesungen. Das falsche Lied, aber laut!'),
   },
 };
-export interface TalkContext { id: NpcId; bond?: Bond; name: string; now: number }
+export interface TalkContext { id: NpcId; bond?: Bond; name: string; now: number; /** für Paare und Gäste der Hochzeit */ player?: Player }
 export function fill(line: Line, name: string, item = '', favor = ''): Line { return { face: line.face, text: line.text.replaceAll('{name}', name).replaceAll('{item}', item).replaceAll('{favor}', favor) }; }
 
 /** Offenes Gesprächsthema, das bei dieser Freundschaft zur Sprache kommt. */
@@ -131,22 +129,27 @@ export function openTopic(id: NpcId, bond: Bond | undefined): Topic | null {
   return VOICES[id].topics.find((t) => h >= t.hearts && !b.memories[`choice:${t.id}`]) ?? null;
 }
 /** Begrüßung: kennt Wetter, Feste, Geburtstage und gemeinsame Erinnerungen. `favorName` liefert den Titel eines Auftrags. */
-export function greeting({ id, bond, name, now }: TalkContext, favorName: (id: string) => string): Line[] {
+export function greeting({ id, bond, name, now, player }: TalkContext, favorName: (id: string) => string): Line[] {
   const v = VOICES[id], g = gameTime(now), b = bond ?? NO_BOND, h = heartsOf(b.points), say = (x: Line, item = '', favor = '') => [fill(x, name, item, favor)];
   if (!met(bond)) return v.first.map((x) => fill(x, name));
   if (b.talkDay === g.dayIndex) return say(v.again);
   if (isBirthday(id, now)) return say(v.birthday);
+  const love = player && loveOf(player), dear = love?.npc === id && LOVE[id][love.stage === 'married' ? 'married' : 'dating'];
+  if (dear && hash(g.dayIndex, 77) < 0.75) return say(dear[g.dayIndex % dear.length]);
+  if (player && love?.stage === 'married' && !dear && g.dayIndex - love.since < 6) return say(gossipOf(id, player)!);
   if (isPartyDay(g.dayIndex) && g.clock >= PARTY_START && g.clock < PARTY_END) return say(v.party);
   const mem = Object.values(b.memories), gift = mem.filter((m) => m.kind === 'gift' && ['love', 'like'].includes(m.value)).sort((x, y) => y.at - x.at)[0], favor = mem.filter((m) => m.kind === 'favor').sort((x, y) => y.at - x.at)[0], hello = say(v.hello[Math.floor(Math.min(h, 5) / 2)]);
   const pool: Line[][] = [hello, [...hello, v.weather[weatherOf(g.dayIndex)]], say(v.weather[weatherOf(g.dayIndex)])];
   if (gift) pool.push(say(v.recallGift, itemName(gift.ref)));
   if (favor) pool.push(say(v.recallFavor, '', favorName(favor.ref)));
-  for (const m of mem) if (m.kind === 'choice') { const opt = v.topics.find((t) => t.id === m.ref)?.options[Number(m.value)]; if (opt) pool.push([l('smile', opt.recall)]); }
+  for (const m of mem) if (m.kind === 'choice') { const opt = v.topics.find((t) => t.id === m.ref)?.options[Number(m.value)]; if (opt) pool.push([l('smile', opt.recall)]); } else if (m.kind === 'scene') { const opt = sceneDef(m.ref)?.options[Number(m.value)]; if (opt) pool.push([l('smile', opt.recall)]); }
   return pool[Math.floor(hash(g.dayIndex, NPC_IDS.indexOf(id), 9) * pool.length)];
 }
+/** Was jemand über deine Hochzeit sagt */
+function gossipOf(id: NpcId, player: Player): Line | null { const m = mateOf(player); return m && m !== id ? { ...LOVE[id].gossip, text: LOVE[id].gossip.text.replaceAll('{mate}', NPCS[m].name) } : null; }
 /** Plauderei ohne Folgen. `n` zählt mit, damit sich nichts sofort wiederholt. */
 export function smallTalk({ id, bond, name, now }: TalkContext, n: number, player?: Player): Line {
-  const v = VOICES[id], h = heartsOf(bond?.points ?? 0), pool = [...(player ? CHAPTERS.filter((c) => chapterDone(player, c)).map((c) => c.chat[id]) : []), ...v.chat, ...v.close.slice(0, h >= 4 ? 2 : h >= 2 ? 1 : 0)];
+  const v = VOICES[id], h = heartsOf(bond?.points ?? 0), pool = [...(player ? CHAPTERS.filter((c) => chapterDone(player, c)).map((c) => c.chat[id]) : []), ...(player && loveOf(player)?.npc === id ? LOVE[id][mateOf(player) === id ? 'married' : 'dating'] : []), ...(player && gossipOf(id, player) ? [gossipOf(id, player)!] : []), ...v.chat, ...v.close.slice(0, h >= 4 ? 2 : h >= 2 ? 1 : 0)];
   return fill(pool[(gameTime(now).dayIndex * 2 + n) % pool.length], name);
 }
 export const npcName = (id: NpcId) => NPCS[id].name;

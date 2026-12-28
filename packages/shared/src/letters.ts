@@ -3,11 +3,12 @@ import { hash, levelOf } from './config';
 import { GNOME_IDS } from './gnomes';
 import { festAt } from './fests';
 import { itemName } from './goods';
+import { FRIEND_HEARTS, loveOf, mateOf, weddingReady } from './romance';
 import { houseLevel } from './estate';
 import { NPC_IDS, NPCS, isBirthday, type NpcId } from './npcs';
 import type { FarmState } from './state';
 import { chapterDone, CHAPTERS, storyOf } from './story';
-import { DAY_MS, dayIndexOf, gameTime } from './time';
+import { DAY_MS, dayIndexOf, dayStart, gameTime, SEASON_NAMES } from './time';
 
 /** Post aus dem Dorf. Briefe entstehen aus dem Spielstand, gespeichert wird nur, welche schon geöffnet sind. */
 export interface Letter { id: string; from: NpcId; title: string; text: string; coins?: number; gems?: number; items?: Record<string, number> }
@@ -38,6 +39,8 @@ const RULES: Rule[] = [
   { id: 'animal1', from: 'emma', title: 'Nachwuchs auf dem Hof!', text: 'Finn sagt, bei dir gackert, blökt oder muht jetzt etwas! Ich komme jeden Tag gegen zehn vorbei. Nicht, weil ich muss.', items: { feed: 6 }, when: (s) => Object.keys(s.animals).length > 0 },
   { id: 'harvest1', from: 'martha', title: 'Das ganze Dorf redet', text: 'Hundert Ernten! Ich habe es an die Tafel geschrieben, gleich neben die Brezeln. Weiter so, Schatz!', coins: 100, when: stat('harvest', 100) },
   { id: 'craft1', from: 'oskar', title: 'Von Handwerk zu Handwerk', text: 'Ich habe etwas gegessen, das du selbst gemacht hast. Zwei Portionen. Ehrliche Arbeit schmeckt man.', items: { wood: 6 }, when: stat('craft', 10) },
+  { id: 'bouquet', from: 'martha', title: 'Unter uns', text: 'Ich habe Augen im Kopf, Schatz. Da ist jemand im Dorf, der dich besonders gern hat. Hier in Sonnental schenkt man dann einen Blumenstrauß. Im Hofladen binden sie dir einen aus fünf Sonnenblumen. Mehr sage ich nicht. Ich backe nur schon mal.', items: { sunflower: 3 }, when: (s) => NPC_IDS.some((n) => near(n, FRIEND_HEARTS)(s)) },
+  { id: 'pair', from: 'oskar', title: 'Nur so, ganz allgemein', text: 'Falls mal jemand einen Ring braucht: Ich kann auch klein und fein. Ich frage nicht, für wen. Zehn Erz und ein paar Münzen. Und ein Haus für zwei wäre auch nicht schlecht, sagt Clara. Ganz allgemein!', when: (s) => !!loveOf(s.player) && NPC_IDS.some((n) => near(n, 9)(s)) },
   { id: 'house1', from: 'clara', title: 'Bauabnahme', text: 'Deine Veranda ist genehmigt. Eigentlich hättest du vorher fragen müssen. Ich habe das Datum auf dem Formular einfach etwas großzügig gelesen.', coins: 100, when: (s) => houseLevel(s.objects) > 0 },
 ];
 /** Grüße zwischendurch. Alle drei Spieltage schreibt jemand, den man schon kennt. */
@@ -55,6 +58,9 @@ export function lettersFor(s: FarmState, now: number): Letter[] {
   const day = dayIndexOf(now), out: Letter[] = [], fest = festAt(now), pals = NPC_IDS.filter((n) => met(s.bonds[n]));
   for (const n of pals) if (isBirthday(n, now + DAY_MS)) out.push({ id: `bday:${n}:${gameTime(now + DAY_MS).year}`, from: n === 'finn' ? 'clara' : 'finn', title: `Morgen hat ${NPCS[n].name} Geburtstag`, text: `Nur damit du es weißt: Morgen wird gefeiert! Ein kleiner Tipp: ${itemName(NPCS[n].love[0])} kommt bei ${NPCS[n].name} immer gut an.` });
   if (fest) out.push({ id: `fest:${fest.key}`, from: 'clara', title: `Einladung: ${fest.def.name}`, text: `${fest.def.text} Alle geben etwas für das Dorfziel, wir haben schon angefangen. Mit dir schaffen wir es ganz bestimmt! Die Festwiese liegt südlich vom Dorf.` });
+  const love = loveOf(s.player), them = love && NPCS[love.npc].name, host: NpcId = love?.npc === 'clara' ? 'martha' : 'clara';
+  if (love?.stage === 'engaged') out.push(weddingReady(s.player, now) ? { id: `wed:${love.wedding}`, from: host, title: 'HEUTE!', text: `Der Platz ist geschmückt, der Kuchen steht, und ${them} ist schon dreimal um den Brunnen gelaufen. Komm zwischen 9 und 20 Uhr auf den Dorfplatz. Wir fangen nicht ohne dich an!` } : { id: `plan:${love.wedding}`, from: host, title: 'Eure Hochzeit', text: `Ihr heiratet! Wir bereiten alles vor, du musst nur kommen. Ab dem ${gameTime(dayStart(love.wedding)).day}. ${SEASON_NAMES[gameTime(dayStart(love.wedding)).season]} ist der Dorfplatz zwischen 9 und 20 Uhr für euch bereit.` });
+  if (mateOf(s.player)) out.push({ id: `wedded:${love!.since}`, from: love!.npc === 'finn' ? 'emma' : 'finn', title: 'Glückwunschpost!', text: `Das ganze Dorf hat für dich und ${them} zusammengelegt. ${them} wohnt jetzt bei dir auf der Farm. Morgens und abends seid ihr zusammen, und tagsüber geht die Arbeit im Dorf weiter. Alles Liebe von uns allen!`, coins: 500, items: { plum_cake: 1 } });
   const slot = Math.floor(day / EVERY), first = Math.floor(dayIndexOf(s.player.createdAt) / EVERY);
   // Solange der Gruß nicht geöffnet ist, bleibt auch der vorige noch liegen
   if (pals.length) for (const k of [slot, slot - 1]) if (k > first) { const from = pals[Math.floor(hash(k, 41) * pals.length)], [title, text, items] = NOTES[from][Math.floor(hash(k, 42) * 2)]; out.push({ id: `day:${k}`, from, title, text, items }); }

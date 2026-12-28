@@ -1,5 +1,5 @@
 import {
-  chopAt, gnomeDef, gnomeSpot, arrival, key, objectDef, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP,
+  indoors, mateOf, sceneDef, weddingScene, chopAt, gnomeDef, gnomeSpot, arrival, key, objectDef, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP,
   type Action, type Animal, type Bite, type Job, type Area, type Avatar, type Body, type ChatLine, type Entered, type FarmObject, type Move, type NpcId, type Occupancy, type Patch, type Peer, type Plot, type Whereabouts, type PublicArea, type SharedArea, type Home,
 } from '@fl/shared';
 
@@ -9,7 +9,7 @@ const isHouse = (t: unknown): t is House => typeof t === 'object' && !!t && 'hom
 const ROOMY = new Set<Action['type']>(['furnish', 'arrange', 'stow', 'sellFurniture', 'toggle', 'wallpaper', 'flooring', 'addRoom', 'rest']);
 interface Room { key: string; area: Area; farm: Farm | null; house: House | null; occ: Occupancy; members: Map<string, Who>; lines: ChatLine[]; /** Ende der Bootsfahrt */ until?: number }
 /** Fahrt auf dem Kutter von `sea` */ export interface Cruise { sea: string; until: number }
-export interface Who { id: string; name: string; avatar: Avatar; level: number; room: Room; body: Body; dirty: boolean; fixedAt: number; friends: Set<string>; walls: Set<string>; talk: { npc: NpcId; x: number; y: number; at: number } | null; /** Standort beim Auswerfen der Angel */ line: { x: number; y: number; /** gesetzt, bis der Biss gemeldet ist */ bite?: Bite } | null; said: string[] }
+export interface Who { id: string; name: string; avatar: Avatar; level: number; /** Mit wem man verheiratet ist */ mate: NpcId | null; room: Room; body: Body; dirty: boolean; fixedAt: number; friends: Set<string>; walls: Set<string>; talk: { npc: NpcId; x: number; y: number; at: number } | null; /** Standort beim Auswerfen der Angel */ line: { x: number; y: number; /** gesetzt, bis der Biss gemeldet ist */ bite?: Bite } | null; said: string[] }
 export interface Out {
   toRoom(key: string, ev: 'world:join' | 'world:leave' | 'world:moves' | 'world:farm' | 'world:look' | 'world:house' | 'world:play', data: unknown, except?: string): void;
   /** Meldet einer Person, dass gerade etwas anbeißt. */ bite(id: string, ms: number): void;
@@ -45,7 +45,7 @@ export class World {
     return r;
   }
   /** Setzt jemanden auf eine Farm oder in ein gemeinsames Gebiet. */
-  enter(p: Pick<Who, 'id' | 'name' | 'avatar' | 'level' | 'friends' | 'walls'>, to: Farm | House | PublicArea | Cruise, now: number, o: { back?: boolean; door?: boolean } = {}): { who: Who; left: string | null; result: Entered } {
+  enter(p: Pick<Who, 'id' | 'name' | 'avatar' | 'level' | 'mate' | 'friends' | 'walls'>, to: Farm | House | PublicArea | Cruise, now: number, o: { back?: boolean; door?: boolean } = {}): { who: Who; left: string | null; result: Entered } {
     const old = this.people.get(p.id), park = this.parked.get(p.id);
     const cruise = typeof to === 'object' && 'sea' in to ? to : null, house = isHouse(to) ? to : null, farm = typeof to === 'object' && 'plots' in to ? to : null, area: Area = typeof to === 'string' ? to : cruise ? 'sea' : house ? 'house' : 'farm', own = house ? `house:${house.id}` : farm ? `farm:${farm.id}` : cruise ? `sea:${cruise.sea}` : null;
     let room: Room, body: Body | null = null;
@@ -137,20 +137,23 @@ export class World {
     if (a.type === 'expand' && !home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
     if (a.type === 'cut') { if (!home) throw new RuleError('Das geht nur auf deiner eigenen Farm.'); this.beside(w, w.room.farm!.objects[a.id]); }
     if (a.type === 'chop') { if (a.area !== w.room.area || (a.area === 'farm' && !home)) throw new RuleError(a.area === 'farm' ? 'Das geht nur auf deiner eigenen Farm.' : 'Dafür stehst du zu weit weg.'); this.beside(w, a.area === 'farm' ? w.room.farm!.objects[a.id] : chopAt(a.area, a.id, now)?.o); }
-    if ((a.type === 'upgradeTool' || a.type === 'forge') && !(w.talk?.npc === 'oskar' && dist(w.talk.x, w.talk.y) < 1.5)) { if (w.room.area !== 'village') throw new RuleError('Das macht Oskar in der Schmiede im Dorf.'); this.beside(w, Object.values(MAPS.village).find((o) => o.kind === 'smithy')); }
+    if ((a.type === 'upgradeTool' || a.type === 'forge' || (a.type === 'keepsake' && a.kind === 'ring')) && !(w.talk?.npc === 'oskar' && dist(w.talk.x, w.talk.y) < 1.5)) { if (w.room.area !== 'village') throw new RuleError('Das macht Oskar in der Schmiede im Dorf.'); this.beside(w, Object.values(MAPS.village).find((o) => o.kind === 'smithy')); }
     if (a.type === 'gather') { const n = GATHER.get(a.node); if (!n || n.area !== w.room.area || dist(n.x + 0.5, n.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
     if (a.type === 'cast') { if (a.area !== w.room.area || dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('So weit reicht deine Angel nicht.'); w.line = { x: w.body.x, y: w.body.y }; }
     if (a.type === 'sail') this.atBoat(id);
     if (a.type === 'reel') { if (!w.line || dist(w.line.x, w.line.y) > 1) throw new RuleError('Deine Angel ist nicht im Wasser.'); w.line = null; }
     if (a.type === 'talk') {
-      const farm = w.room.farm?.objects ?? MAPS.village, last = w.talk;
+      const mine = w.mate === a.npc, farm = w.room.farm?.objects ?? MAPS.village, last = w.talk;
       let near = !!last && last.npc === a.npc && now - last.at < 60_000 && dist(last.x, last.y) < TALK_REACH;
       // Die Person kann beim Ansprechen schon ein Stück weitergegangen sein
-      for (let back = 0; !near && back <= 120_000; back += 4000) { const p = npcAt(a.npc, now - back, farm); near = p.area === w.room.area && dist(p.x, p.y) < TALK_REACH; }
+      for (let back = 0; !near && back <= 120_000; back += 4000) { const p = npcAt(a.npc, now - back, farm, mine); near = indoors(p) ? w.room.house?.id === id : p.area === w.room.area && !(mine && p.area === 'farm' && !home) && dist(p.x, p.y) < TALK_REACH; }
       if (!near) throw new RuleError('Dafür stehst du zu weit weg.');
       w.talk = { npc: a.npc, x: w.body.x, y: w.body.y, at: now };
     }
-    if (a.type === 'answer' || a.type === 'gift' || a.type === 'favor' || a.type === 'checkup' || (a.type === 'story' && a.npc)) {
+    if (a.type === 'scene' || a.type === 'wed') {
+      const e = a.type === 'wed' ? weddingScene(w.mate ?? 'martha') : sceneDef(a.id); if (!e || e.area !== w.room.area || dist(e.me.x + 0.5, e.me.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.');
+    }
+    if (a.type === 'answer' || a.type === 'court' || a.type === 'propose' || a.type === 'gift' || a.type === 'favor' || a.type === 'checkup' || (a.type === 'story' && a.npc)) {
       if (!w.talk || w.talk.npc !== a.npc || dist(w.talk.x, w.talk.y) > 1.5) throw new RuleError('Sprich die Person zuerst an.');
       w.talk.at = now;
     }
@@ -187,6 +190,7 @@ export class World {
       hr.house = { ...h, objects: merge(h.objects, p.furniture), home: home ?? h.home }; hr.occ = houseOcc(hr.house.objects, homeMask(hr.house.home));
       this.out.toRoom(hr.key, 'world:house', { furniture: hr.house.objects, home: hr.house.home }, id);
     }
+    if (w && p.player) w.mate = mateOf(p.player);
     if (w && p.player && (w.level !== level || JSON.stringify(w.avatar) !== JSON.stringify(p.player.avatar))) { w.level = level; w.avatar = p.player.avatar; this.out.toRoom(w.room.key, 'world:look', { id, avatar: w.avatar, level }, id); }
   }
   /** Zeile für den Gruppenchat. Verteilt wird sie erst, wenn sie gespeichert ist. */

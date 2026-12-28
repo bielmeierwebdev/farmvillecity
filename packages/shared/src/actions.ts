@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { AvatarSchema } from './avatar';
-import { favorOf, hasItems, heartReward, heartsOf, met, NO_BOND, remember, TALK_POINTS, TASTE_POINTS, tasteOf, type Bond } from './bonds';
+import { KEEPSAKE_IDS, KEEPSAKES, MATE_HELP, mateOf, PART_HEARTS, pointCap, WED_AFTER, weddingReady, whyNotCourt, whyNotPropose } from './romance';
+import { nextScene, sceneDef, sceneLate, WEDDING_FROM, WEDDING_TO } from './scenes';
+import { HEARTS, favorOf, hasItems, heartReward, heartsOf, met, NO_BOND, remember, TALK_POINTS, TASTE_POINTS, tasteOf, type Bond } from './bonds';
 import { favorDef, type FavorDef } from './favors';
 import { canTalk, isBirthday, NPC_IDS, npcAt, NPCS, type NpcId } from './npcs';
 import { BRINGS, stallWares, WISH_POINTS, WISH_XP, wishesOf } from './neighbors';
@@ -68,6 +70,9 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('answer'), npc: z.enum(NPC_IDS), topic: id, option: rot }),
   z.object({ type: z.literal('gift'), npc: z.enum(NPC_IDS), item: z.enum(ITEM_IDS) }),
   z.object({ type: z.literal('favor'), npc: z.enum(NPC_IDS), favor: id, step: z.enum(['accept', 'deliver']) }),
+  /** Herzszene erleben. Die Antwort zählt für die Freundschaft. */ z.object({ type: z.literal('scene'), id: z.string().max(40), option: rot }),
+  /** Strauß binden oder Ring schmieden lassen */ z.object({ type: z.literal('keepsake'), kind: z.enum(KEEPSAKE_IDS) }),
+  /** Strauß überreichen, Antrag machen, heiraten, sich trennen */ z.object({ type: z.literal('court'), npc: z.enum(NPC_IDS) }), z.object({ type: z.literal('propose'), npc: z.enum(NPC_IDS) }), z.object({ type: z.literal('wed') }), z.object({ type: z.literal('part') }),
   /** Emma untersucht alle Tiere auf der Farm */ z.object({ type: z.literal('checkup'), npc: z.literal('emma') }),
   z.object({ type: z.literal('buyFeed'), qty }),
   z.object({ type: z.literal('upgradeStore') }),
@@ -140,17 +145,18 @@ function chain(s: FarmState, first: Patch, list: Action[], now: number, newId: (
 export function applyAction(s: FarmState, a: Action, now: number, newId: () => string): Patch { return respray(s, perform(s, a, now, newId), now); }
 function perform(s: FarmState, a: Action, now: number, newId: () => string): Patch {
   const player = { ...s.player };
-  const patch: Required<Omit<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought'>> & Pick<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
+  const patch: Required<Omit<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought' | 'helped'>> & Pick<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought' | 'helped'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
   const have = (i: string) => patch.inventory[i] ?? s.inventory[i] ?? 0;
   const add = (i: string, n: number) => { patch.inventory[i] = have(i) + n; };
   const level = levelOf(player.xp), today = dayIndexOf(now);
   const bond = (n: NpcId): Bond => patch.bonds[n] ?? s.bonds[n] ?? NO_BOND;
   /** Speichert eine Beziehung und vergibt beim Erreichen eines Herzens das Dankeschön. */
   const befriend = (n: NpcId, b: Bond, points: number) => {
-    const before = heartsOf(b.points), next = { ...b, points: b.points + points }, hearts = heartsOf(next.points);
+    const before = heartsOf(b.points), next = { ...b, points: Math.max(b.points, Math.min(b.points + points, pointCap(player, n))) }, hearts = heartsOf(next.points), had = Number(b.memories['love:part']?.value ?? 0);
     patch.bonds[n] = next;
-    if (points) patch.gains.push({ npc: n, points });
-    for (let h = before + 1; h <= hearts; h++) {
+    if (next.points > b.points) patch.gains.push({ npc: n, points: next.points - b.points });
+    // Nach einer Trennung gibt es das Dankeschön für alte Herzen nicht noch einmal
+    for (let h = Math.max(before, had) + 1; h <= hearts; h++) {
       const reward = heartReward(h, level);
       player.coins += reward.coins ?? 0; player.gems += reward.gems ?? 0;
       for (const [i, q] of Object.entries(reward.items ?? {})) add(i, q);
@@ -185,7 +191,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
   const outdoors = (kind: ObjectKind, n: number) => { const def = objectDef(kind); need(kind !== 'lawn', 'Wiese wächst von selbst.'); need(def.category !== 'wild', 'Das wächst von ganz allein.'); need(def.category !== 'building' || isLoose(kind), 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.'); need(!def.max || n < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`); };
   /** Bearbeitete Kacheln. Größer als die Werkzeugstufe geht es nicht. */
   const cells = (e: { x: number; y: number; size?: number }, t: ToolId) => { const n = e.size ?? 1; need(n <= sizeOf(player, t), `Dafür brauchst du eine bessere ${TOOLS[t].name}.`); return reachCells(e.x, e.y, n); };
-  const near = (n: NpcId) => need(canTalk(n, now, s.objects), `${NPCS[n].name} ist gerade nicht zu sprechen.`);
+  const near = (n: NpcId) => need(canTalk(n, now, s.objects, mateOf(player) === n), `${NPCS[n].name} ist gerade nicht zu sprechen.`);
   const finish = (f: FavorDef) => {
     const b = bond(f.npc);
     player.coins += f.coins ?? 0; player.gems += f.gems ?? 0; player.xp += f.xp;
@@ -384,7 +390,49 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       const done = NPC_IDS.flatMap((n) => { const f = s.bonds[n]?.favor, def = f ? favorDef(f) : undefined; return def?.visit === a.npc ? [def] : []; });
       done.forEach(finish);
       if (done.length) patch.arrived = done.map((f) => f.id);
-      const gift = BRINGS[a.npc]; if (gift && fresh && npcAt(a.npc, now, s.objects).area === 'farm' && room() >= gift[1]) { add(gift[0], gift[1]); patch.brought = { item: gift[0], qty: gift[1] }; patch.gains.push({ item: gift[0], qty: gift[1] }); }
+      const wed = mateOf(player) === a.npc, gift = BRINGS[a.npc]; if (!wed && gift && fresh && npcAt(a.npc, now, s.objects).area === 'farm' && room() >= gift[1]) { add(gift[0], gift[1]); patch.brought = { item: gift[0], qty: gift[1] }; patch.gains.push({ item: gift[0], qty: gift[1] }); }
+      if (wed && player.life.love!.helped !== today && npcAt(a.npc, now, s.objects, true).area === 'farm') {
+        const { items = {}, coins = 0, job } = MATE_HELP[a.npc], size = Object.values(items).reduce((n, q) => n + q!, 0); if (size > room()) break;
+        player.life = { ...player.life, love: { ...player.life.love!, helped: today } }; patch.helped = a.npc;
+        player.coins += coins; if (coins) patch.gains.push({ coins }); for (const [i, q] of Object.entries(items)) { add(i, q!); patch.gains.push({ item: i, qty: q }); }
+        if (job) return { ...chain(s, patch, job === 'water' ? Object.values(s.plots).filter((p) => p.crop && !isRipe(p, now)).map((p) => ({ type: 'water', x: p.x, y: p.y })) : [...new Set(Object.values(s.animals).map((e) => e.home))].map((home) => ({ type: 'brush', home })), now, newId).patch, helped: a.npc };
+      }
+      break;
+    }
+    case 'scene': {
+      const e = sceneDef(a.id), choice = e?.options[a.option]; need(e && choice, 'Das ist gerade nicht dran.');
+      need(nextScene(s, e.npc)?.id === e.id, 'Das habt ihr schon erlebt, oder es ist noch zu früh dafür.'); need(sceneLate(e, now), `${NPCS[e.npc].name} ist gerade nicht dort.`);
+      befriend(e.npc, remember(bond(e.npc), 'scene', e.id, now, String(a.option)), choice.points); player.xp += 15; patch.gains.push({ xp: 15 });
+      break;
+    }
+    case 'keepsake': {
+      const def = KEEPSAKES[a.kind]; need(have(a.kind) < 1, `${def.name}: Einer reicht. Du hast schon einen in der Tasche.`); need(player.coins >= def.coins, 'Dafür reichen deine Münzen nicht.');
+      for (const [i, q] of Object.entries(def.items)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
+      player.coins -= def.coins; add(a.kind, 1);
+      break;
+    }
+    case 'court': {
+      near(a.npc); const why = whyNotCourt(s, a.npc); need(!why, why ?? '');
+      add('bouquet', -1); player.life = { ...player.life, love: { npc: a.npc, stage: 'dating', since: today, wedding: 0, helped: -1 } };
+      befriend(a.npc, remember(bond(a.npc), 'love', 'dating', now), 20);
+      break;
+    }
+    case 'propose': {
+      near(a.npc); const why = whyNotPropose(s, a.npc); need(!why, why ?? '');
+      add('ring', -1); player.life = { ...player.life, love: { ...player.life.love!, stage: 'engaged', since: today, wedding: today + WED_AFTER } };
+      befriend(a.npc, remember(bond(a.npc), 'love', 'engaged', now), 0);
+      break;
+    }
+    case 'wed': {
+      need(weddingReady(player, now), 'Eure Hochzeit ist noch nicht dran.'); need(sceneLate({ from: WEDDING_FROM, to: WEDDING_TO }, now), `Geheiratet wird zwischen ${WEDDING_FROM} und ${WEDDING_TO} Uhr.`);
+      const love = player.life.love!; player.life = { ...player.life, love: { ...love, stage: 'married', since: today, helped: today } }; player.gems += 15; player.xp += 200; patch.gains.push({ gems: 15, xp: 200 });
+      befriend(love.npc, remember(bond(love.npc), 'love', 'wedding', now), 0);
+      for (const n of NPC_IDS) if (n !== love.npc && met(bond(n))) befriend(n, bond(n), 10);
+      break;
+    }
+    case 'part': {
+      const love = player.life.love; need(love, 'Du bist gerade in keiner Beziehung.'); const b = bond(love.npc), top = Math.max(heartsOf(b.points), Number(b.memories['love:part']?.value ?? 0));
+      player.life = { ...player.life, love: null }; patch.bonds[love.npc] = { ...remember(b, 'love', 'part', now, String(top)), points: Math.min(b.points, HEARTS[PART_HEARTS - 1]) };
       break;
     }
     case 'answer': {

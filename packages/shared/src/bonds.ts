@@ -3,19 +3,19 @@ import type { ItemId } from './goods';
 import { FAVORS, favorDef, type FavorDef } from './favors';
 import { NPC_IDS, NPCS, type NpcId } from './npcs';
 
-export type MemoryKind = 'met' | 'gift' | 'favor' | 'choice' | 'birthday';
+export type MemoryKind = 'met' | 'gift' | 'favor' | 'choice' | 'birthday' | /** gemeinsam erlebte Szene */ 'scene' | /** Paar, Hochzeit, Trennung */ 'love';
 /** Was sich jemand über dich merkt. `ref` benennt die Sache, `value` die Einzelheit. */
 export interface Memory { kind: MemoryKind; ref: string; value: string; count: number; at: number }
 export interface Bond { points: number; /** Spieltag des letzten Gesprächs / Geschenks */ talkDay: number; giftDay: number; favor: string | null; done: string[]; memories: Record<string, Memory> }
 export type Bonds = Partial<Record<NpcId, Bond>>;
 export const NO_BOND: Bond = { points: 0, talkDay: -1, giftDay: -1, favor: null, done: [], memories: {} };
 
-/** Punkte, ab denen es 1 bis 5 Herzen gibt. */
-export const HEARTS = [20, 60, 130, 230, 360];
+/** Punkte, ab denen es 1 bis 10 Herzen gibt. Die letzten zwei gibt es nur als Paar. */
+export const HEARTS = [20, 60, 130, 230, 360, 480, 610, 750, 900, 1060];
 export const heartsOf = (points: number) => HEARTS.filter((p) => points >= p).length;
-export const BOND_NAMES = ['Neu im Dorf', 'Bekannt', 'Vertraut', 'Befreundet', 'Eng befreundet', 'Wie Familie'];
-export const TALK_POINTS = 4;
-export const TASTE_POINTS = { love: 14, like: 9, neutral: 5, dislike: 1 } as const;
+export const BOND_NAMES = ['Neu im Dorf', 'Bekannt', 'Vertraut', 'Befreundet', 'Gute Freunde', 'Eng befreundet', 'Unzertrennlich', 'Beste Freunde', 'Wie Familie', 'Verliebt', 'Ein Herz und eine Seele'];
+export const TALK_POINTS = 6;
+export const TASTE_POINTS = { love: 18, like: 12, neutral: 5, dislike: 1 } as const;
 export type Taste = keyof typeof TASTE_POINTS;
 export function tasteOf(id: NpcId, item: ItemId): Taste { const n = NPCS[id]; return n.love.includes(item) ? 'love' : n.like.includes(item) ? 'like' : n.dislike.includes(item) || item === 'feed' ? 'dislike' : 'neutral'; }
 
@@ -23,7 +23,7 @@ export interface Reward { coins?: number; gems?: number; items?: Record<string, 
 /** Dankeschön beim Erreichen eines Herzens. Saatgut richtet sich nach deiner Stufe. */
 export function heartReward(hearts: number, level: number): Reward {
   const best = CROP_IDS.filter((c) => CROPS[c].level <= level).at(-1)!;
-  return [{}, { items: { [seedId(best)]: 5 } }, { coins: 80 }, { gems: 2 }, { coins: 250, items: { [seedId(best)]: 10 } }, { gems: 6 }][hearts] ?? {};
+  return [{}, { items: { [seedId(best)]: 5 } }, { coins: 80 }, { gems: 2 }, { coins: 250, items: { [seedId(best)]: 10 } }, { gems: 6 }, { coins: 400 }, { gems: 4, items: { [seedId(best)]: 10 } }, { coins: 700, gems: 4 }, { gems: 8 }, { coins: 1500, gems: 10 }][hearts] ?? {};
 }
 export function remember(b: Bond, kind: MemoryKind, ref: string, now: number, value = ''): Bond {
   const k = `${kind}:${ref}`, old = b.memories[k];

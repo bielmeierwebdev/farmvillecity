@@ -61,5 +61,5 @@ export const FEST_TOP = FEST_GOALS[FEST_GOALS.length - 1].points;
 /** Mitbringsel, wenn jemand auf der Farm vorbeischaut und man ihn anspricht. */
 export const BRINGS: Partial<Record<NpcId, [ItemId, number]>> = { martha: ['bread', 1], ben: ['perch', 2], clara: ['jam', 1], oskar: ['wood', 4], emma: ['feed', 4] };
 /** Wer ist gerade zu Besuch auf der Farm? Finn bringt nur die Post und zählt nicht. */
-export const guestsAt = (now: number, farm: Record<string, FarmObject>): NpcId[] => NPC_IDS.filter((n) => { if (!BRINGS[n]) return false; const p = npcAt(n, now, farm); return p.area === 'farm' && !p.moving; });
+export const guestsAt = (now: number, farm: Record<string, FarmObject>, mate: NpcId | null = null): NpcId[] => NPC_IDS.filter((n) => { if (!BRINGS[n] || n === mate) return false; const p = npcAt(n, now, farm); return p.area === 'farm' && !p.moving; });
 export const nextWares = (now: number) => dayStart(dayIndexOf(now) + 1);

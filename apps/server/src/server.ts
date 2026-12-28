@@ -3,6 +3,7 @@ import { Server, type Socket } from 'socket.io';
 import {
   ActionSchema, AREAS, isBedtime, nextMorning, setSlept, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, levelOf, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
   type Ack, type ClientEvents, type FarmState, type Patch, type Profile, type PublicArea, type ServerEvents,
+  mateOf,
 } from '@fl/shared';
 import { Accounts } from './accounts';
 import { DealBook, type News } from './deals';
@@ -129,7 +130,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     const go = async (state: Pick<FarmState, 'player'>, target: { farm: string } | { house: string } | PublicArea | Cruise, opt: { back?: boolean; door?: boolean }) => {
       const { id, name, avatar, xp } = state.player, [farm, fr, walls] = await Promise.all([typeof target === 'object' && 'farm' in target ? game.farm(target.farm) : typeof target === 'object' && 'house' in target ? game.house(target.house) : target, social.friendIds(id), social.walls(id)]);
       if (s.disconnected || online.get(id) !== s) throw new RuleError('Du bist nicht angemeldet.');
-      const { who, left, result } = world.enter({ id, name, avatar, level: levelOf(xp), friends: new Set(fr), walls: new Set(walls) }, farm, now(), opt);
+      const { who, left, result } = world.enter({ id, name, avatar, level: levelOf(xp), mate: mateOf(state.player), friends: new Set(fr), walls: new Set(walls) }, farm, now(), opt);
       if (left) await s.leave(left);
       await s.join(who.room.key);
       void announce(id, fr).catch(console.error);

@@ -91,7 +91,7 @@ describe('Server', () => {
     expect((await act(a, { type: 'favor', npc: 'martha', favor: 'martha1', step: 'deliver' })).ok).toBe(false);
     expect((await act(a, { type: 'gift', npc: '__proto__', item: 'wheat' })).ok).toBe(false);
     const b = ok(await resume(connect(), token))!.bonds.martha!;
-    expect(b).toMatchObject({ points: 11, favor: 'martha1', done: [] });
+    expect(b).toMatchObject({ points: 13, favor: 'martha1', done: [] });
     expect(b.memories['choice:martha_bread']).toMatchObject({ value: '2', count: 1 });
     expect(Object.keys(b.memories).sort()).toEqual(['choice:martha_bread', 'met:first']);
     t = keep;

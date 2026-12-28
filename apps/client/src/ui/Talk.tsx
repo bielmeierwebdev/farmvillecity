@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { chapterDone, storyOf, storyReady, BOND_NAMES, checkPrice, moodOf, dayIndexOf, ITEM_IDS, itemName, favorDef, favorOf, fill, greeting, heartsOf, isBirthday, levelOf, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type ItemId, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
+import { HEARTS, LOVE, loveOf, mateOf, nextScene, sceneNow, weddingOpen, whyNotCourt, whyNotPropose, chapterDone, storyOf, storyReady, checkPrice, moodOf, dayIndexOf, ITEM_IDS, AREAS, itemName, favorDef, favorOf, fill, greeting, heartsOf, isBirthday, levelOf, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type ItemId, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { send } from '../net/session';
 import { get, now, set, useStore } from '../store';
 import { AvatarView, Btn, Icon } from './bits';
+import { heartNews } from './Scene';
 
-export const Hearts = ({ n }: { n: number }) => <span className="hearts" role="img" aria-label={`${n} von 5 Herzen`}>{[1, 2, 3, 4, 5].map((i) => <Icon key={i} n={i <= n ? 'heart' : 'heart_empty'} />)}</span>;
+export const Hearts = ({ n }: { n: number }) => <span className="hearts many" role="img" aria-label={`${n} von ${HEARTS.length} Herzen`}>{HEARTS.map((_, i) => i + 1).map((i) => <Icon key={i} n={i <= n ? 'heart' : 'heart_empty'} />)}</span>;
 type Say = Line & { note?: boolean };
-type Mode = 'menu' | 'gift' | 'offer' | 'story' | 'bye' | Topic;
+type Mode = 'menu' | 'gift' | 'offer' | 'story' | 'bye' | 'court' | 'propose' | Topic;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let chatCount = 0;
 
@@ -19,23 +20,25 @@ export function Talk({ id }: { id: NpcId }) {
   const line = queue[0], typing = !!line && shown < line.text.length, last = queue.length === 1, choosing = !!line && !typing && last && !busy;
   const close = useCallback(() => set({ talk: null }), []);
   const say = useCallback((lines: Say[], next: Mode = 'menu') => { setQueue(lines); setShown(calm ? 999 : 0); setMode(next); if (lines[0] && !lines[0].note) emit('npcMood', { npc: id, face: lines[0].face, ms: 5000 }); }, [id]);
+  /** Wartet irgendwo eine Szene mit dieser Person? */
+  const invite = (): Say[] => { const s = get().state!, sc = nextScene(s, id); return sc ? [{ face: 'smile', note: true, text: `${sc.hint} (${AREAS[sc.area].name}, ${sc.from} bis ${sc.to} Uhr${sceneNow(sc, now()) ? ', also genau jetzt' : ''})` }] : []; };
   /** Neues Herz: Name der Freundschaft und Dankeschön als eigene Zeile. */
   const news = (p: Patch): Say[] => {
-    if (!p.heartUp) return [];
-    const { npc, hearts, reward: r } = p.heartUp, items = Object.entries(r.items ?? {}).map(([i, n]) => `${n} ${itemName(i)}`);
-    sfx('heart');
-    return [{ face: 'laugh', note: true, text: `Neues Herz! ${NPCS[npc].name} und du: ${BOND_NAMES[hearts]}. Du bekommst ${[r.coins && `${r.coins} Münzen`, r.gems && `${r.gems} Sonnentaler`, ...items].filter(Boolean).join(' und ')}.` }];
+    const text = heartNews(p); if (!text) return [];
+    sfx('heart'); return [{ face: 'laugh', note: true, text }, ...invite()];
   };
   useEffect(() => {
     if (begun.current) return;
     begun.current = true;
-    const hello = greeting({ id, bond: get().state!.bonds[id], name: me, now: now() }, (f) => favorDef(f)?.title ?? '');
+    const hello = greeting({ id, bond: get().state!.bonds[id], name: me, now: now(), player: get().state!.player }, (f) => favorDef(f)?.title ?? '');
+    const first = get().state!.bonds[id]?.talkDay !== dayIndexOf(now());
     void send({ type: 'talk', npc: id }).then((p) => {
       if (!p) { close(); return; }
       const told = (p.arrived ?? []).flatMap((f): Say[] => { const d = favorDef(f)!; return [{ face: 'laugh', text: d.answer! }, { face: 'laugh', note: true, text: `Auftrag „${d.title}“ erledigt.` }]; });
       if (told.length) sfx('coin');
       const gift: Say[] = p.brought ? [{ face: 'smile', text: `Mit leeren Händen wollte ich nicht kommen: ${p.brought.qty} ${itemName(p.brought.item)}, für dich!` }] : [];
-      setBusy(false); say([...hello, ...gift, ...told, ...news(p)]);
+      setBusy(false); const help: Say[] = p.helped ? [LOVE[p.helped].help] : [], fresh = news(p); if (p.helped) sfx('coin');
+      say([...hello, ...help, ...gift, ...told, ...fresh, ...(fresh.length || !first ? [] : invite())]);
     });
   });
   // Buchstabe für Buchstabe
@@ -80,6 +83,7 @@ export function Talk({ id }: { id: NpcId }) {
     if (typeof mode === 'object') return mode.options.map((o, i) => [o.text, () => void run(async () => { const p = await send({ type: 'answer', npc: id, topic: mode.id, option: i }); if (p) { happy(); say([fill(o.reply, me), ...news(p)]); } else setMode('menu'); })]);
     if (mode === 'offer' && favor) return [['Mache ich gern!', () => void run(async () => { if (await send({ type: 'favor', npc: id, favor: favor.def.id, step: 'accept' })) { happy(); say([{ face: 'smile', text: favor.def.remind }]); } else setMode('menu'); }), 'favor'], ['Ein anderes Mal.', () => say([{ face: 'neutral', text: 'Kein Problem. Das Angebot steht.' }])]];
     if (mode === 'gift') return [later];
+    if (mode === 'court' || mode === 'propose') return [[mode === 'court' ? `Ich hab dich lieb, ${def.name}.` : `Willst du mich heiraten, ${def.name}?`, () => void run(async () => { const p = await send({ type: mode, npc: id }); if (!p) { setMode('menu'); return; } happy(); sfx('level'); say([...(mode === 'court' ? LOVE[id].yes : LOVE[id].promise).map((l) => fill(l, me)), { face: 'laugh', note: true, text: mode === 'court' ? `${def.name} und du seid jetzt ein Paar! Gemeinsam könnt ihr 10 Herzen erreichen.` : 'Ihr seid verlobt! In zwei Tagen ist der Dorfplatz für eure Hochzeit geschmückt. Du bekommst Post.' }, ...news(p)]); }), 'heart'], ['Ach, nichts …', () => setMode('menu')]];
     if (mode === 'story' && tale) { const { items, coins } = tale.step, pay = [...(coins ? [`${coins} Münzen`] : []), ...Object.entries(items ?? {}).map(([i, n]) => `${n} ${itemName(i)}`)].join(' und '); return [...(able ? [[`Hier: ${pay}`, () => void tell(), 'story'] as [string, () => void, string]] : []), [able ? 'Später.' : `Ich besorge es: ${pay}`, () => setMode('menu')]]; }
     const out: [string, () => void, string?][] = [];
     if (tale) out.push([tale.step.open!, () => { if (tale.step.ask) say(tale.step.ask.map((l) => fill(l, me)), 'story'); else void tell(); }, 'story']);
@@ -91,11 +95,14 @@ export function Talk({ id }: { id: NpcId }) {
       if (due.length) out.push([`Untersuche sie bitte (${price} Münzen)`, () => void run(async () => { const p = await send({ type: 'checkup', npc: 'emma' }); if (p) { happy(); sfx('heart'); say([{ face: 'smile', text: due.length > 1 ? 'Einmal alle der Reihe nach! Ohren, Hufe, Schnäbel ... wunderbar.' : `Dann schauen wir mal, ${due[0].name}. Ohren gut, Augen gut, Laune hervorragend.` }, { face: 'laugh', note: true, text: 'Rundum gesund! 48 Stunden lang bleiben die untersuchten Tiere gepflegt, ganz ohne Striegeln.' }]); } }), 'vet']);
     }
     if (id === 'oskar') out.push(['Werkzeuge verbessern', () => { close(); set({ panel: 'smithy' }); }, 'anvil']);
+    if (!whyNotCourt(state, id)) out.push(['Den Blumenstrauß überreichen', () => say([{ face: 'surprised', note: true, text: `Du hältst ${def.name} den Strauß hin. Dein Herz klopft bis zum Hals.` }], 'court'), 'bouquet']);
+    if (!whyNotPropose(state, id)) out.push(['Um die Hand anhalten', () => say([{ face: 'surprised', note: true, text: `Du gehst auf die Knie und öffnest das kleine Kästchen. ${def.name} hält den Atem an.` }], 'propose'), 'ring']);
+    if (weddingOpen(state, now())) out.push(['Auf zur Hochzeit!', () => { close(); emit('visit', id); }, 'ring']);
     out.push(['Plaudern', () => { const t = openTopic(id, bond); if (t) say(t.lines.map((l) => fill(l, me)), t); else say([smallTalk({ id, bond, name: me, now: now() }, chatCount++, state.player)]); }, 'talk']);
     out.push(['Etwas schenken', () => { if (bond.giftDay === today) say([fill(voice.gift.full, me)]); else setMode('gift'); }, 'gift'], ['Auf Wiedersehen', () => say([fill(voice.bye, me)], 'bye')]);
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, tale?.step.id, able, favor?.def.id, favor?.state, bond, state.inventory, state.animals, today]);
+  }, [mode, tale?.step.id, able, favor?.def.id, favor?.state, bond, state.inventory, state.animals, state.player.life.love, today]);
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -114,7 +121,7 @@ export function Talk({ id }: { id: NpcId }) {
       <section className="panel talkbox" role="dialog" aria-label={`Gespräch mit ${def.name}`}>
         <div className="portrait"><div className="frame"><AvatarView avatar={def.look} face={line?.face ?? def.look.face} crop="head" scale={small ? 3 : 5} /></div></div>
         <div className="speech">
-          <header><h2>{def.name}</h2><small>{def.job}</small><Hearts n={heartsOf(bond.points)} /></header>
+          <header><h2>{def.name}</h2><small>{mateOf(state.player) === id ? 'Mit dir verheiratet' : loveOf(state.player)?.npc === id ? (loveOf(state.player)!.stage === 'engaged' ? 'Mit dir verlobt' : 'Dein Lieblingsmensch') : def.job}</small><Hearts n={heartsOf(bond.points)} /></header>
           <p className={`said ${line?.note ? 'note' : ''}`} onClick={next}>{line?.note && <Icon n="heart" s={48} />}<span aria-live="polite" aria-label={line?.text}>{line?.text.slice(0, shown)}<span className="rest">{line?.text.slice(shown)}</span></span></p>
           {choosing && mode === 'gift' && <div className="grid">{goods.length ? goods.map((c) => <button key={c} type="button" className="slot" title={`${itemName(c)} schenken`} aria-label={`${itemName(c)} schenken`} onClick={() => void give(c)}><Icon n={c} s={48} /><i className="qty">{state.inventory[c]}</i></button>) : <p className="empty">Du hast gerade nichts zum Verschenken dabei.</p>}</div>}
           {choosing && mode !== 'bye' ? <div className="choices">{choices.map(([label, go, icon], i) => <Btn key={label} onClick={go} color={icon?.startsWith('favor') || icon === 'story' ? 'green' : 'wood'}>{icon && <Icon n={icon} />}{i + 1}. {label}</Btn>)}</div>

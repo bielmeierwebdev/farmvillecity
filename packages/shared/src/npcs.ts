@@ -1,7 +1,7 @@
 import type { Avatar, Face } from './avatar';
 import { MAP_SIZE } from './config';
 import type { ItemId } from './goods';
-import { EXITS, exitTo, gate, isBlocked, occupancy, type SharedArea } from './map';
+import { doorOf, EXITS, exitTo, gate, isBlocked, occupancy, type SharedArea } from './map';
 import { areaBlocked, OCCS } from './areas';
 import { festAt } from './fests';
 import { isHouse } from './estate';
@@ -16,7 +16,7 @@ import type { Area } from './map';
 export const NPC_IDS = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma'] as const;
 export type NpcId = (typeof NPC_IDS)[number];
 /** Ort und Tätigkeit. x, y ist die Kachel, von der aus gehandelt wird. */
-interface Spot { x: number; y: number; dir: number; anim: AnimName; text: string; face?: Face; /** genaue Sitzposition */ seat?: Pt; farm?: 'mailbox' | 'stable' | 'garden'; /** außerhalb des Dorfs */ area?: SharedArea }
+interface Spot { x: number; y: number; dir: number; anim: AnimName; text: string; face?: Face; /** genaue Sitzposition */ seat?: Pt; farm?: 'mailbox' | 'stable' | 'garden' | /** vor der Haustür */ 'home'; /** außerhalb des Dorfs */ area?: SharedArea }
 interface Stop { h: number; spots: Spot[]; /** im Haus, nicht ansprechbar */ inside?: string }
 export interface NpcDef {
   name: string; job: string; home: PlaceId; look: Avatar; about: string;
@@ -78,7 +78,14 @@ const PARTY: Record<NpcId, Spot> = {
 export const PARTY_START = 17.5, PARTY_END = 21.5;
 export const isPartyDay = (day: number) => ((day % 7) + 7) % 7 === 6 && !['rain', 'snow'].includes(weatherOf(day));
 
-function plan(id: NpcId, day: number): Stop[] {
+/** Tagesablauf eines verheirateten Bewohners: morgens und abends auf der gemeinsamen Farm, dazwischen bei der Arbeit. */
+function shared(l: Stop[], id: NpcId, wet: boolean): Stop[] {
+  const HOME: Record<NpcId, [AnimName, string]> = { martha: ['water', 'gießt eure Kräuter'], ben: ['idle', 'schaut in den Abendhimmel über eurem Hof'], clara: ['use', 'schreibt eine sehr kurze Liste'], oskar: ['hammer', 'repariert etwas auf eurem Hof'], finn: ['wave', 'winkt den Wolken nach'], emma: ['harvest', 'sammelt Kräuter neben eurem Haus'] };
+  const inn = (h: number, inside: string): Stop => ({ h, inside, spots: [s(0, 0, 1, 'idle', inside, { farm: 'home' })] }), out = (h: number, anim: AnimName, text: string): Stop => ({ h, spots: [s(0, 0, 1, anim, text, { farm: 'garden', face: 'smile' })] });
+  const work = l.filter((e) => e.h <= 9).at(-1)!, [anim, text] = HOME[id];
+  return [inn(0, 'kuschelt sich zu Hause ins Kissen'), ...(wet ? [] : [out(6.5, 'idle', 'genießt den Morgen auf eurem Hof')]), { ...work, h: 9 }, ...l.filter((e) => e.h > 9 && e.h < 16.5), ...(wet ? [] : [out(17, anim, text)]), inn(wet ? 17 : 20.5, 'macht es sich bei euch zu Hause gemütlich')];
+}
+function plan(id: NpcId, day: number, mate = false): Stop[] {
   const wet = ['rain', 'snow'].includes(weatherOf(day)), winter = seasonOf(day) === 'winter', P = PLACES;
   /** Reihum schaut nachmittags jemand auf der Farm vorbei. */
   const guest = ({ 1: 'martha', 2: 'ben', 3: 'oskar', 4: 'clara' } as Record<number, NpcId>)[((day % 5) + 5) % 5] === id && !wet;
@@ -130,6 +137,7 @@ function plan(id: NpcId, day: number): Stop[] {
       ]; break;
     }
   }
+  if (mate) l = shared(l, id, wet);
   if (isPartyDay(day)) {
     const after = l.filter((e) => e.h <= PARTY_END).at(-1)!;
     l = [...l.filter((e) => e.h < PARTY_START), { h: PARTY_START, spots: [PARTY[id]] }, { ...after, h: PARTY_END }, ...l.filter((e) => e.h > PARTY_END)];
@@ -139,12 +147,12 @@ function plan(id: NpcId, day: number): Stop[] {
 export interface Leg { /** Aufbruch, ms seit Tagesbeginn */ t: number; spot: Spot; area: Area; inside?: string }
 const CYCLE = 38_000, legCache = new Map<string, Leg[]>();
 /** Tagesablauf als Liste von Aufbrüchen. Für alle Spieler gleich, ganz ohne laufende Simulation. */
-export function legsOf(id: NpcId, day: number): Leg[] {
-  const k = `${id}:${day}`;
+export function legsOf(id: NpcId, day: number, mate = false): Leg[] {
+  const k = `${id}:${day}${mate ? ':m' : ''}`;
   let r = legCache.get(k);
   if (r) return r;
   r = [];
-  const stops = plan(id, day);
+  const stops = plan(id, day, mate);
   stops.forEach((p, i) => {
     const t0 = p.h * HOUR, t1 = (stops[i + 1]?.h ?? 24) * HOUR;
     for (let t = t0, n = 0; t === t0 || (p.spots.length > 1 && t < t1 - 30_000); t += CYCLE, n++) { const spot = p.spots[n % p.spots.length]; r!.push({ t, spot, area: spot.farm ? 'farm' : (spot.area ?? 'village'), inside: p.inside }); }
@@ -155,7 +163,7 @@ export function legsOf(id: NpcId, day: number): Leg[] {
 }
 
 /** Wege auf der Farm hängen davon ab, was dort steht. */
-type Ground = { spot: Pt; /** vor dem ersten Stall */ yard: Pt; /** wo Besuch steht */ garden: Pt; route: (a: Pt, b: Pt) => Pt[] };
+type Ground = { spot: Pt; /** vor dem ersten Stall */ yard: Pt; /** wo Besuch steht */ garden: Pt; /** vor der Haustür */ door: Pt; route: (a: Pt, b: Pt) => Pt[] };
 const grounds = new WeakMap<object, Ground>();
 function router(blocked: (x: number, y: number) => boolean, cost: (x: number, y: number) => number) {
   const memo = new Map<string, Pt[]>();
@@ -185,8 +193,8 @@ export function farmGround(objects: Record<string, FarmObject>): Ground {
     const occ = occupancy(objects), all = Object.values(objects), o = all.find((e) => e.kind === 'mailbox') ?? all.find((e) => isHouse(e.kind));
     const blocked = (x: number, y: number) => isBlocked(occ, x, y), base = o ? (isHouse(o.kind) ? { x: o.x + 2, y: o.y + 4 } : { x: o.x + 1, y: o.y }) : gate(EXITS.farm[0]).inner;
     const free = (b: Pt, taken: Pt[] = []): Pt => { let r = gate(EXITS.farm[0]).inner, best = 1e9; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const x = b.x + i, y = b.y + j, d = i * i + j * j; if (d < best && !blocked(x, y) && !taken.some((t) => t.x === x && t.y === y)) { best = d; r = { x, y }; } } return r; };
-    const stable = all.filter((e) => isHome(e.kind)).sort((a, b) => a.x - b.x || a.y - b.y)[0], spot = free(base), yard = stable ? free({ x: stable.x + 1, y: stable.y + footprint(stable.kind, stable.rot)[1] }) : spot, garden = free({ x: spot.x + 2, y: spot.y + 1 }, [spot, yard]);
-    g = { spot, yard, garden, route: router(blocked, (x, y) => (isPath(occ.get(`${x},${y}`)?.kind ?? 'house') ? 0.8 : 1.2)) };
+    const stable = all.filter((e) => isHome(e.kind)).sort((a, b) => a.x - b.x || a.y - b.y)[0], spot = free(base), yard = stable ? free({ x: stable.x + 1, y: stable.y + footprint(stable.kind, stable.rot)[1] }) : spot, garden = free({ x: spot.x + 2, y: spot.y + 1 }, [spot, yard]), door = free(doorOf(objects));
+    g = { spot, yard, garden, door, route: router(blocked, (x, y) => (isPath(occ.get(`${x},${y}`)?.kind ?? 'house') ? 0.8 : 1.2)) };
     grounds.set(objects, g);
   }
   return g;
@@ -195,12 +203,12 @@ export interface NpcPose { area: Area; x: number; y: number; dir: number; anim: 
 export const NPC_SPEED = 1.7;
 const dirOf = (dx: number, dy: number) => (Math.round((Math.atan2(dy, dx) / Math.PI) * 4) + 8) % 8;
 
-/** Wo ist wer, und was geschieht dort gerade? Reine Funktion der Serverzeit. */
-export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>): NpcPose {
-  const day = dayIndexOf(now), t = now - dayStart(day), legs = legsOf(id, day);
+/** Wo ist wer, und was geschieht dort gerade? Reine Funktion der Serverzeit. `mate` heißt: Diese Person wohnt mit dir auf der Farm. */
+export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>, mate = false): NpcPose {
+  const day = dayIndexOf(now), t = now - dayStart(day), legs = legsOf(id, day, mate);
   let i = 0;
   while (i + 1 < legs.length && legs[i + 1].t <= t) i++;
-  const leg = legs[i], prev = legs[i - 1] ?? leg, g = farmGround(farm), tile = (l: Leg): Pt => (l.spot.farm ? (l.spot.farm === 'stable' ? g.yard : l.spot.farm === 'garden' ? g.garden : g.spot) : { x: l.spot.x, y: l.spot.y });
+  const leg = legs[i], prev = legs[i - 1] ?? leg, g = farmGround(farm), tile = (l: Leg): Pt => (l.spot.farm ? (l.spot.farm === 'stable' ? g.yard : l.spot.farm === 'garden' ? g.garden : l.spot.farm === 'home' ? g.door : g.spot) : { x: l.spot.x, y: l.spot.y });
   const a = tile(prev), b = tile(leg), walk: { area: Area; pts: Pt[] }[] = [];
   const way = (area: Area, p: Pt, q: Pt) => walk.push({ area, pts: area === 'farm' ? g.route(p, q) : areaRoute(area as SharedArea)(p, q) });
   const chain = areaPath(prev.area, leg.area); let at = a;
@@ -217,10 +225,12 @@ export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>):
 }
 /** So lange darf ein begonnenes Gespräch weitergehen, wenn jemand schon nach Hause müsste. */
 export const TALK_GRACE = 120_000;
-export const canTalk = (id: NpcId, now: number, farm: Record<string, FarmObject>) => !npcAt(id, now, farm).inside || !npcAt(id, now - TALK_GRACE, farm).inside;
+/** Zu Hause im gemeinsamen Haus ist dein Mensch immer ansprechbar. */
+export const indoors = (p: NpcPose) => p.inside && p.area === 'farm';
+export const canTalk = (id: NpcId, now: number, farm: Record<string, FarmObject>, mate = false) => { const p = npcAt(id, now, farm, mate); return !p.inside || indoors(p) || !npcAt(id, now - TALK_GRACE, farm, mate).inside; };
 /** Wann ist jemand wieder draußen? Liefert die Spielstunde des nächsten Aufbruchs. */
-export function outAgain(id: NpcId, now: number): number {
-  const day = dayIndexOf(now), t = now - dayStart(day), l = [...legsOf(id, day), ...legsOf(id, day + 1).map((e) => ({ ...e, t: e.t + DAY_MS }))].find((e) => e.t > t && !e.inside);
+export function outAgain(id: NpcId, now: number, mate = false): number {
+  const day = dayIndexOf(now), t = now - dayStart(day), l = [...legsOf(id, day, mate), ...legsOf(id, day + 1, mate).map((e) => ({ ...e, t: e.t + DAY_MS }))].find((e) => e.t > t && !e.inside);
   return l ? (l.t / HOUR) % 24 : 6;
 }
 export const isBirthday = (id: NpcId, now: number) => { const g = gameTime(now), b = NPCS[id].birthday; return g.season === b.season && g.day === b.day; };

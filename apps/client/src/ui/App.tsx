@@ -15,6 +15,7 @@ import { RoomsWindow } from './House';
 import { Hud } from './Hud';
 import { Barter } from './Market';
 import { Phone } from './Phone';
+import { SceneView } from './Scene';
 import { Talk } from './Talk';
 import { Night } from './Sleep';
 import { Smithy } from './Smithy';
@@ -53,13 +54,14 @@ function Create() {
   );
 }
 function Play() {
-  const panel = useStore((s) => s.panel), online = useStore((s) => s.online), level = useStore((s) => s.levelUp), phone = useStore((s) => s.phone), talk = useStore((s) => s.talk), card = useStore((s) => s.card), barter = useStore((s) => s.barter);
+  const panel = useStore((s) => s.panel), online = useStore((s) => s.online), level = useStore((s) => s.levelUp), phone = useStore((s) => s.phone), talk = useStore((s) => s.talk), scene = useStore((s) => s.scene), card = useStore((s) => s.card), barter = useStore((s) => s.barter);
   const close = () => set({ panel: null });
   return (
     <>
       <GameView />
       <Tip />
-      {phone !== 'camera' && !talk && <Hud />}
+      {phone !== 'camera' && !talk && !scene && <Hud />}
+      {scene && <SceneView key={scene.id} />}
       {talk && <Talk key={talk} id={talk} />}
       {panel === 'shop' && <Shop onClose={close} />}
       {panel === 'storage' && <Storage onClose={close} />}
@@ -76,7 +78,7 @@ function Play() {
       <Night />
       {card && <PlayerCard key={card} id={card} />}
       {barter && <Barter key={`${barter.id}${barter.kind}`} {...barter} />}
-      {level && <LevelUp level={level} />}
+      {level && !scene && <LevelUp level={level} />}
       <Recovery />
       <Toasts />
       {!online && <div className="offline panel">Verbindung unterbrochen. Ich verbinde neu …</div>}

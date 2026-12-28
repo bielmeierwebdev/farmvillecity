@@ -2,7 +2,7 @@ import { levelOf } from './config';
 import { isItem, type ItemId } from './goods';
 import type { NpcId } from './npcs';
 import type { FarmState, Player } from './state';
-import type { Line } from './talk';
+import type { Line } from './lines';
 
 /**
  * Die Geschichte des Tals in Kapiteln. Ein Kapitel ist eine Liste von Schritten, die man der Reihe nach erledigt:

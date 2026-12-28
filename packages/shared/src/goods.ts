@@ -31,7 +31,7 @@ export type ItemId = CropId | GoodId;
 export const ITEM_IDS = [...CROP_IDS, ...GOOD_IDS] as const;
 export const isItem = (s: string): s is ItemId => (ITEM_IDS as readonly string[]).includes(s);
 export const itemDef = (i: ItemId): { name: string; sellPrice: number; text: string } => (isCrop(i) ? CROPS[i] : GOODS[i]);
-export const itemName = (i: string): string => { if (isItem(i)) return itemDef(i).name; const c = CROP_IDS.find((e) => seedId(e) === i); return c ? `Samen für ${CROPS[c].name}` : i; };
+export const itemName = (i: string): string => { if (isItem(i)) return itemDef(i).name; if (i === 'bouquet' || i === 'ring') return i === 'ring' ? 'Verlobungsring' : 'Blumenstrauß'; const c = CROP_IDS.find((e) => seedId(e) === i); return c ? `Samen für ${CROPS[c].name}` : i; };
 export const FEED_PRICE = 3;
 
 /** Platz im Lager je Ausbaustufe. */

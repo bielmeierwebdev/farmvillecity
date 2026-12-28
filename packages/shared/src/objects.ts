@@ -5,7 +5,7 @@ export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
   price?: number; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
-  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
+  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
   /** Möbel: Reiter im Katalog, Ebene (sonst Boden) und Sitzhöhe in Pixeln */ tab?: HomeTab; layer?: 'rug' | 'wall'; lift?: number;
 }
 const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
@@ -58,6 +58,7 @@ export const OBJECTS = {
   bench: d('Gartenbank', 'decor', 45, { w: 2, h: 1, rots: 2, use: 'sit' }),
   lantern: d('Laterne', 'decor', 35), scarecrow: d('Vogelscheuche', 'decor', 60), planter: d('Blumenkübel', 'decor', 22),
   well: d('Brunnen', 'decor', 180, { w: 2, h: 2 }), mailbox: d('Briefkasten', 'decor', 30, { use: 'mail' }),
+  gnome_home: d('Pilzhaus', 'decor', 150, { w: 2, h: 2, max: 1, use: 'gnomes' }),
   golden_sunflower: { name: 'Goldene Sonnenblume', w: 1, h: 1, category: 'decor', solid: true, gems: 12 },
   fountain: { name: 'Steinbrunnen', w: 2, h: 2, category: 'decor', solid: true, gems: 20 },
   // Festschmuck, nur gegen Festmarken

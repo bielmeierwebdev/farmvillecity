@@ -10,6 +10,7 @@ import { Btn, Icon, Window } from './bits';
 import { PlayerCard } from './Friends';
 import { FestStall } from './Goals';
 import { Glasshouse } from './Story';
+import { GnomeWindow } from './Gnomes';
 import { RoomsWindow } from './House';
 import { Hud } from './Hud';
 import { Barter } from './Market';
@@ -67,6 +68,7 @@ function Play() {
       {panel === 'fest' && <FestStall onClose={close} />}
       {panel === 'boat' && <BoatWindow onClose={close} />}
       {panel === 'story' && <Glasshouse onClose={close} />}
+      {panel === 'gnome' && <GnomeWindow onClose={close} />}
       {panel === 'rooms' && <RoomsWindow onClose={close} />}
       <Phone />
       <Night />

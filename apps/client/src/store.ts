@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import type { GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, PhotoMeta, Social, Visit } from '@fl/shared';
+import type { GnomeId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, PhotoMeta, Social, Visit } from '@fl/shared';
 
 export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | /** Wände und Böden im Haus */ 'paint';
-export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | null;
-export type AppId = 'home' | 'map' | 'tasks' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'curios';
+export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | null;
+export type AppId = 'home' | 'map' | 'tasks' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'curios' | 'gnomes';
 /** Was im Dekorationsmodus gerade am Zeiger hängt. */
 export type Deco = { kind: ObjectKind; rot: number; moveId?: string } | null;
 export interface Toast { id: number; text: string; icon?: string; bad?: boolean }
@@ -15,6 +15,7 @@ interface Store {
   state: FarmState | null;
   offset: number;
   tool: Tool; seed: CropId; deco: Deco; selected: string | null;
+  /** Wichtel im offenen Fenster, `fresh` direkt nach dem Finden */ gnome: { id: GnomeId; fresh: boolean } | null;
   panel: Panel; /** Stall oder Betrieb, dessen Fenster offen ist */ building: string | null; shopTab: 'seeds' | 'sell'; marketTab: 'village' | 'buy' | 'sell' | 'deals';
   /** Angebote, Tausch und Geschenke */ deals: DealsView | null; /** Offenes Tauschfenster */ barter: { id: string; name: string; kind: 'trade' | 'gift' } | null; phone: AppId | null;
   toasts: Toast[]; levelUp: number | null;
@@ -39,7 +40,7 @@ const saved = (() => { try { const s = JSON.parse(localStorage.getItem('fl_setti
 export const useStore = create<Store>(() => ({
   phase: 'connecting', online: false, state: null, offset: 0,
   tool: 'hand', seed: 'wheat', deco: null, selected: null,
-  panel: null, building: null, shopTab: 'seeds', marketTab: 'village', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, fishing: null, fest: null, talk: null, visit: null, social: null, chat: [], group: null, contacts: 'folk', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
+  gnome: null, panel: null, building: null, shopTab: 'seeds', marketTab: 'village', deals: null, barter: null, phone: null, toasts: [], levelUp: null, photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, fishing: null, fest: null, talk: null, visit: null, social: null, chat: [], group: null, contacts: 'folk', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
   settings: { volume: 0.5, zoom: Math.min(innerWidth, innerHeight) < 600 ? 1 : 2, grid: false, chat: false, ...saved },
 }));
 export const get = useStore.getState;

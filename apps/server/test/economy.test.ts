@@ -70,6 +70,13 @@ group('Dorf kauft ein', () => {
     expect(await ask(a.c, 'action', { type: 'story', step: 'key', npc: 'clara' })).toMatchObject({ ok: false, error: 'Sprich die Person zuerst an.' });
   });
 });
+group('Wichtel', () => {
+  it('finden kann man sie nur dort, wo sie stecken, und helfen lassen nur auf der eigenen Farm', async () => {
+    const a = await person('Sucher'); for (const id of ['krume', 'moos', 'funkel']) expect(await ask(a.c, 'action', { type: 'gnome', id })).toMatchObject({ ok: false, error: expect.stringContaining('niemand') });
+    expect(await ask(a.c, 'action', { type: 'gnomeHelp', id: 'krume' })).toMatchObject({ ok: false, error: expect.stringContaining('noch nicht gefunden') });
+    ok(await ask(a.c, 'world:enter', { to: 'village' })); expect(await ask(a.c, 'action', { type: 'gnomeHelp', id: 'krume' })).toMatchObject({ ok: false, error: expect.stringContaining('auf deiner Farm') });
+  });
+});
 group('Tausch', () => {
   it('tauscht beide Seiten auf einmal und nie doppelt', async () => {
     const a = await person('Jana', { wool: 4 }), b = await person('Karl', { cheese: 2 }), x = await person('Lea'), offer = { to: b.id, give: { wool: 3 }, giveCoins: 50, want: { cheese: 1 }, wantCoins: 0 };

@@ -9,6 +9,7 @@ import { AvatarView, Bar, Btn, Icon, useNow } from './bits';
 import { duration, num, two } from './format';
 import { Contacts } from './Contacts';
 import { CuriosApp } from './House';
+import { GnomeBook } from './Gnomes';
 import { EstateApp, FestApp, readyTrophies, Stars, TitlePick, TrophyApp } from './Goals';
 import { FavorRow, MoodButtons, QuestRow } from './Hud';
 import { Messages, showMessages, useAsks, useUnread } from './Friends';
@@ -17,7 +18,7 @@ import { useGroupAsks } from './Group';
 import { MarketApp, useOffers } from './Market';
 import { FRIEND, MiniMap, npcColor, PEER } from './MiniMap';
 
-const APPS: [Exclude<AppId, 'home'>, string, string, string][] = [['map', 'map', 'Karte', '#bfe3a0'], ['tasks', 'tasks', 'Aufgaben', '#ffd9a0'], ['contacts', 'contacts', 'Kontakte', '#cdeac0'], ['messages', 'messages', 'Nachrichten', '#c9ecf5'], ['market', 'market', 'Marktplatz', '#ffe0a6'], ['calendar', 'calendar', 'Kalender', '#ffc4bd'], ['fest', 'fest', 'Feste', '#f9c6da'], ['trophies', 'trophy', 'Erfolge', '#ffeeb0'], ['estate', 'build', 'Ausbau', '#e6cfae'], ['curios', 'curios', 'Fundstücke', '#d6ecd9'], ['camera', 'camera', 'Kamera', '#cfe6f7'], ['album', 'album', 'Album', '#d9cdf2'], ['profile', 'profile', 'Profil', '#fbe6a0']];
+const APPS: [Exclude<AppId, 'home'>, string, string, string][] = [['map', 'map', 'Karte', '#bfe3a0'], ['tasks', 'tasks', 'Aufgaben', '#ffd9a0'], ['contacts', 'contacts', 'Kontakte', '#cdeac0'], ['messages', 'messages', 'Nachrichten', '#c9ecf5'], ['market', 'market', 'Marktplatz', '#ffe0a6'], ['calendar', 'calendar', 'Kalender', '#ffc4bd'], ['fest', 'fest', 'Feste', '#f9c6da'], ['trophies', 'trophy', 'Erfolge', '#ffeeb0'], ['estate', 'build', 'Ausbau', '#e6cfae'], ['curios', 'curios', 'Fundstücke', '#d6ecd9'], ['gnomes', 'gnome', 'Wichtelbuch', '#f7d3cf'], ['camera', 'camera', 'Kamera', '#cfe6f7'], ['album', 'album', 'Album', '#d9cdf2'], ['profile', 'profile', 'Profil', '#fbe6a0']];
 
 export function Phone() {
   const app = useStore((s) => s.phone), t = useNow(1000), g = gameTime(t);
@@ -31,7 +32,7 @@ export function Phone() {
         <div className={`display ${app === 'home' ? 'wall' : ''}`}>
           <div className="status"><span>{two(g.hour)}:{two(g.minute)}</span><i className="cam" /><span className="signal"><i /><i /><i /><i /></span></div>
           {app === 'home' && <Wallpaper season={g.season} night={g.hour >= 20 || g.hour < 6} />}
-          {app === 'home' ? <Home /> : <><h2 className="apptitle" style={{ background: meta![3] }}><Icon n={meta![1]} />{meta![2]}</h2><div className="app" key={app}>{app === 'map' ? <MapApp /> : app === 'tasks' ? <Tasks /> : app === 'calendar' ? <Calendar /> : app === 'album' ? <Album /> : app === 'contacts' ? <Contacts /> : app === 'messages' ? <Messages /> : app === 'market' ? <MarketApp /> : app === 'trophies' ? <TrophyApp /> : app === 'fest' ? <FestApp /> : app === 'estate' ? <EstateApp /> : app === 'curios' ? <CuriosApp /> : <Profile />}</div></>}
+          {app === 'home' ? <Home /> : <><h2 className="apptitle" style={{ background: meta![3] }}><Icon n={meta![1]} />{meta![2]}</h2><div className="app" key={app}>{app === 'map' ? <MapApp /> : app === 'tasks' ? <Tasks /> : app === 'calendar' ? <Calendar /> : app === 'album' ? <Album /> : app === 'contacts' ? <Contacts /> : app === 'messages' ? <Messages /> : app === 'market' ? <MarketApp /> : app === 'trophies' ? <TrophyApp /> : app === 'fest' ? <FestApp /> : app === 'estate' ? <EstateApp /> : app === 'curios' ? <CuriosApp /> : app === 'gnomes' ? <GnomeBook /> : <Profile />}</div></>}
         </div>
         <button type="button" className="homebtn" aria-label={app === 'home' ? 'Smartphone einstecken' : 'Zum Startbildschirm'} onClick={() => { sfx('phone'); set({ phone: app === 'home' ? null : 'home' }); }} />
       </section>
@@ -63,7 +64,7 @@ function Home() {
   return (
     <div className="home">
       <div className="bigclock"><b>{two(g.hour)}:{two(g.minute)}</b><span>{g.day}. {SEASON_NAMES[g.season]}</span><span className="wx"><Icon n={w} />{WEATHER_NAMES[w]}</span></div>
-      <div className="apps">{APPS.filter(([id]) => id !== 'curios').map(([id, icon, name, bg]) => <button key={id} type="button" onClick={() => { sfx('phone'); if (id === 'messages') showMessages(); else set({ phone: id }); }}><i style={{ background: bg }}><Icon n={icon} s={48} />{badge(id) > 0 && <u className="badge">{badge(id)}</u>}</i><span>{name}</span></button>)}</div>
+      <div className="apps">{APPS.filter(([id]) => id !== 'curios' && id !== 'gnomes').map(([id, icon, name, bg]) => <button key={id} type="button" onClick={() => { sfx('phone'); if (id === 'messages') showMessages(); else set({ phone: id }); }}><i style={{ background: bg }}><Icon n={icon} s={48} />{badge(id) > 0 && <u className="badge">{badge(id)}</u>}</i><span>{name}</span></button>)}</div>
     </div>
   );
 }

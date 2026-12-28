@@ -25,8 +25,9 @@ import { objectDef, OBJECT_KINDS, type FarmObject } from './objects';
 import { boxKey, canFurnish, comfortOf, homeMask, isFurniture, MAX_FURNITURE, misfits, restXp } from './house';
 import { FLOOR_IDS, FLOORS, lookOf, ROOM_IDS, ROOMS, WALL_IDS, WALLS } from './rooms';
 import { CURIO_COINS, CURIO_SET_GEMS, curiosIn, playOf, PLAY_MS, PLAY_XP, PLAYS_PER_HOUR } from './plays';
+import { GNOME_ALL, GNOME_FIND, GNOME_IDS, GNOME_REAP, gnomeDef, gnomeSpot } from './gnomes';
 import { activeQuests } from './quests';
-import { key, type FarmState, type Patch, type Player, type StatKey } from './state';
+import { key, mergePatch, type FarmState, type Patch, type Player, type StatKey } from './state';
 import { dayIndexOf, gameTime, realDay, realWeek } from './time';
 
 const c = z.number().int().min(0).max(MAP_SIZE - 1);
@@ -83,6 +84,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('letter'), id }),
   /** Bei Bewohnern kaufen oder ihnen etwas Gesuchtes bringen. `day` verhindert Verwechslungen um Mitternacht. */ z.object({ type: z.literal('stall'), npc: z.enum(NPC_IDS), day: z.number().int() }),
   z.object({ type: z.literal('wish'), npc: z.enum(NPC_IDS), day: z.number().int() }),
+  /** Einen versteckten Wichtel entdecken oder einen gefundenen um Hilfe bitten */ z.object({ type: z.literal('gnome'), id: z.enum(GNOME_IDS) }),
+  z.object({ type: z.literal('gnomeHelp'), id: z.enum(GNOME_IDS) }),
   z.object({ type: z.literal('trophy'), trophy: id }),
   z.object({ type: z.literal('title'), title: id.nullable() }),
   z.object({ type: z.literal('avatar'), avatar: AvatarSchema }),
@@ -105,6 +108,17 @@ export function countStat(p: Player, stat: StatKey, n: number, now: number) {
   p.daily = { ...daily, counts: { ...daily.counts, [stat]: (daily.counts[stat] ?? 0) + n } };
 }
 
+/** Führt mehrere Aktionen nacheinander aus und fasst sie zusammen. Was gerade nicht geht, wird übersprungen. */
+function chain(s: FarmState, first: Patch, list: Action[], now: number, newId: () => string): { patch: Patch; n: number; why: string } {
+  let cur = mergePatch(s, first), out = first, n = 0, why = '';
+  for (const a of list) {
+    try {
+      const p = applyAction(cur, a, now, newId); cur = mergePatch(cur, p); n++;
+      out = { ...out, ...p, plots: { ...out.plots, ...p.plots }, objects: { ...out.objects, ...p.objects }, inventory: { ...out.inventory, ...p.inventory }, bonds: { ...out.bonds, ...p.bonds }, animals: { ...out.animals, ...p.animals }, jobs: { ...out.jobs, ...p.jobs }, furniture: { ...out.furniture, ...p.furniture }, gains: [...(out.gains ?? []), ...(p.gains ?? [])] };
+    } catch (e) { if (!(e instanceof RuleError)) throw e; why ||= e.message; }
+  }
+  return { patch: out, n, why };
+}
 /** Wendet eine Aktion an. Ändert `s` nicht, sondern liefert die Unterschiede. */
 export function applyAction(s: FarmState, a: Action, now: number, newId: () => string): Patch {
   const player = { ...s.player };
@@ -547,6 +561,20 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       need(chapterDone(player, CHAPTERS[0]), 'Das Glashaus ist noch nicht fertig.'); need(player.life.basket !== today, 'Den Korb von heute hast du schon. Morgen steht ein neuer da.');
       player.life = { ...player.life, basket: today }; for (const [i, q] of basketFor(level)) { add(i, q); patch.gains.push({ item: i, qty: q }); }
       break;
+    }
+    case 'gnome': {
+      const mine = player.life.gnomes; need(mine[a.id] === undefined, 'Den kennst du doch schon.'); need(gnomeSpot(a.id, now, s.objects), 'Husch, da ist niemand mehr.');
+      const gnomes = { ...mine, [a.id]: -1 }, all = GNOME_IDS.every((g) => gnomes[g] !== undefined); player.life = { ...player.life, gnomes };
+      for (const r of all ? [GNOME_FIND, GNOME_ALL] : [GNOME_FIND]) { player.coins += r.coins; player.gems += r.gems; player.xp += r.xp; patch.gains.push(r); }
+      break;
+    }
+    case 'gnomeHelp': {
+      const mine = player.life.gnomes, def = gnomeDef(a.id); need(mine[a.id] !== undefined, 'Diesen Wichtel hast du noch nicht gefunden.'); need(mine[a.id] !== today, `${def.name} hat heute schon geholfen und ruht sich aus.`);
+      player.life = { ...player.life, gnomes: { ...mine, [a.id]: today } };
+      if (def.job === 'bring') { player.coins += def.coins ?? 0; if (def.coins) patch.gains.push({ coins: def.coins }); for (const [i, q] of Object.entries(def.items ?? {})) { add(i, q!); patch.gains.push({ item: i, qty: q }); } break; }
+      const list: Action[] = def.job === 'water' ? Object.values(s.plots).filter((p) => p.crop && !isRipe(p, now)).map((p) => ({ type: 'water', x: p.x, y: p.y })) : def.job === 'harvest' ? Object.values(s.plots).filter((p) => isRipe(p, now)).slice(0, GNOME_REAP).map((p) => ({ type: 'harvest', x: p.x, y: p.y })) : [...new Set(Object.values(s.animals).map((e) => e.home))].map((home) => ({ type: 'brush', home }));
+      const r = chain(s, patch, list, now, newId); need(r.n, r.why === FULL ? FULL : { water: 'Gerade ist kein Feld trocken.', harvest: 'Gerade ist nichts reif.', brush: 'Gerade ist kein Tier zu striegeln.' }[def.job]);
+      return r.patch;
     }
     case 'letter': {
       const e = lettersFor(s, now).find((x) => x.id === a.id); need(e && !player.life.mail.includes(e.id), 'Diesen Brief hast du schon geöffnet.');

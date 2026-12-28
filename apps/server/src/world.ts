@@ -1,5 +1,5 @@
 import {
-  arrival, key, objectDef, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP,
+  gnomeDef, gnomeSpot, arrival, key, objectDef, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP,
   type Action, type Animal, type Bite, type Job, type Area, type Avatar, type Body, type ChatLine, type Entered, type FarmObject, type Move, type NpcId, type Occupancy, type Patch, type Peer, type Plot, type Whereabouts, type PublicArea, type SharedArea, type Home,
 } from '@fl/shared';
 
@@ -132,6 +132,8 @@ export class World {
       this.beside(w, o);
     }
     if (a.type === 'basket' || (a.type === 'story' && !a.npc)) { if (w.room.area !== 'village') throw new RuleError('Das geht nur am Glashaus im Dorf.'); this.beside(w, Object.values(MAPS.village).find((o) => o.kind === 'glasshouse')); }
+    if (a.type === 'gnome') { const { area } = gnomeDef(a.id), at = area === w.room.area && (area !== 'farm' || home) ? gnomeSpot(a.id, now, home ? w.room.farm!.objects : {}) : null; if (!at || dist(at.at.x + 0.5, at.at.y + 0.5) > REACH) throw new RuleError('Husch, da ist niemand mehr.'); }
+    if (a.type === 'gnomeHelp' && !home) throw new RuleError('Die Wichtel helfen dir auf deiner Farm.');
     if (a.type === 'expand' && !home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
     if (a.type === 'gather') { const n = GATHER.get(a.node); if (!n || n.area !== w.room.area || dist(n.x + 0.5, n.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
     if (a.type === 'cast') { if (a.area !== w.room.area || dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('So weit reicht deine Angel nicht.'); w.line = { x: w.body.x, y: w.body.y }; }

@@ -14,6 +14,7 @@ const SOUNDS = {
   horn: [[147, 0, 0.9, 'sawtooth', 0.8], [110, 0, 0.9, 'square', 0.4]], echo: [[587, 0, 0.2, 'triangle', 0.7], [494, 0.35, 0.2, 'triangle', 0.35], [494, 0.7, 0.2, 'triangle', 0.16]], bubble: [[420, 0, 0.05, 'sine', 0.5], [620, 0.08, 0.05, 'sine', 0.5], [520, 0.18, 0.06, 'sine', 0.4], [760, 0.27, 0.05, 'sine', 0.4]],
   tune: [[523, 0, 0.2, 'triangle'], [659, 0.18, 0.2, 'triangle'], [784, 0.36, 0.2, 'triangle'], [659, 0.54, 0.2, 'triangle'], [880, 0.72, 0.2, 'triangle'], [784, 0.9, 0.4, 'triangle'], [262, 0, 0.4, 'triangle', 0.4], [349, 0.72, 0.5, 'triangle', 0.4]], sing: [[784, 0, 0.16, 'triangle', 0.5], [880, 0.17, 0.16, 'triangle', 0.5], [988, 0.34, 0.16, 'triangle', 0.5], [784, 0.52, 0.3, 'triangle', 0.5]],
   lamp: [[700, 0, 0.03, 'square', 0.3], [980, 0.03, 0.04, 'square', 0.25]], snore: [[98, 0, 0.35, 'triangle', 0.4], [82, 0.5, 0.4, 'triangle', 0.35]],
+  giggle: [[1175, 0, 0.05, 'sine', 0.35], [1480, 0.08, 0.05, 'sine', 0.35], [1245, 0.16, 0.05, 'sine', 0.35], [1568, 0.24, 0.05, 'sine', 0.35], [1319, 0.32, 0.08, 'sine', 0.3]],
   level: [[523, 0, 0.12, 'triangle'], [659, 0.12, 0.12, 'triangle'], [784, 0.24, 0.12, 'triangle'], [1047, 0.36, 0.35, 'triangle']],
 } satisfies Record<string, Note[]>;
 let ctx: AudioContext | null = null;

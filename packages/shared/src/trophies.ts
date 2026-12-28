@@ -5,6 +5,7 @@ import { rateFarm } from './estate';
 import { comfortOf } from './house';
 import { CURIO_IDS } from './plays';
 import { NPC_IDS } from './npcs';
+import { GNOME_IDS } from './gnomes';
 import type { FarmState, StatKey } from './state';
 
 /** Erfolge mit je drei Stufen. Neue Erfolge brauchen nur einen Eintrag. */
@@ -32,6 +33,7 @@ export const TROPHIES: TrophyDef[] = [
   { id: 'home', name: 'Trautes Heim', text: 'Punkte für Gemütlichkeit', icon: 'room', tiers: [120, 300, 580], title: 'Herz des Hauses', value: (s) => comfortOf(s.furniture, s.player.life.home).points },
   { id: 'play', name: 'Neugierige Nase', text: 'Dinge ausprobiert', icon: 'curios', tiers: [20, 200, 1000], title: 'Steckt überall die Nase rein', value: stat('play') },
   { id: 'curios', name: 'Schatzkammer', text: 'Verschiedene Fundstücke entdeckt', icon: 'clover', tiers: [4, 11, CURIO_IDS.length], title: 'Hüterin und Hüter der Schätze', value: (s) => Object.keys(s.player.life.curios).length },
+  { id: 'gnomes', name: 'Wichtelfreundschaft', text: 'Versteckte Wichtel gefunden', icon: 'gnome', tiers: [1, 4, GNOME_IDS.length], title: 'Vertraut mit den Wichteln', value: (s) => Object.keys(s.player.life.gnomes).length },
   { id: 'level', name: 'Hoch hinaus', text: 'Stufe erreicht', icon: 'xp', tiers: [5, 12, 25], title: 'Legende des Tals', value: (s) => levelOf(s.player.xp) },
 ];
 export const TIER_NAMES = ['Bronze', 'Silber', 'Gold'];

@@ -1,5 +1,6 @@
 import { heartsOf, met } from './bonds';
-import { hash } from './config';
+import { hash, levelOf } from './config';
+import { GNOME_IDS } from './gnomes';
 import { festAt } from './fests';
 import { itemName } from './goods';
 import { houseLevel } from './estate';
@@ -19,6 +20,8 @@ const RULES: Rule[] = [
   { id: 'story_martha', from: 'martha', title: 'Noch ein Stück', text: 'Ich habe die halbe Nacht wach gelegen und an Omas Sonntage gedacht. Schön war das. Hier ist noch ein Brot für alle, die auf dem Bau arbeiten. Also für dich.', items: { bread: 1 }, when: step(3) },
   { id: 'story_oskar', from: 'oskar', title: 'Vom Bau', text: 'Ich gehe jetzt jeden Morgen einmal um das Glashaus herum. Nur so. Es steht ja gleich nebenan. Hier ist ein bisschen Holz, falls etwas klappert.', items: { wood: 5 }, when: step(5) },
   { id: 'story_done', from: 'clara', title: 'Amtliche Mitteilung', text: 'Gestern saß das ganze Dorf im Glashaus, und niemand hatte einen Grund dafür. Das ist das schönste Protokoll, das ich je geschrieben habe. Mir fallen übrigens noch ein paar andere verschlossene Türen in diesem Tal ein …', gems: 2, when: (s) => chapterDone(s.player, CHAPTERS[0]) },
+  { id: 'gnomes', from: 'finn', title: 'GANZ kleine Fußspuren!', text: 'Auf meiner Runde habe ich Fußspuren gesehen, so groß wie Bohnen! Und hinter einem Fass hat eine Zipfelmütze gewackelt! Emma sagt, das sind Wichtel. Sie verstecken sich überall im Tal, jeden Tag woanders. Schau hinter Büsche, Bäume und Kisten! Und wenn es kichert, bist du nah dran!', items: { berry: 3 }, when: (s) => levelOf(s.player.xp) >= 2 },
+  { id: 'gnomes_all', from: 'emma', title: 'Alle acht!', text: 'Meine Großmutter hat mir von den Wichteln erzählt, und ich habe es nie jemandem gesagt. Und du findest sie einfach alle. Sie suchen sich ihre Menschen aus, weißt du. Nicht umgekehrt.', items: { honey: 1 }, gems: 2, when: (s) => Object.keys(s.player.life.gnomes).length >= GNOME_IDS.length },
   { id: 'martha2', from: 'martha', title: 'Zu viel gebacken', text: 'Ich habe mich verzählt. Schon wieder. Komisch, dass es immer genau ein Brot für dich zu viel ist.', items: { bread: 2 }, when: near('martha', 2) },
   { id: 'ben2', from: 'ben', title: 'Fisch', text: 'War zu viel im Netz. Iss.', items: { trout: 2 }, when: near('ben', 2) },
   { id: 'clara2', from: 'clara', title: 'Punkt 14 auf der Liste', text: 'Auf meiner Liste steht seit Wochen „{name} danken“. Hiermit erledigt! Obwohl, ich schreibe es gleich noch einmal auf.', coins: 80, when: near('clara', 2) },

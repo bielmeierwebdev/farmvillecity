@@ -6,12 +6,13 @@ import { spawn } from 'node:child_process';
 import { deserialize, serialize } from 'node:v8';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
-import { ANIMAL_IDS, CROP_IDS, FLOOR_IDS, objectDef, SEASONS, STAGES, WALL_IDS, type ObjectKind } from '@fl/shared';
+import { ANIMAL_IDS, GNOME_IDS, CROP_IDS, FLOOR_IDS, objectDef, SEASONS, STAGES, WALL_IDS, type ObjectKind } from '@fl/shared';
 import * as G from './ground';
 import { LAYER_NAMES, layerSheet } from './models/avatar';
 import { barn, board, house, stall } from './models/buildings';
 import * as V from './models/village';
 import { animal, ANIMAL_FRAMES } from './models/animals';
+import { gnome, GNOME_FRAMES, gnomeHome } from './models/gnomes';
 import * as Y from './models/yard';
 import { crop } from './models/crops';
 import { icons } from './models/icons';
@@ -60,7 +61,8 @@ function draw(part: number, parts: number, only?: RegExp): Part {
   }
   add('rock.spring', N.rock(false)); add('rock.winter', N.rock(true)); add('stump', N.stump()); add('reeds', N.reeds()); add('lily.0', N.lily(false)); add('lily.1', N.lily(true));
   add('hay', P.hay()); add('barrel', P.barrel()); add('bench.0', P.bench(0)); add('bench.1', P.bench(1)); add('lantern', P.lantern()); add('scarecrow', P.scarecrow());
-  add('well', P.well()); add('mailbox', P.mailbox()); add('golden_sunflower', P.goldenSunflower()); add('fountain', P.fountain());
+  for (const k of GNOME_IDS) for (const f of GNOME_FRAMES) { if (!mine(`gnome.${k}`)) continue; const m = gnome(k, f); for (let d = 0; d < 8; d++) if (f !== 'sleep' || d === 1) sprites[`gnome.${k}.${f}.${d}`] = paint(m, render(m, { shadow: false, rot: (d * Math.PI) / 4 }), 0.1); }
+  add('gnome_home', gnomeHome()); add('well', P.well()); add('mailbox', P.mailbox()); add('golden_sunflower', P.goldenSunflower()); add('fountain', P.fountain());
   for (let i = 0; i < 16; i++) add(`fence.${i}`, P.fence(i));
   add('gate.x', P.gate('x')); add('gate.y', P.gate('y'));
   add('soil.dry', P.soil(false)); add('soil.wet', P.soil(true));

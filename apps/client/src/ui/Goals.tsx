@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  CURIO_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_PLAN, landOf, levelOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
+  CURIO_IDS, GNOME_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_PLAN, landOf, levelOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
   type FarmState, type Fest, type ItemId, type PlanStep, type Rating, type TrophyView,
 } from '@fl/shared';
 import { emit } from '../bus';
@@ -28,6 +28,7 @@ export function TrophyApp() {
             {t.goal !== null ? <Bar v={Math.min(t.value, t.goal)} max={t.goal} color="#f6c945" label={t.def.name} /> : <small className="fine">Titel: {t.def.title}</small>}
             {t.goal !== null && <span className="foot"><Reward {...TIER_REWARD[t.got]} />{t.ready && <Btn color="green" disabled={busy} onClick={async () => { setBusy(true); if (await act({ type: 'trophy', trophy: t.def.id })) { sfx('level'); toast(`${t.def.name}: ${TIER_NAMES[t.got]} erreicht!`, { icon: `trophy${t.got + 1}` }); } setBusy(false); }}>Abholen</Btn>}</span>}</div>
         </li>))}</ul>
+      <h3>Wichtel</h3><p>{Object.keys(s.player.life.gnomes).length} von {GNOME_IDS.length} gefunden. Irgendwo kichert es …</p><Btn onClick={() => set({ phone: 'gnomes' })}><Icon n="gnome" />Wichtelbuch öffnen</Btn>
       <h3>Fundstücke</h3><p>{Object.keys(s.player.life.curios).length} von {CURIO_IDS.length} entdeckt. Klicke unterwegs auf alles, was dir auffällt.</p><Btn onClick={() => set({ phone: 'curios' })}><Icon n="curios" />Sammlung ansehen</Btn>
       <h3>Fischkunde</h3>
       <ul className="lines">{FISH_IDS.map((f) => { const n = s.player.life.fish[f] ?? 0; return <li key={f} className={n ? '' : 'unknown'}><Icon n={f} /><b>{n ? itemName(f) : 'Unbekannt'}<small>{FISH[f].hint}</small></b><span>{n ? `${n}x` : ''}</span></li>; })}</ul>

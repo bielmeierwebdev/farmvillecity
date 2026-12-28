@@ -165,10 +165,9 @@ export class Game {
       if (!v) await tx.delete(plots).where(and(eq(plots.playerId, id), eq(plots.x, x), eq(plots.y, y)));
       else await tx.insert(plots).values({ ...v, playerId: id }).onConflictDoUpdate({ target: [plots.playerId, plots.x, plots.y], set: { crop: v.crop, progress: v.progress, at: v.at, wetUntil: v.wetUntil } });
     }
-    for (const [oid, v] of Object.entries(p.objects ?? {})) {
-      if (!v) await tx.delete(objects).where(and(eq(objects.playerId, id), eq(objects.id, oid)));
-      else await tx.insert(objects).values({ ...v, playerId: id }).onConflictDoUpdate({ target: objects.id, set: { kind: v.kind, x: v.x, y: v.y, rot: v.rot } });
-    }
+    const gone = Object.entries(p.objects ?? {}).filter(([, v]) => !v).map(([oid]) => oid), built = Object.values(p.objects ?? {}).filter((v) => !!v);
+    if (gone.length) await tx.delete(objects).where(and(eq(objects.playerId, id), inArray(objects.id, gone)));
+    if (built.length) await tx.insert(objects).values(built.map((v) => ({ ...v, playerId: id }))).onConflictDoUpdate({ target: objects.id, set: { kind: sql`excluded.kind`, x: sql`excluded.x`, y: sql`excluded.y`, rot: sql`excluded.rot` } });
     const put = Object.values(p.furniture ?? {}).filter((v) => !!v);
     for (const [fid, v] of Object.entries(p.furniture ?? {})) if (!v) await tx.delete(furniture).where(and(eq(furniture.playerId, id), eq(furniture.id, fid)));
     if (put.length) await tx.insert(furniture).values(put.map((v) => ({ ...v, playerId: id }))).onConflictDoUpdate({ target: furniture.id, set: { x: sql`excluded.x`, y: sql`excluded.y`, rot: sql`excluded.rot`, on: sql`excluded.is_on` } });

@@ -21,11 +21,12 @@ import { FEED_PRICE, ITEM_IDS, itemDef, stored, storePrice, storeRoom, STORE_MAX
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
 import { canPlace, occupancy, PUBLIC_AREAS, terrainAt } from './map';
-import { objectDef, OBJECT_KINDS, type FarmObject } from './objects';
+import { type ObjectKind, objectDef, OBJECT_KINDS, type FarmObject } from './objects';
 import { boxKey, canFurnish, comfortOf, homeMask, isFurniture, MAX_FURNITURE, misfits, restXp } from './house';
 import { FLOOR_IDS, FLOORS, lookOf, ROOM_IDS, ROOMS, WALL_IDS, WALLS } from './rooms';
 import { CURIO_COINS, CURIO_SET_GEMS, curiosIn, playOf, PLAY_MS, PLAY_XP, PLAYS_PER_HOUR } from './plays';
 import { GNOME_ALL, GNOME_FIND, GNOME_IDS, GNOME_REAP, gnomeDef, gnomeSpot } from './gnomes';
+import { canStow, designFits, MAX_DESIGN } from './design';
 import { activeQuests } from './quests';
 import { key, mergePatch, type FarmState, type Patch, type Player, type StatKey } from './state';
 import { dayIndexOf, gameTime, realDay, realWeek } from './time';
@@ -46,6 +47,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('place'), kind: z.enum(OBJECT_KINDS), ...xy, rot }),
   z.object({ type: z.literal('move'), id, ...xy, rot }),
   z.object({ type: z.literal('remove'), id }),
+  /** Umbau in einem Rutsch: aufstellen, versetzen, einlagern */ z.object({ type: z.literal('design'), add: z.array(z.object({ kind: z.enum(OBJECT_KINDS), ...xy, rot })).max(MAX_DESIGN), move: z.array(z.object({ id, ...xy, rot })).max(MAX_DESIGN), stow: z.array(id).max(MAX_DESIGN), plots: z.array(z.object({ ...xy, tx: xy.x, ty: xy.y })).max(MAX_DESIGN) }),
+  z.object({ type: z.literal('sellStored'), kind: z.enum(OBJECT_KINDS) }),
   z.object({ type: z.literal('claim'), quest: id }),
   z.object({ type: z.literal('talk'), npc: z.enum(NPC_IDS) }),
   z.object({ type: z.literal('answer'), npc: z.enum(NPC_IDS), topic: id, option: rot }),
@@ -153,6 +156,18 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
     need(level >= def.level, `${def.name} gibt es ab Stufe ${def.level}.`); need(player.coins >= def.price, 'Dafür reichen deine Münzen nicht.');
     player.coins -= def.price; player.life = { ...player.life, home: { ...player.life.home, styles: [...player.life.home.styles, key] } };
   };
+  /** Kauft ein Teil für die Farm. `n` stehen davon schon da. */
+  const buy = (kind: ObjectKind, n: number) => {
+    const def = objectDef(kind); outdoors(kind, n);
+    need(level >= (def.level ?? 1), `${def.name} gibt es ab Stufe ${def.level}.`);
+    need(player.coins >= (def.price ?? 0), 'Dafür reichen deine Münzen nicht.');
+    need(player.gems >= (def.gems ?? 0), 'Dafür reichen deine Sonnentaler nicht.');
+    need(!def.fest || festAt(now)?.season === def.fest, 'Diesen Schmuck gibt es nur während des Festes.');
+    need(player.life.marks >= (def.marks ?? 0), 'Dafür reichen deine Festmarken nicht.');
+    if (def.marks) player.life = { ...player.life, marks: player.life.marks - def.marks };
+    player.coins -= def.price ?? 0; player.gems -= def.gems ?? 0; countStat(player, 'place', 1, now);
+  };
+  const outdoors = (kind: ObjectKind, n: number) => { const def = objectDef(kind); need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.'); need(!def.max || n < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`); };
   const near = (n: NpcId) => need(canTalk(n, now, s.objects), `${NPCS[n].name} ist gerade nicht zu sprechen.`);
   const finish = (f: FavorDef) => {
     const b = bond(f.npc);
@@ -234,21 +249,29 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       break;
     }
     case 'place': {
-      const def = objectDef(a.kind);
-      need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.');
-      need(level >= (def.level ?? 1), `${def.name} gibt es ab Stufe ${def.level}.`);
-      need(!def.max || Object.values(s.objects).filter((o) => o.kind === a.kind).length < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`);
-      need(player.coins >= (def.price ?? 0), 'Dafür reichen deine Münzen nicht.');
-      need(player.gems >= (def.gems ?? 0), 'Dafür reichen deine Sonnentaler nicht.');
-      need(!def.fest || festAt(now)?.season === def.fest, 'Diesen Schmuck gibt es nur während des Festes.');
-      need(player.life.marks >= (def.marks ?? 0), 'Dafür reichen deine Festmarken nicht.');
-      need(canPlace(s, a.kind, a.x, a.y, a.rot), 'Hier ist kein Platz.');
-      if (def.marks) player.life = { ...player.life, marks: player.life.marks - def.marks };
-      player.coins -= def.price ?? 0;
-      player.gems -= def.gems ?? 0;
-      const nid = newId();
-      patch.objects[nid] = { id: nid, kind: a.kind, x: a.x, y: a.y, rot: a.rot % (def.rots ?? 1) };
-      countStat(player, 'place', 1, now);
+      buy(a.kind, Object.values(s.objects).filter((o) => o.kind === a.kind).length); need(canPlace(s, a.kind, a.x, a.y, a.rot), 'Hier ist kein Platz.');
+      const nid = newId(); patch.objects[nid] = { id: nid, kind: a.kind, x: a.x, y: a.y, rot: a.rot % (objectDef(a.kind).rots ?? 1) };
+      break;
+    }
+    case 'design': {
+      need(a.add.length + a.move.length + a.stow.length + a.plots.length, 'Hier gibt es nichts zu ändern.');
+      const ids = [...a.move.map((m) => m.id), ...a.stow], from = a.plots.map((p) => key(p.x, p.y)); need(new Set(ids).size === ids.length && new Set(from).size === from.length, 'Das geht nicht zweimal auf einmal.');
+      need(ids.every((e) => s.objects[e]) && from.every((k) => s.plots[k]), 'Das steht hier nicht mehr.'); need(a.move.every((m) => s.objects[m.id].kind !== 'marker'), 'Der Grenzstein bleibt, wo er ist.');
+      const turn = <T extends { rot: number }>(o: T, kind: ObjectKind): T => ({ ...o, rot: o.rot % (objectDef(kind).rots ?? 1) }), adds = a.add.map((e) => turn(e, e.kind)), moves = a.move.map((e) => turn(e, s.objects[e.id].kind));
+      need(designFits(s, { add: adds, move: moves, stow: a.stow, plots: a.plots }), 'Hier ist kein Platz.');
+      const n = new Map<ObjectKind, number>(); for (const o of Object.values(s.objects)) if (!a.stow.includes(o.id)) n.set(o.kind, (n.get(o.kind) ?? 0) + 1);
+      for (const e of adds) {
+        const c = n.get(e.kind) ?? 0, box = boxKey(e.kind); if (have(box) > 0) { outdoors(e.kind, c); add(box, -1); } else buy(e.kind, c);
+        n.set(e.kind, c + 1); const nid = newId(); patch.objects[nid] = { id: nid, ...e };
+      }
+      for (const e of a.stow) { const o = s.objects[e]; need(canStow(s, o), `${objectDef(o.kind).name} lässt sich gerade nicht einlagern.`); patch.objects[e] = null; add(boxKey(o.kind), 1); }
+      for (const e of moves) patch.objects[e.id] = { ...s.objects[e.id], ...e };
+      for (const k of from) patch.plots[k] = null; for (const p of a.plots) patch.plots[key(p.tx, p.ty)] = { ...s.plots[key(p.x, p.y)], x: p.tx, y: p.ty };
+      break;
+    }
+    case 'sellStored': {
+      const def = objectDef(a.kind), box = boxKey(a.kind); need(def.category !== 'home' && have(box) > 0, 'Davon liegt nichts im Lager.');
+      add(box, -1); player.coins += Math.floor((def.price ?? 0) / 2); player.gems += Math.floor((def.gems ?? 0) / 2);
       break;
     }
     case 'move': {

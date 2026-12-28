@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { storyOf, festAt, FESTS, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, objectDef, OBJECTS, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView } from '@fl/shared';
+import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
 import { atHome, inMyHouse, set, setTool, toast, useStore, type Tool } from '../store';
-import { AvatarView, Bar, Btn, Icon, useNow, WorldSprite } from './bits';
+import { AvatarView, Bar, Btn, Icon, useNow } from './bits';
 import { AtSea } from './Boat';
 import { Bed } from './Sleep';
 import { Chat } from './Chat';
+import { DecoBar } from './Design';
 import { num, two } from './format';
 import { readyTrophies } from './Goals';
 import { HouseArea } from './House';
@@ -105,26 +106,7 @@ function Seeds() {
     </div>
   );
 }
-const frameFor = (k: ObjectKind) => ({ path_dirt: 'path_dirt.0', path_stone: 'path_stone.0', path_brick: 'path_brick.0', fence: 'fence.10', gate: 'gate.x', oak: 'oak.summer.0', apple: 'apple.autumn.0', birch: 'birch.summer.0', pine: 'pine.spring.0', bush: 'bush.summer', hydrangea: 'hydrangea.summer', planter: 'planter.summer', flowers_red: 'flowers_red.summer', flowers_yellow: 'flowers_yellow.summer', flowers_blue: 'flowers_blue.summer', rock: 'rock.spring', bench: 'bench.0' } as Partial<Record<ObjectKind, string>>)[k] ?? k;
-const CATS = [['path', 'Wege'], ['fence', 'Zäune'], ['plant', 'Pflanzen'], ['decor', 'Deko'], ['yard', 'Hof'], ['fest', 'Feste']] as const;
-function DecoBar() {
-  const fest = festAt(useNow(10_000)), deco = useStore((s) => s.deco), sel = useStore((s) => (s.selected ? s.state!.objects[s.selected] : undefined)), p = useStore((s) => s.state!.player), [cat, setCat] = useState<string>('plant');
-  if (deco) {
-    const d = objectDef(deco.kind);
-    return <div className="tray panel info"><WorldSprite frame={frameFor(deco.kind)} size={48} /><span><b>{d.name}</b><small>{deco.moveId ? 'Tippe auf den neuen Platz.' : 'Tippe auf eine freie Stelle.'}</small></span>{(d.rots ?? 1) > 1 && <Btn title="Drehen (R)" onClick={() => set({ deco: { ...deco, rot: (deco.rot + 1) % 2 } })}><Icon n="turn" /></Btn>}<Btn onClick={() => set({ deco: null, selected: null })}>Fertig</Btn></div>;
-  }
-  if (sel) {
-    const d = objectDef(sel.kind), rotate = () => void act({ type: 'move', id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % 2 }), back = d.gems ? Math.floor(d.gems / 2) : Math.floor((d.price ?? 0) / 2);
-    return <div className="tray panel info"><WorldSprite frame={frameFor(sel.kind)} size={48} /><b>{d.name}</b><Btn onClick={() => set({ deco: { kind: sel.kind, rot: sel.rot, moveId: sel.id } })}><Icon n="move" />Verschieben</Btn>{(d.rots ?? 1) > 1 && <Btn onClick={rotate}><Icon n="turn" />Drehen</Btn>}{(d.use === 'stable' || d.use === 'work') && <small>Zum Abreißen muss es leer sein.</small>}{d.category !== 'building' && <Btn color="red" onClick={async () => { if (await act({ type: 'remove', id: sel.id })) { sfx('coin'); set({ selected: null }); } }}><Icon n="remove" />{d.marks ? 'Ohne Erstattung wegräumen' : <>Verkaufen für {back} <Icon n={d.gems ? 'gem' : 'coin'} /></>}</Btn>}<Btn onClick={() => set({ selected: null })}>Zurück</Btn></div>;
-  }
-  const kinds = (Object.keys(OBJECTS) as ObjectKind[]).filter((k) => (objectDef(k).fest ? 'fest' : objectDef(k).category) === cat);
-  return (
-    <div className="tray panel catalog">
-      <div className="tabs">{CATS.map(([id, l]) => <button key={id} type="button" className={cat === id ? 'on' : ''} onClick={() => { sfx('click'); setCat(id); }}>{l}</button>)}<small>Tippe auf etwas in der Farm, um es zu verschieben.</small></div>
-      <div className="goods">{kinds.map((k) => { const d = objectDef(k), off = !!d.fest && fest?.season !== d.fest, poor = d.marks ? p.life.marks < d.marks : d.gems ? p.gems < d.gems : p.coins < (d.price ?? 0), locked = levelOf(p.xp) < (d.level ?? 1); return <button key={k} type="button" className={`good ${poor || locked || off ? 'poor' : ''}`} title={d.name} onClick={() => { if (locked) { toast(`${d.name} gibt es ab Stufe ${d.level}.`, { bad: true }); return; } if (off) { toast(`${d.name} gibt es nur beim ${FESTS[d.fest!].name}.`, { bad: true }); return; } if (poor) { toast(d.marks ? 'Dafür reichen deine Festmarken nicht.' : d.gems ? 'Dafür reichen deine Sonnentaler nicht.' : 'Dafür reichen deine Münzen nicht.', { bad: true }); return; } sfx('click'); set({ deco: { kind: k, rot: 0 } }); }}><WorldSprite frame={frameFor(k)} size={56} /><span>{d.name}</span><em>{locked ? <><Icon n="lock" />Stufe {d.level}</> : <><Icon n={d.marks ? 'marks' : d.gems ? 'gem' : 'coin'} />{d.marks ?? d.gems ?? d.price}</>}</em></button>; })}</div>
-    </div>
-  );
-}
+export const frameFor = (k: ObjectKind) => ({ path_dirt: 'path_dirt.0', path_stone: 'path_stone.0', path_brick: 'path_brick.0', fence: 'fence.10', gate: 'gate.x', oak: 'oak.summer.0', apple: 'apple.autumn.0', birch: 'birch.summer.0', pine: 'pine.spring.0', bush: 'bush.summer', hydrangea: 'hydrangea.summer', planter: 'planter.summer', flowers_red: 'flowers_red.summer', flowers_yellow: 'flowers_yellow.summer', flowers_blue: 'flowers_blue.summer', rock: 'rock.spring', bench: 'bench.0' } as Partial<Record<ObjectKind, string>>)[k] ?? k;
 export function MoodButtons({ ms }: { ms: number }) {
   const a = useStore((s) => s.state!.player.avatar);
   return <>{FACES.map(([f, l]) => <button key={f} type="button" className="slot" title={l} aria-label={l} onClick={() => { sfx('click'); emit('mood', { face: f, ms }); }}><AvatarView avatar={a} face={f} crop="face" scale={2} /></button>)}</>;

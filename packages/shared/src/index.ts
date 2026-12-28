@@ -15,6 +15,7 @@ export * from './layout';
 export * from './village';
 export * from './fests';
 export * from './areas';
+export * from './design';
 export * from './gnomes';
 export * from './fishing';
 export * from './boat';

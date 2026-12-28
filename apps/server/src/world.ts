@@ -16,7 +16,7 @@ export interface Out {
   /** Die Bootsfahrt ist vorbei. */ ashore(id: string): void;
   fix(id: string, p: { x: number; y: number }): void;
 }
-const PLOT = new Set<Action['type']>(['till', 'plant', 'water', 'harvest', 'clear']), BUILD = new Set<Action['type']>(['place', 'move', 'remove']);
+const PLOT = new Set<Action['type']>(['till', 'plant', 'water', 'harvest', 'clear']), BUILD = new Set<Action['type']>(['place', 'move', 'remove', 'design', 'sellStored']);
 const REACH = 3.6, TALK_REACH = 3.6, BUILDING_REACH = 3, ASHORE_AGAIN = 5000, PARK_MS = 120_000;
 
 /** Wer ist wo? Lebt im Speicher des Servers und prüft jeden Schritt. */

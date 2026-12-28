@@ -70,6 +70,14 @@ group('Dorf kauft ein', () => {
     expect(await ask(a.c, 'action', { type: 'story', step: 'key', npc: 'clara' })).toMatchObject({ ok: false, error: 'Sprich die Person zuerst an.' });
   });
 });
+group('Gestalten', () => {
+  it('ein Umbau wird vollständig gespeichert und geht nur auf der eigenen Farm', async () => {
+    const a = await person('Gestalter'), none = { add: [], move: [], stow: [], plots: [] }, s = ok(await ask(a.c, 'action', { type: 'design', ...none, add: [{ kind: 'path_stone', x: 16, y: 24, rot: 0 }, { kind: 'path_stone', x: 17, y: 24, rot: 0 }] })) as { objects: Record<string, { id: string; kind: string; x: number }> };
+    const [p, q] = Object.values(s.objects).sort((m, n) => m.x - n.x); expect(q.x).toBe(17);
+    ok(await ask(a.c, 'action', { type: 'design', ...none, move: [{ id: p.id, x: 17, y: 24, rot: 0 }], stow: [q.id] })); const l = await game.load(a.id); expect(l.objects[p.id]).toMatchObject({ x: 17, y: 24 }); expect(l.objects[q.id]).toBeUndefined(); expect(l.inventory.home_path_stone).toBe(1);
+    ok(await ask(a.c, 'world:enter', { to: 'village' })); expect(await ask(a.c, 'action', { type: 'design', ...none, stow: [p.id] })).toMatchObject({ ok: false, error: expect.stringContaining('eigenen Farm') });
+  });
+});
 group('Wichtel', () => {
   it('finden kann man sie nur dort, wo sie stecken, und helfen lassen nur auf der eigenen Farm', async () => {
     const a = await person('Sucher'); for (const id of ['krume', 'moos', 'funkel']) expect(await ask(a.c, 'action', { type: 'gnome', id })).toMatchObject({ ok: false, error: expect.stringContaining('niemand') });

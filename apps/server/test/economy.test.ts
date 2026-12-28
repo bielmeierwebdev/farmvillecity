@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dayStart, DEFAULT_AVATAR, feeOf, findPath, isBlocked, MAP_SIZE, occupancy, OFFER_MS, xpForLevel, type ClientEvents, type DealsView, type FarmState, type Offer, type Patch, type Reply, type ServerEvents } from '@fl/shared';
+import { dayStart, DEFAULT_AVATAR, feeOf, findPath, isBlocked, MAP_SIZE, occupancy, OFFER_MS, type ClientEvents, type DealsView, type FarmState, type Offer, type Patch, type Reply, type ServerEvents } from '@fl/shared';
 import { eq, sql } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -16,7 +16,7 @@ const once = <T>(c: C, ev: string) => new Promise<T>((res, rej) => { const to = 
 async function person(name: string, goods: Record<string, number> = {}, coins = 1000) {
   const c: C = io(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true }); clients.push(c);
   const r = ok(await ask<{ state: FarmState }>(c, 'session:create', { name, avatar: DEFAULT_AVATAR })), id = r.state.player.id;
-  await game.db.update(players).set({ coins, xp: xpForLevel(6) }).where(eq(players.id, id));
+  await game.db.update(players).set({ coins,  }).where(eq(players.id, id));
   if (Object.keys(goods).length) await game.db.insert(inventory).values(Object.entries(goods).map(([item, qty]) => ({ playerId: id, item, qty })));
   return { c, id };
 }

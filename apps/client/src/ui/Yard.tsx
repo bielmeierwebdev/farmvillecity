@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ANIMAL_IDS, ANIMALS, FEED_PRICE, HAPPY, HOMES, isHome, isWork, itemName, jobsAt, levelOf, moodOf, objectDef, QUEUE, recipe, RECIPE_IDS, type Action, type Animal, type FarmObject, type ItemId } from '@fl/shared';
+import { ANIMAL_IDS, ANIMALS, FEED_PRICE, HAPPY, HOMES, isHome, isWork, itemName, jobsAt, moodOf, objectDef, QUEUE, recipe, RECIPE_IDS, type Action, type Animal, type FarmObject, type ItemId } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
 import { set, useStore } from '../store';
@@ -20,15 +20,15 @@ export function BuildingWindow() {
 }
 function Stable({ o }: { o: FarmObject }) {
   const s = useStore((e) => e.state!), t = useNow(1000), [busy, run] = useRun(), [shop, setShop] = useState(false), kind = o.kind as keyof typeof HOMES, room = HOMES[kind];
-  const herd = Object.values(s.animals).filter((a) => a.home === o.id), moods = herd.map((a) => moodOf(a, t)), feed = s.inventory.feed ?? 0, level = levelOf(s.player.xp), buying = shop || !herd.length;
+  const herd = Object.values(s.animals).filter((a) => a.home === o.id), moods = herd.map((a) => moodOf(a, t)), feed = s.inventory.feed ?? 0, buying = shop || !herd.length;
   const all = (type: 'collect' | 'feed' | 'brush', n: number, label: string, icon: string, sound: Parameters<typeof sfx>[0]) => <Btn color={n ? 'green' : 'wood'} disabled={busy || !n} onClick={() => void run({ type, home: o.id }, sound)}><Icon n={icon} />{label}{n > 0 && ` (${n})`}</Btn>;
   return (
     <Window title={objectDef(o.kind).name} icon={kind === 'coop' ? 'egg' : 'milk'} onClose={close} wide>
       <div className="tabs"><button type="button" className={buying ? '' : 'on'} disabled={!herd.length} onClick={() => setShop(false)}>Meine Tiere {herd.length}/{room}</button><button type="button" className={buying ? 'on' : ''} onClick={() => setShop(true)}>Tier kaufen</button><span className="purse"><Icon n="coin" />{num(s.player.coins)}</span></div>
       {buying ? <ul className="list">{ANIMAL_IDS.filter((k) => ANIMALS[k].home === kind).map((k) => {
-        const d = ANIMALS[k], locked = level < d.level;
-        return <li key={k} className={locked ? 'locked' : ''}><WorldSprite frame={`${k}.stand.0`} size={72} big /><div><b>{d.name}</b><p>{d.text}</p><small>Gibt alle {d.minutes} Min. {itemName(d.product)}. Frisst {d.feed} Futter je Mahlzeit.</small></div>
-          {locked ? <span className="need"><Icon n="lock" />Stufe {d.level}</span> : <Btn color="green" disabled={busy || herd.length >= room || s.player.coins < d.price} title={herd.length >= room ? 'Dieser Stall ist voll' : undefined} onClick={() => void run({ type: 'buyAnimal', home: o.id, kind: k }, 'coin').then((ok) => ok && setShop(false))}>{num(d.price)}<Icon n="coin" /></Btn>}</li>;
+        const d = ANIMALS[k];
+        return <li key={k}><WorldSprite frame={`${k}.stand.0`} size={72} big /><div><b>{d.name}</b><p>{d.text}</p><small>Gibt alle {d.minutes} Min. {itemName(d.product)}. Frisst {d.feed} Futter je Mahlzeit.</small></div>
+          {<Btn color="green" disabled={busy || herd.length >= room || s.player.coins < d.price} title={herd.length >= room ? 'Dieser Stall ist voll' : undefined} onClick={() => void run({ type: 'buyAnimal', home: o.id, kind: k }, 'coin').then((ok) => ok && setShop(false))}>{num(d.price)}<Icon n="coin" /></Btn>}</li>;
       })}</ul> : <>
         <div className="row chores">{all('collect', moods.filter((m) => m.ready).length, 'Einsammeln', 'basket', 'harvest')}{all('feed', moods.filter((m) => m.hungry).length, 'Füttern', 'feed', 'plant')}{all('brush', moods.filter((m) => m.dirty).length, 'Striegeln', 'brush', 'heart')}
           <span className="feedbox"><Icon n="feed" alt="Futter" />{feed}<Btn disabled={busy || s.player.coins < FEED_PRICE * 10} title="10 Futter kaufen" onClick={() => void run({ type: 'buyFeed', qty: 10 }, 'coin')}>+10 für {FEED_PRICE * 10}<Icon n="coin" /></Btn></span></div>
@@ -55,7 +55,7 @@ function Beast({ a, m, t, busy, run }: { a: Animal; m: ReturnType<typeof moodOf>
   );
 }
 function Works({ o }: { o: FarmObject }) {
-  const s = useStore((e) => e.state!), t = useNow(500), [busy, run] = useRun(), jobs = jobsAt(s.jobs, o.id), done = jobs.filter((j) => j.end <= t), level = levelOf(s.player.xp);
+  const s = useStore((e) => e.state!), t = useNow(500), [busy, run] = useRun(), jobs = jobsAt(s.jobs, o.id), done = jobs.filter((j) => j.end <= t);
   return (
     <Window title={objectDef(o.kind).name} icon={recipe(RECIPE_IDS.find((r) => recipe(r).at === o.kind)!).makes} onClose={close}>
       <div className="queue">{Array.from({ length: QUEUE }, (_, i) => {
@@ -64,9 +64,9 @@ function Works({ o }: { o: FarmObject }) {
         return <div key={j.id} className={`job ${j.end <= t ? 'ready' : ''}`}><i className="slot"><Icon n={r.makes} s={48} /><i className="qty">{r.qty}</i></i>{on && <Bar v={t - j.start} max={j.end - j.start} color="#7dbb4e" label="Fortschritt" />}<small>{j.end <= t ? 'Fertig' : on ? duration(j.end - t) : 'Wartet'}</small></div>;
       })}<Btn color="green" disabled={busy || !done.length} onClick={() => void run({ type: 'fetch', at: o.id }, 'harvest')}>Abholen</Btn></div>
       <ul className="list">{RECIPE_IDS.filter((r) => recipe(r).at === o.kind).map((id) => {
-        const r = recipe(id), locked = level < r.level, needs = Object.entries(r.needs) as [ItemId, number][], ok = needs.every(([i, n]) => (s.inventory[i] ?? 0) >= n);
-        return <li key={id} className={locked ? 'locked' : ''}><Icon n={r.makes} s={48} /><div><b>{r.qty > 1 ? `${r.qty} ` : ''}{itemName(r.makes)}</b><p className="row tight">{needs.map(([i, n]) => <span key={i} className={`part ${(s.inventory[i] ?? 0) < n ? 'short' : ''}`}><Icon n={i} alt={itemName(i)} />{s.inventory[i] ?? 0}/{n} {itemName(i)}</span>)}</p><small>{r.minutes} Min., +{r.xp} EP</small></div>
-          {locked ? <span className="need"><Icon n="lock" />Stufe {r.level}</span> : <Btn color="green" disabled={busy || !ok || jobs.length >= QUEUE} onClick={() => void run({ type: 'craft', at: o.id, recipe: id }, 'place')}>Herstellen</Btn>}</li>;
+        const r = recipe(id), needs = Object.entries(r.needs) as [ItemId, number][], ok = needs.every(([i, n]) => (s.inventory[i] ?? 0) >= n);
+        return <li key={id}><Icon n={r.makes} s={48} /><div><b>{r.qty > 1 ? `${r.qty} ` : ''}{itemName(r.makes)}</b><p className="row tight">{needs.map(([i, n]) => <span key={i} className={`part ${(s.inventory[i] ?? 0) < n ? 'short' : ''}`}><Icon n={i} alt={itemName(i)} />{s.inventory[i] ?? 0}/{n} {itemName(i)}</span>)}</p><small>{r.minutes} Min.</small></div>
+          {<Btn color="green" disabled={busy || !ok || jobs.length >= QUEUE} onClick={() => void run({ type: 'craft', at: o.id, recipe: id }, 'place')}>Herstellen</Btn>}</li>;
       })}</ul>
       <p><small>Die Arbeit läuft weiter, auch wenn du nicht da bist.</small></p>
     </Window>

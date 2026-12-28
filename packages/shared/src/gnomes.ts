@@ -9,7 +9,7 @@ import { gameTime, weatherOf, type Weather } from './time';
 /** Versteckte Wichtel. Jeder hat sein Gebiet, seine Zeit und jeden Spieltag ein anderes Versteck. Wer gefunden ist, zieht auf die Farm und hilft einmal am Spieltag. */
 export interface GnomeDef {
   name: string; /** Farben für Mütze, Kittel und Bart. Ohne Bart gibt es Zöpfe. */ cap: string; coat: string; beard: string | null;
-  area: Exclude<Area, 'house' | 'sea'>; /** Uhrzeit von, bis (auch über Mitternacht) */ from: number; to: number; /** Bei diesem Wetter auch außerhalb der Uhrzeit */ also?: Weather[]; /** Nur bei diesem Wetter nicht */ never?: Weather[];
+  area: Exclude<Area, 'house' | 'sea' | 'mine'>; /** Uhrzeit von, bis (auch über Mitternacht) */ from: number; to: number; /** Bei diesem Wetter auch außerhalb der Uhrzeit */ also?: Weather[]; /** Nur bei diesem Wetter nicht */ never?: Weather[];
   hint: string; hello: string; text: string; /** Was er kann */ skill: string; ask: string; thanks: string;
   job: 'water' | 'harvest' | 'brush' | 'bring'; items?: Partial<Record<ItemId, number>>; coins?: number;
 }
@@ -27,7 +27,7 @@ export type GnomeId = keyof typeof GNOMES;
 export const GNOME_IDS = Object.keys(GNOMES) as [GnomeId, ...GnomeId[]];
 export const gnomeDef = (id: GnomeId): GnomeDef => GNOMES[id];
 /** Belohnung fürs Finden und für alle zusammen. Knolle schafft so viele Felder. */
-export const GNOME_FIND = { coins: 60, gems: 1, xp: 25 }, GNOME_ALL = { coins: 500, gems: 5, xp: 100 }, GNOME_REAP = 20;
+export const GNOME_FIND = { coins: 60, gems: 1 }, GNOME_ALL = { coins: 500, gems: 5 }, GNOME_REAP = 20;
 export type Gnomes = Partial<Record<GnomeId, number>>;
 export const gnomePlace = (id: GnomeId) => { const { area } = gnomeDef(id); return area === 'farm' ? 'Deine Farm' : AREAS[area].name; };
 

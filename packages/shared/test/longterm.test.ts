@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isWild,  activeQuests, applyAction, AREAS, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
-  LAND_PLAN, castLine, BOAT, TRIP_MS, boardBoat, arrival, veil, levelOf, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, nextFest, NODES, nodeState, NPC_IDS, npcAt, occupancy, OCCS, PUBLIC_AREAS, rateFarm, realDay, realWeek, RuleError, SEASONS, starterFarm, step, terrainAt, titlesOf, TROPHIES, trophies, weekEnd, xpForLevel, key,
+  isWild,  activeQuests, applyAction, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
+  LAND_PLAN, castLine, BOAT, TRIP_MS, boardBoat, arrival, veil, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, nextFest, NODES, nodeState, NPC_IDS, npcAt, occupancy, OCCS, PUBLIC_AREAS, rateFarm, realDay, realWeek, RuleError, SEASONS, starterFarm, step, terrainAt, titlesOf, TROPHIES, trophies, weekEnd, key,
   type Action, type Area, type FarmState, type SharedArea } from '../src';
 
 /** Erster Festtag im Frühling des fünften Jahres */
@@ -10,7 +10,7 @@ let n = 0;
 function fresh(level = 6, inventory: Record<string, number> = {}, now = FEST): FarmState {
   const f = starterFarm(now);
   return {
-    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 50_000, gems: 0, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 10, life: NEW_LIFE, createdAt: now },
+    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 50_000, gems: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 10, life: NEW_LIFE, createdAt: now },
     plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory, furniture: {}, bonds: {}, animals: {}, jobs: {},
   };
 }
@@ -55,9 +55,9 @@ describe('Sammeln', () => {
     expect(nodeState(berry.id, {}, dayStart(480 + 95))).toMatchObject({ ready: false, why: 'season' });
     expect(() => run(s, { type: 'gather', node: 'q_gibtsnicht' })).toThrow(RuleError);
   });
-  it('Steinbruch erst ab Stufe 3, Festfunde nur während des Festes', () => {
+  it('Steinbruch steht offen, Festfunde nur während des Festes', () => {
     const rock = [...GATHER.values()].find((e) => e.kind === 'boulder')!, find = [...GATHER.values()].find((e) => e.kind === 'find')!;
-    expect(AREAS.quarry.level).toBe(3); expect(() => run(fresh(2), { type: 'gather', node: rock.id })).toThrow('Stufe');
+    expect(() => run(fresh(2), { type: 'gather', node: rock.id })).not.toThrow();
     expect(run(fresh(2), { type: 'gather', node: find.id }).player.life.marks).toBe(1);
     expect(() => run(fresh(2, {}, dayStart(480)), { type: 'gather', node: find.id }, dayStart(480))).toThrow(RuleError);
   });
@@ -116,21 +116,21 @@ describe('Bootsfahrt', () => {
 describe('Ausbau', () => {
   it('Land kostet Material, öffnet genau sechs Spalten und bleibt begehbar', () => {
     const s = fresh(12, { wood: 200, stone: 200, ore: 20 });
-    expect(() => run(fresh(12), { type: 'expand', what: 'land' })).toThrow('fehlt'); expect(() => run(fresh(2, { wood: 50 }), { type: 'expand', what: 'land' })).toThrow('Stufe');
-    expect(() => run(s, { type: 'till', x: 30, y: 10 })).toThrow(RuleError);
+    expect(() => run(fresh(12), { type: 'expand', what: 'land' })).toThrow('fehlt');
+    expect(() => run(s, { type: 'till', x: 42, y: 10 })).toThrow(RuleError);
     let t = run(s, { type: 'expand', what: 'land' });
     expect(t.player.coins).toBe(50_000 - LAND_PLAN[0].coins); expect(t.inventory.wood).toBe(188);
     t = { ...t, objects: Object.fromEntries(Object.entries(t.objects).filter(([, o]) => !isWild(o.kind))) };
-    t = run(t, { type: 'till', x: 34, y: 10 }); expect(t.plots['34,10']).toBeDefined(); expect(() => run(t, { type: 'till', x: 35, y: 10 })).toThrow(RuleError);
-    const occ = occupancy(t.objects); expect(isBlocked(occ, 34, 12)).toBe(false); expect(isBlocked(occupancy(s.objects), 34, 12)).toBe(true);
-    expect(findPath(MAP_SIZE, (x, y) => isBlocked(occ, x, y), () => 1, { x: 13, y: 11 }, [{ x: 33, y: 20 }])).not.toBeNull();
+    t = run(t, { type: 'till', x: 46, y: 10 }); expect(t.plots['46,10']).toBeDefined(); expect(() => run(t, { type: 'till', x: 47, y: 10 })).toThrow(RuleError);
+    const occ = occupancy(t.objects); expect(isBlocked(occ, 44, 12)).toBe(false); expect(isBlocked(occupancy(s.objects), 44, 12)).toBe(true);
+    expect(findPath(MAP_SIZE, (x, y) => isBlocked(occ, x, y), () => 1, { x: 13, y: 11 }, [{ x: 43, y: 20 }])).not.toBeNull();
     const m = Object.values(t.objects).find((o) => o.kind === 'marker')!; expect(() => run(t, { type: 'remove', id: m.id })).toThrow(RuleError); expect(() => run(t, { type: 'move', id: m.id, x: 5, y: 26, rot: 0 })).toThrow(RuleError);
-    t = run(run(t, { type: 'expand', what: 'land' }), { type: 'expand', what: 'land' }); expect(terrainAt(46, 10, 'farm', 3)).toBe('grass'); expect(() => run(t, { type: 'expand', what: 'land' })).toThrow('Stufe 14');
+    t = run(run(t, { type: 'expand', what: 'land' }), { type: 'expand', what: 'land' }); expect(terrainAt(46, 10, 'farm', 3)).toBe('grass'); expect(() => run(t, { type: 'expand', what: 'land' })).toThrow('fehlt');
   });
   it('das Haus wächst in zwei Stufen und bringt Felder', () => {
     const s = fresh(10, { wood: 200, stone: 200, ore: 20 }), a = run(s, { type: 'expand', what: 'house' }), b = run(a, { type: 'expand', what: 'house' });
     expect(Object.values(b.objects).filter((o) => o.kind.startsWith('house')).map((o) => o.kind)).toEqual(['house3']);
-    expect(fieldLimit(10, b.objects)).toBe(fieldLimit(10, s.objects) + 16); expect(rateFarm(b).points).toBeGreaterThan(rateFarm(s).points); expect(() => run(b, { type: 'expand', what: 'house' })).toThrow('voll ausgebaut');
+    expect(fieldLimit(b.objects)).toBe(fieldLimit(s.objects) + 32); expect(rateFarm(b).points).toBeGreaterThan(rateFarm(s).points); expect(() => run(b, { type: 'expand', what: 'house' })).toThrow('voll ausgebaut');
   });
 });
 describe('Feste und Aufgaben', () => {
@@ -165,7 +165,7 @@ describe('Erfolge und Bewertung', () => {
     let s = fresh(1); s = { ...s, player: { ...s.player, stats: { photo: 40 } } };
     expect(() => run(s, { type: 'trophy', trophy: 'fish' })).toThrow(RuleError); expect(() => run(s, { type: 'title', title: 'Auge für Schönes' })).toThrow(RuleError);
     for (let i = 0; i < 3; i++) s = run(s, { type: 'trophy', trophy: 'photo' });
-    expect(() => run(s, { type: 'trophy', trophy: 'photo' })).toThrow(RuleError); expect(titlesOf(s.player.life.trophies)).toEqual(['Auge für Schönes']); expect(levelOf(s.player.xp)).toBeGreaterThan(1);
+    expect(() => run(s, { type: 'trophy', trophy: 'photo' })).toThrow(RuleError); expect(titlesOf(s.player.life.trophies)).toEqual(['Auge für Schönes']);
     expect(run(s, { type: 'title', title: 'Auge für Schönes' }).player.life.title).toBe('Auge für Schönes'); expect(new Set(TROPHIES.map((t) => t.id)).size).toBe(TROPHIES.length); expect(trophies(s)).toHaveLength(TROPHIES.length);
   });
   it('Farmbewertung steigt mit Vielfalt', () => {
@@ -184,7 +184,6 @@ describe('Obstplantage', () => {
     expect([spring, summer, autumn, winter].map((t) => [ready('cherry_tree', t), ready('apple_tree', t), ready('plum_tree', t), ready('hive', t)])).toEqual([[true, false, false, true], [true, true, true, true], [false, true, true, true], [false, false, false, false]]);
     expect(() => run(fresh(3, {}, winter), { type: 'gather', node: one('apple_tree').id }, winter)).toThrow('Äpfel gibt es nur im Sommer und Herbst.');
     expect(run(fresh(3, {}, summer), { type: 'gather', node: one('cherry_tree').id }, summer).inventory.cherry).toBeGreaterThan(2);
-    expect(() => run(fresh(1, {}, summer), { type: 'gather', node: one('cherry_tree').id }, summer)).toThrow('Stufe');
   });
 });
 describe('Geheimnis der Angel', () => {

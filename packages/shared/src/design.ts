@@ -1,7 +1,6 @@
-import { levelOf } from './config';
 import { boxKey } from './house';
 import { key, type FarmState } from './state';
-import { fits, isGround, occupancy, put, terrainAt } from './map';
+import { fits, isGround, occupancy, put, tillable, } from './map';
 import { festAt } from './fests';
 import { isLoose, isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
 import type { Paintwork } from './paint';
@@ -23,7 +22,7 @@ export function designFits(s: Ground, d: Design): boolean {
   const fresh = [...d.move.map((m) => ({ ...s.objects[m.id], ...m })), ...d.add.map((a) => ({ ...a, id: '' }))], lay = (l: FarmObject[]) => l.every((o) => fits(occ, plots, o) && (put(occ, o), true));
   // Zuerst der Boden, dann Beete und Dinge
   if (!lay(fresh.filter((o) => isGround(o.kind)))) return false;
-  for (const p of d.plots) { const k = key(p.tx, p.ty); if (plots[k] || occ.has(k) || occ.ground.has(k) || terrainAt(p.tx, p.ty, 'farm', occ.land) !== 'grass') return false; plots[k] = s.plots[key(p.x, p.y)]; }
+  for (const p of d.plots) { const k = key(p.tx, p.ty); if (plots[k] || !tillable(occ, p.tx, p.ty)) return false; plots[k] = s.plots[key(p.x, p.y)]; }
   if (!lay(fresh.filter((o) => !isGround(o.kind)))) return false;
   // Unter Brücken und Seerosen muss das Wasser bleiben
   return ![...gone].some((id) => s.objects[id]?.kind === 'water') || Object.values(objects).every((o) => objectDef(o.kind).category !== 'wet' || occ.ground.get(key(o.x, o.y))?.kind === 'water');
@@ -47,7 +46,7 @@ export interface Plan { design: Design; /** Aus dem Lager genommen */ stock: num
 export function planCells(s: FarmState, kind: ObjectKind, rot: number, cells: Pt[], now: number): Plan {
   const d = objectDef(kind), occ = occupancy(s.objects), p = s.player, design: Design = { ...NO_DESIGN, add: [], stow: [] }, seen = new Set<string>();
   const out: Plan = { design, stock: 0, coins: 0, gems: 0, marks: 0, why: null }; let box = s.inventory[boxKey(kind)] ?? 0, count = d.max ? Object.values(s.objects).filter((o) => o.kind === kind).length : 0;
-  const buyable = !d.made && d.category !== 'building' && levelOf(p.xp) >= (d.level ?? 1) && (!d.fest || festAt(now)?.season === d.fest);
+  const buyable = !d.made && d.category !== 'building' && (!d.fest || festAt(now)?.season === d.fest);
   for (const c of cells) {
     const k = key(c.x, c.y), ground = isGround(kind), layer = ground ? occ.ground : occ, old = layer.get(k); if (seen.has(k)) continue; seen.add(k);
     if (design.add.length + design.stow.length >= MAX_DESIGN - 1) { out.why = 'Mehr geht nicht auf einmal.'; break; }
@@ -70,7 +69,7 @@ export function planCells(s: FarmState, kind: ObjectKind, rot: number, cells: Pt
 /** Alles, was mit mindestens einer Kachel im Rahmen liegt. */
 export function pickArea(s: Ground, a: Pt, b: Pt): { ids: string[]; plots: string[] } {
   const occ = occupancy(s.objects), ids = new Set<string>(), plots: string[] = [];
-  for (const { x, y } of areaCells(a, b, false)) { const k = key(x, y), o = occ.get(k); const g = occ.ground.get(k); if (g) ids.add(g.id); if (o && !isFixed(o.kind)) ids.add(o.id); if (s.plots[k]) plots.push(k); }
+  for (const { x, y } of areaCells(a, b, false)) { const k = key(x, y), o = occ.get(k); const g = occ.ground.get(k); if (g && g.kind !== 'soil_earth') ids.add(g.id); if (o && !isFixed(o.kind)) ids.add(o.id); if (s.plots[k]) plots.push(k); }
   return { ids: [...ids], plots };
 }
 /** Verschiebt eine Auswahl um `dx`, `dy`. */

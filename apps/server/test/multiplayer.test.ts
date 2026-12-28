@@ -118,9 +118,9 @@ group('Helfen', () => {
     await steps(b.c, path.map((p) => [p.x + 0.5, p.y + 0.5]));
     expect(await ask(b.c, 'farm:help', at)).toMatchObject({ ok: false, error: 'Helfen kannst du nur auf den Farmen deiner Freunde.' });
     await befriend(a, b);
-    const told = once<{ by: string }>(a.c, 'farm:patch'), r = await Promise.all([ask<{ player: { xp: number } }>(b.c, 'farm:help', at), ask(b.c, 'farm:help', at)]);
+    const had = (await game.load(b.id)).player.coins, told = once<{ by: string }>(a.c, 'farm:patch'), r = await Promise.all([ask<{ player: { coins: number } }>(b.c, 'farm:help', at), ask(b.c, 'farm:help', at)]);
     expect(r.filter((x) => x.ok), JSON.stringify(r)).toHaveLength(1); expect((await told).by).toBe('Hilfe');
-    expect((await game.load(a.id)).plots['6,18'].wetUntil).toBeGreaterThan(t); expect((await game.load(b.id)).player.xp).toBe(2);
+    expect((await game.load(a.id)).plots['6,18'].wetUntil).toBeGreaterThan(t); expect((await game.load(b.id)).player.coins).toBe(had + 2);
   });
 });
 group('Chat und Freunde', () => {

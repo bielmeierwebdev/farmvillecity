@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as F from '../src/index';
-import { applyAction, basketFor, CHAPTERS, chapterDone, DEFAULT_AVATAR, FEST_GOALS, festAt, dayStart, glassLook, itemDef, isItem, keepMail, lettersFor, mergePatch, NEW_LIFE, NPC_IDS, npcAt, RuleError, shopperFor, stallWares, starterFarm, storyOf, unopened, villageGifts, wishesOf, xpForLevel, type Action, type FarmState, type NpcId } from '../src/index';
+import { applyAction, basketFor, CHAPTERS, chapterDone, DEFAULT_AVATAR, FEST_GOALS, festAt, dayStart, glassLook, itemDef, isItem, keepMail, lettersFor, mergePatch, NEW_LIFE, NPC_IDS, npcAt, RuleError, shopperFor, stallWares, starterFarm, storyOf, unopened, villageGifts, wishesOf, type Action, type FarmState, type NpcId } from '../src/index';
 
 let ids = 0; const newId = () => `n${ids++}`;
 const DAY = 700, T = dayStart(DAY), H = F.DAY_MS / 24;
 function fresh(level = 5, coins = 2000, now = T): FarmState {
   const s = starterFarm(now), objects = Object.fromEntries(s.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 }
 const run = (s: FarmState, a: Action, now = T) => mergePatch(s, applyAction(s, a, now, newId));
 /** Eine Zeit am selben Tag, zu der jemand ansprechbar ist. */
@@ -26,10 +26,10 @@ describe('Kapitel 1', () => {
     expect([...new Set(looks)]).toEqual(['ruin', 'clear', 'frame', 'done']); expect(chapterDone(s.player, c)).toBe(true); expect(s.player.gems).toBeGreaterThanOrEqual(c.reward.gems);
     expect(NPC_IDS.every((n) => s.bonds[n]!.points >= c.reward.points)).toBe(true);
     for (const n of NPC_IDS) expect(F.smallTalk({ id: n, name: 'Mia', now: 0 } as never, -F.gameTime(0).dayIndex * 2, s.player).text).toBe(c.chat[n].text);
-    s = run(s, { type: 'basket' }); for (const [i, n] of basketFor(5)) expect(s.inventory[i]).toBe(n); expect(() => run(s, { type: 'basket' })).toThrow('morgen'.slice(1)); run(s, { type: 'basket' }, T + F.DAY_MS);
+    s = run(s, { type: 'basket' }); for (const [i, n] of basketFor(1)) expect(s.inventory[i]).toBe(n); expect(() => run(s, { type: 'basket' })).toThrow('morgen'.slice(1)); run(s, { type: 'basket' }, T + F.DAY_MS);
   });
-  it('beginnt erst mit der passenden Stufe und lässt nichts überspringen', () => {
-    const low = fresh(2), t = free('clara', low), s = run(low, { type: 'talk', npc: 'clara' }, t); expect(() => run(s, { type: 'story', step: 'key', npc: 'clara' }, t)).toThrow('Stufe 3');
+  it('beginnt sofort und lässt nichts überspringen', () => {
+    const low = fresh(2), t = free('clara', low), s = run(low, { type: 'talk', npc: 'clara' }, t); expect(() => run(s, { type: 'story', step: 'key', npc: 'clara' }, t)).not.toThrow();
     expect(() => run(fresh(), { type: 'story', step: 'open', npc: 'clara' }, t)).toThrow(); expect(() => run(fresh(), { type: 'story', step: 'key' }, t)).toThrow(); expect(() => run(fresh(), { type: 'basket' })).toThrow('noch nicht fertig');
   });
 });
@@ -45,7 +45,7 @@ describe('Dorfmarkt', () => {
     expect(seen.size).toBeGreaterThan(18);
   });
   it('kaufen und liefern klappt je Tag einmal und zählt für Aufgabe und Erfolge', () => {
-    let s = fresh(); const [b] = stallWares(DAY), [w] = wishesOf(DAY, 5); s = run(s, { type: 'stall', npc: b.npc, day: DAY }); expect(s.inventory[b.item]).toBe(b.qty); expect(s.player.coins).toBe(2000 - b.price);
+    let s = fresh(); const [b] = stallWares(DAY), [w] = wishesOf(DAY, 1); s = run(s, { type: 'stall', npc: b.npc, day: DAY }); expect(s.inventory[b.item]).toBe(b.qty); expect(s.player.coins).toBe(2000 - b.price);
     expect(() => run(s, { type: 'stall', npc: b.npc, day: DAY })).toThrow('heute schon'); expect(() => run(s, { type: 'stall', npc: b.npc, day: DAY }, T + F.DAY_MS)).toThrow('gestern');
     s = { ...s, inventory: {} }; expect(() => run(s, { type: 'wish', npc: w.npc, day: DAY })).toThrow('fehlt');
     const c = s.player.coins; s = run({ ...s, inventory: { [w.item]: w.qty } }, { type: 'wish', npc: w.npc, day: DAY }); expect(s.player.coins).toBe(c + w.price); expect(s.player.stats).toMatchObject({ trade: 2, help: 1 }); expect(() => run({ ...s, inventory: { [w.item]: 99 } }, { type: 'wish', npc: w.npc, day: DAY })).toThrow('heute schon');

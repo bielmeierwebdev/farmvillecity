@@ -23,6 +23,7 @@ export const PLAYS: Partial<Record<ObjectKind, PlayDef>> = {
   scarecrow: p('Begrüßen', 'wave', 'shake', ['Guten Tag, Herr Stroh!', 'Hat der gerade gezwinkert?', 'Du machst das prima.'], { shake: true }),
   bread_stand: p('Kostprobe nehmen', 'use', 'hearts', ['Mmh, noch warm!', 'Nur ein klitzekleines Stück.', 'Martha, das ist göttlich!']),
   anvil: p('Hämmern', 'hammer', 'sparks', ['Kling, klang, klong!', 'Das wird mal ein Hufeisen.', 'Bei Oskar sieht das eleganter aus.']), forge: p('Blasebalg treten', 'use', 'sparks', ['Puh, ist das heiß!', 'Fauch!', 'Jetzt glüht es richtig.']),
+  moon_lamp: look('Das Licht ist ganz kühl und weich.', 'Heute Nacht träume ich bestimmt vom Fliegen.'), mist_bowl: look('Der Nebel kräuselt sich zu einem Lächeln.', 'Pst. Ich glaube, ich höre den See.'), heart_crystal: look('Er summt! Ein bisschen schief.', 'Er leuchtet heller, wenn ich lache.'), star_rod: look('Der Stern hat gezwinkert!', 'Ob heute einer anbeißt?'),
   golden_sunflower: look('Sie dreht sich nach mir um!', 'Echtes Gold. Oder echt gelb.'),
   // Wald, See, Obstwiese und Steinbruch
   campfire: p('Marshmallow rösten', 'use', 'sparks', ['Außen knusprig, innen flüssig!', 'Ups, der ist schwarz.', 'Wer kennt eine Gruselgeschichte?', 'So warm hier.']),
@@ -35,6 +36,7 @@ export const PLAYS: Partial<Record<ObjectKind, PlayDef>> = {
   cart: p('Anschubsen', 'use', 'shake', ['Alle einsteigen!', 'Quiiietsch!', 'Die rollt wohl nirgends mehr hin.'], { items: ['stone'], shake: true }),
   // Festwiese, Strand und Meer
   stage: p('Auftreten', 'dance', 'notes', ['Tralala, tirili!', 'Und jetzt alle!', 'Zugabe? Gern!', 'Danke, danke, ihr seid wunderbar!']), fest_center: p('Tanzen', 'dance', 'notes', ['Eins, zwei, Wiegeschritt!', 'Wer tanzt mit?', 'Mir ist ganz schwindlig!']),
+  kettle: p('Hineinschauen', 'use', 'steam', ['Leer. Aber er riecht noch nach Suppe.', 'Hallooo! Ganz schön tief.', 'Bald wird hier wieder gekocht.']),
   garland: p('Anstupsen', 'use', 'sparks', ['Wie Glühwürmchen an der Schnur.', 'Bimmel, bammel!'], { shake: true }), fest_table: p('Naschen', 'use', 'hearts', ['Nur eins noch. Versprochen.', 'Wer hat den Kuchen gebacken?', 'Prost!']),
   sandcastle: p('Weiterbauen', 'harvest', 'dust', ['Noch ein Turm, dann ist sie fertig!', 'Hier kommt der Burggraben hin.', 'Hoffentlich bleibt die Flut weg.']),
   wheelhouse: p('Nebelhorn ziehen', 'use', 'horn', ['Tuuuuut!', 'Volle Kraft voraus!', 'Hier spricht die Kapitänsmütze.']),
@@ -53,7 +55,7 @@ export const PLAYS: Partial<Record<ObjectKind, PlayDef>> = {
 };
 export const playOf = (k: ObjectKind): PlayDef | undefined => PLAYS[k];
 /** So lange dauert es, bis dieselbe Stelle wieder etwas bringt, und so oft klappt es je Stunde. Ausprobieren darf man immer. */
-export const PLAY_MS = 25 * 60_000, PLAYS_PER_HOUR = 20, PLAY_XP = 2;
+export const PLAY_MS = 25 * 60_000, PLAYS_PER_HOUR = 20;
 
 /** Fundstücke für die Sammlung. Jedes Gebiet hat seine eigenen. */
 export const CURIOS = {

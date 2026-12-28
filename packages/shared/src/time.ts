@@ -28,7 +28,11 @@ export function gameTime(now: number): GameTime {
 export function seasonOf(dayIndex: number): Season {
   return SEASONS[((Math.floor(dayIndex / DAYS_PER_SEASON) % 4) + 4) % 4];
 }
-export function weatherOf(dayIndex: number): Weather {
+/** Tage mit einem Stadtfest, in jeder Jahreszeit dieselben. Dann bleibt es trocken. */
+export const FEAST_DAYS = [7, 14, 21, 28];
+export const isFeastDay = (dayIndex: number) => FEAST_DAYS.includes((((dayIndex % DAYS_PER_SEASON) + DAYS_PER_SEASON) % DAYS_PER_SEASON) + 1);
+export function weatherOf(dayIndex: number): Weather { const w = skyOf(dayIndex); return isFeastDay(dayIndex) && (w === 'rain' || w === 'snow') ? 'cloud' : w; }
+function skyOf(dayIndex: number): Weather {
   const r = hash(dayIndex, 77);
   switch (seasonOf(dayIndex)) {
     case 'spring': return r < 0.25 ? 'rain' : r < 0.5 ? 'cloud' : 'sun';

@@ -3,6 +3,7 @@ import { MAP_SIZE } from './config';
 import type { ItemId } from './goods';
 import { doorOf, EXITS, exitTo, gate, isBlocked, occupancy, type SharedArea } from './map';
 import { areaBlocked, OCCS } from './areas';
+import { feastOn, feastSpots } from './feasts';
 import { festAt } from './fests';
 import { isHouse } from './estate';
 import { isHome } from './animals';
@@ -16,7 +17,7 @@ import type { Area } from './map';
 export const NPC_IDS = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma'] as const;
 export type NpcId = (typeof NPC_IDS)[number];
 /** Ort und Tätigkeit. x, y ist die Kachel, von der aus gehandelt wird. */
-interface Spot { x: number; y: number; dir: number; anim: AnimName; text: string; face?: Face; /** genaue Sitzposition */ seat?: Pt; farm?: 'mailbox' | 'stable' | 'garden' | /** vor der Haustür */ 'home'; /** außerhalb des Dorfs */ area?: SharedArea }
+interface Spot { x: number; y: number; dir: number; anim: AnimName; text: string; face?: Face; /** genaue Sitzposition */ seat?: Pt; /** tanzt */ dance?: boolean; farm?: 'mailbox' | 'stable' | 'garden' | /** vor der Haustür */ 'home'; /** außerhalb des Dorfs */ area?: SharedArea }
 interface Stop { h: number; spots: Spot[]; /** im Haus, nicht ansprechbar */ inside?: string }
 export interface NpcDef {
   name: string; job: string; home: PlaceId; look: Avatar; about: string;
@@ -27,12 +28,12 @@ const L = (o: Partial<Avatar>): Avatar => ({ skin: 1, hair: 'short', hairColor: 
 export const NPCS: Record<NpcId, NpcDef> = {
   martha: {
     name: 'Martha', job: 'Bäckerin', home: 'bakery', about: 'Steht vor allen anderen auf und kennt jeden Appetit im Dorf.',
-    look: L({ skin: 1, hair: 'buns', hairColor: 2, eyes: 2, top: 'sweater', topColor: 7, bottom: 'longskirt', bottomColor: 8, shoes: 'sneaker', shoesColor: 0, hat: 'beanie', hatColor: 8 }),
+    look: L({ skin: 1, hair: 'buns', hairColor: 2, eyes: 2, top: 'sweater', topColor: 7, bottom: 'longskirt', bottomColor: 9, shoes: 'sneaker', shoesColor: 0, acc: 'apron', accColor: 8 }),
     love: ['strawberry', 'flour', 'berry'], like: ['wheat', 'sunflower', 'egg', 'milk'], dislike: ['corn'], birthday: { season: 'spring', day: 12 },
   },
   ben: {
     name: 'Ben', job: 'Fischer', home: 'fisher_hut', about: 'Redet wenig, hört viel und weiß, wann es regnet.',
-    look: L({ skin: 3, hair: 'curly', hairColor: 0, eyes: 0, face: 'neutral', top: 'overall', topColor: 4, bottom: 'pants', bottomColor: 4, shoes: 'boots', shoesColor: 2, hat: 'cap', hatColor: 10 }),
+    look: L({ skin: 3, hair: 'curly', hairColor: 0, eyes: 0, face: 'neutral', top: 'overall', topColor: 4, bottom: 'pants', bottomColor: 4, shoes: 'boots', shoesColor: 2, hat: 'cap', hatColor: 10, acc: 'beard' }),
     love: ['corn', 'bread', 'pike'], like: ['potato', 'tomato', 'goat_cheese', 'mackerel', 'fish_soup'], dislike: ['sunflower'], birthday: { season: 'summer', day: 21 },
   },
   clara: {
@@ -42,7 +43,7 @@ export const NPCS: Record<NpcId, NpcDef> = {
   },
   oskar: {
     name: 'Oskar', job: 'Schmied', home: 'smithy', about: 'Große Hände, lautes Lachen, sehr weiches Herz.',
-    look: L({ skin: 0, hair: 'short', hairColor: 4, eyes: 1, top: 'overall', topColor: 9, bottom: 'pants', bottomColor: 9, shoes: 'boots', shoesColor: 10, acc: 'scarf', accColor: 0 }),
+    look: L({ skin: 0, hair: 'messy', hairColor: 4, eyes: 1, top: 'overall', topColor: 9, bottom: 'pants', bottomColor: 9, shoes: 'boots', shoesColor: 10, acc: 'scarf', accColor: 0 }),
     love: ['potato', 'cheese', 'ore'], like: ['carrot', 'corn', 'bread', 'egg'], dislike: ['strawberry'], birthday: { season: 'winter', day: 17 },
   },
   finn: {
@@ -52,7 +53,7 @@ export const NPCS: Record<NpcId, NpcDef> = {
   },
   emma: {
     name: 'Emma', job: 'Tierärztin', home: 'vet', about: 'Versteht jedes Muhen, trägt Leckerli in allen Taschen und sagt Tieren immer die Wahrheit.',
-    look: L({ skin: 2, hair: 'bob', hairColor: 3, eyes: 1, top: 'shirt', topColor: 3, bottom: 'pants', bottomColor: 4, shoes: 'boots', shoesColor: 7, acc: 'scarf', accColor: 7 }),
+    look: L({ skin: 2, hair: 'braids', hairColor: 3, eyes: 1, top: 'shirt', topColor: 3, bottom: 'pants', bottomColor: 4, shoes: 'boots', shoesColor: 7, acc: 'scarf', accColor: 7 }),
     love: ['apple', 'honey', 'apple_pie'], like: ['carrot', 'feed', 'cherry', 'plum', 'goat_cheese'], dislike: ['smoked_fish'], birthday: { season: 'summer', day: 9 },
   },
 };
@@ -70,13 +71,6 @@ const sit = (bench: 'west' | 'east' | 'side', seat: 0 | 1, text: string) => {
   const x = bench === 'west' ? 11 : 16;
   return s(x + seat, 13, 2, 'sit', text, { seat: { x: x + u, y: 12.52 } });
 };
-const PARTY: Record<NpcId, Spot> = {
-  martha: s(13, 13, 1, 'wave', 'feiert den Dorfabend', { face: 'laugh' }), ben: s(16, 16, 1, 'idle', 'feiert den Dorfabend', { face: 'smile' }), clara: s(13, 16, 0, 'wave', 'eröffnet den Dorfabend', { face: 'laugh' }),
-  oskar: s(16, 14, 1, 'idle', 'feiert den Dorfabend', { face: 'laugh' }), finn: s(14, 17, 1, 'wave', 'feiert den Dorfabend', { face: 'laugh' }), emma: s(17, 15, 4, 'idle', 'feiert den Dorfabend', { face: 'smile' }),
-};
-/** Jeder siebte Tag endet mit einem Fest am Brunnen, wenn das Wetter mitspielt. */
-export const PARTY_START = 17.5, PARTY_END = 21.5;
-export const isPartyDay = (day: number) => ((day % 7) + 7) % 7 === 6 && !['rain', 'snow'].includes(weatherOf(day));
 
 /** Tagesablauf eines verheirateten Bewohners: morgens und abends auf der gemeinsamen Farm, dazwischen bei der Arbeit. */
 function shared(l: Stop[], id: NpcId, wet: boolean): Stop[] {
@@ -138,9 +132,11 @@ function plan(id: NpcId, day: number, mate = false): Stop[] {
     }
   }
   if (mate) l = shared(l, id, wet);
-  if (isPartyDay(day)) {
-    const after = l.filter((e) => e.h <= PARTY_END).at(-1)!;
-    l = [...l.filter((e) => e.h < PARTY_START), { h: PARTY_START, spots: [PARTY[id]] }, { ...after, h: PARTY_END }, ...l.filter((e) => e.h > PARTY_END)];
+  // Zum Stadtfest kommen alle, egal was sonst ansteht
+  const feast = feastOn(day);
+  if (feast) {
+    const { from, to, area } = feast.def, go = from - 0.8, after = l.filter((e) => e.h <= to + 1).at(-1)!, spots = feastSpots(feast)[id].map((e) => ({ ...e, ...(area === 'village' ? {} : { area }) }));
+    l = [...l.filter((e) => e.h < go - 1), { h: go, spots: spots.slice(0, 1) }, ...(spots.length > 1 ? [{ h: from, spots }] : []), { ...after, h: to, spots: after.spots.slice(0, 1) }, ...(after.spots.length > 1 ? [{ ...after, h: to + 1 }] : []), ...l.filter((e) => e.h > to + 1)];
   }
   return l;
 }
@@ -199,7 +195,7 @@ export function farmGround(objects: Record<string, FarmObject>): Ground {
   }
   return g;
 }
-export interface NpcPose { area: Area; x: number; y: number; dir: number; anim: AnimName; moving: boolean; text: string; face?: Face; seated: boolean; /** nicht ansprechbar */ inside: boolean }
+export interface NpcPose { area: Area; x: number; y: number; dir: number; anim: AnimName; moving: boolean; text: string; face?: Face; seated: boolean; dance?: boolean; /** nicht ansprechbar */ inside: boolean }
 export const NPC_SPEED = 1.7;
 const dirOf = (dx: number, dy: number) => (Math.round((Math.atan2(dy, dx) / Math.PI) * 4) + 8) % 8;
 
@@ -221,7 +217,7 @@ export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>, 
     left -= l;
   }
   const { spot } = leg;
-  return { area: leg.area, x: spot.seat?.x ?? b.x + 0.5, y: spot.seat?.y ?? b.y + 0.5, dir: spot.dir, anim: spot.anim, moving: false, text: leg.inside ?? spot.text, face: spot.face, seated: !!spot.seat, inside: !!leg.inside };
+  return { area: leg.area, x: spot.seat?.x ?? b.x + 0.5, y: spot.seat?.y ?? b.y + 0.5, dir: spot.dir, anim: spot.anim, moving: false, text: leg.inside ?? spot.text, face: spot.face, seated: !!spot.seat, dance: spot.dance, inside: !!leg.inside };
 }
 /** So lange darf ein begonnenes Gespräch weitergehen, wenn jemand schon nach Hause müsste. */
 export const TALK_GRACE = 120_000;

@@ -89,7 +89,7 @@ export interface ServerEvents {
   'world:leave': (id: string) => void;
   'world:moves': (list: [id: string, x: number, y: number, dir: number, anim: AnimName][]) => void;
   'world:mood': (m: { id: string; face: Face; ms: number }) => void;
-  'world:look': (m: { id: string; avatar: Avatar; level: number }) => void;
+  'world:look': (m: { id: string; avatar: Avatar }) => void;
   /** Der Server hat einen Schritt abgelehnt: zurück an diese Stelle */ 'world:fix': (p: { x: number; y: number }) => void;
   'world:farm': (p: { objects: Record<string, FarmObject | null>; plots: Record<string, Plot | null>; animals: Record<string, Animal | null>; jobs: Record<string, Job | null> }) => void;
   /** Im besuchten Haus wurde umgeräumt */ 'world:house': (h: HouseView) => void;

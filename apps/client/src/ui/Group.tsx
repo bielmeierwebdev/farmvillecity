@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ENTRIES, GOAL_OWN, GOAL_REWARD, goalClaimed, GROUP_COLORS, GROUP_ICONS, GROUP_LEVEL, GROUP_MAX, GROUP_PRICE, levelOf, ROLES, weekEnd, type GroupCard, type GroupInput, type GroupMember, type GroupTag, type GroupView, realTime } from '@fl/shared';
+import { ENTRIES, GOAL_OWN, GOAL_REWARD, goalClaimed, GROUP_COLORS, GROUP_ICONS, GROUP_MAX, GROUP_PRICE, ROLES, weekEnd, type GroupCard, type GroupInput, type GroupMember, type GroupTag, type GroupView, realTime } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { ask, claimGroup, done, foundGroup, groupAct } from '../net/session';
 import { set, setSettings, toast, useStore } from '../store';
@@ -19,7 +19,7 @@ export function Group() {
 }
 /** Ohne Gruppe: Einladungen, Suche und Gründung. */
 function Lobby() {
-  const home = useStore((s) => s.group!), p = useStore((s) => s.state!.player), [q, setQ] = useState(''), [hits, setHits] = useState<GroupCard[] | null>(null), [asked, setAsked] = useState(''), [form, setForm] = useState(false), [busy, setBusy] = useState(false), level = levelOf(p.xp);
+  const home = useStore((s) => s.group!), p = useStore((s) => s.state!.player), [q, setQ] = useState(''), [hits, setHits] = useState<GroupCard[] | null>(null), [asked, setAsked] = useState(''), [form, setForm] = useState(false), [busy, setBusy] = useState(false);
   const find = async (t: string) => { const r = await ask('group:find', t); if (r) { setHits(r); setAsked(t); } };
   useEffect(() => { void find(''); }, []);
   const run = async (f: () => Promise<boolean>, ok?: string) => { setBusy(true); if (await f() && ok) toast(ok, { icon: 'group' }); setBusy(false); };
@@ -36,8 +36,8 @@ function Lobby() {
       <h3>{asked ? 'Gefunden' : 'Gruppen mit freien Plätzen'}</h3>
       {!hits ? <p>Einen Moment …</p> : hits.filter((c) => !waits(c)).length ? <ul className="list clans">{hits.filter((c) => !waits(c)).map((c) => card(c, c.members >= GROUP_MAX ? <small>Voll</small> : c.entry === 'closed' ? <small>Nur mit Einladung</small> : <Btn color="green" disabled={busy} onClick={() => void join(c)}>{c.entry === 'ask' ? 'Anfragen' : 'Beitreten'}</Btn>))}</ul> : <p className="empty">{asked ? 'Unter diesem Namen gibt es keine Gruppe.' : 'Noch keine. Du könntest die erste gründen!'}</p>}
       <h3>Eigene Gruppe</h3>
-      <Btn color="green" disabled={level < GROUP_LEVEL || p.coins < GROUP_PRICE} onClick={() => setForm(true)}><Icon n="group" />Gruppe gründen</Btn>
-      <p><small>{level < GROUP_LEVEL ? `Das geht ab Stufe ${GROUP_LEVEL}.` : `Kostet ${GROUP_PRICE} Münzen.${p.coins < GROUP_PRICE ? ` Dir fehlen noch ${num(GROUP_PRICE - p.coins)}.` : ''}`}</small></p>
+      <Btn color="green" disabled={p.coins < GROUP_PRICE} onClick={() => setForm(true)}><Icon n="group" />Gruppe gründen</Btn>
+      <p><small>{`Kostet ${GROUP_PRICE} Münzen.${p.coins < GROUP_PRICE ? ` Dir fehlen noch ${num(GROUP_PRICE - p.coins)}.` : ''}`}</small></p>
     </>
   );
 }
@@ -75,7 +75,7 @@ function Mine({ g }: { g: GroupView }) {
       <p>Ernten, Sammeln, Herstellen, Angeln und Helfen bringen Punkte. Noch {duration(weekEnd(t) - t)}</p>
       <Bar v={g.points} max={g.goal} color="#f2b63c" label="Wochenziel" /><small>{num(g.points)} von {num(g.goal)} Punkten, davon {me?.points ?? 0} von dir</small>
       <div className="row"><Btn color="green" disabled={busy || !ready} onClick={() => void run(claimGroup).then((ok) => { if (ok) sfx('coin'); })}>{claimed ? 'Abgeholt' : <>{GOAL_REWARD.coins}<Icon n="coin" />{GOAL_REWARD.gems}<Icon n="gem" />abholen</>}</Btn>{!claimed && (me?.points ?? 0) < GOAL_OWN && <small>Trag mindestens {GOAL_OWN} Punkte bei.</small>}</div>
-      {g.asks.length > 0 && <><h3>Anfragen</h3><ul className="people">{g.asks.map((a) => <li key={a.id}><button type="button" onClick={() => set({ card: a.id })}><Mug p={a} /><span><b>{a.name}</b><small>Stufe {a.level}</small></span></button><div className="row"><Btn color="green" disabled={busy} onClick={() => void run(() => groupAct({ type: 'accept', id: a.id }))}>Annehmen</Btn><Btn disabled={busy} onClick={() => void run(() => groupAct({ type: 'reject', id: a.id }))}>Ablehnen</Btn></div></li>)}</ul></>}
+      {g.asks.length > 0 && <><h3>Anfragen</h3><ul className="people">{g.asks.map((a) => <li key={a.id}><button type="button" onClick={() => set({ card: a.id })}><Mug p={a} /><span><b>{a.name}</b><small>möchte dazu</small></span></button><div className="row"><Btn color="green" disabled={busy} onClick={() => void run(() => groupAct({ type: 'accept', id: a.id }))}>Annehmen</Btn><Btn disabled={busy} onClick={() => void run(() => groupAct({ type: 'reject', id: a.id }))}>Ablehnen</Btn></div></li>)}</ul></>}
       <h3>Mitglieder</h3><ul className="people clan">{g.people.map(row)}</ul>
       {helps && <p><small>Einladen kannst du über die Spielerkarte: Tippe jemanden an und wähle „In die Gruppe einladen“.</small></p>}
       <div className="row small">

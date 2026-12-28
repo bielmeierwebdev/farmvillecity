@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import {
-  ActionSchema, AREAS, isBedtime, nextMorning, setSlept, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, levelOf, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
+  ActionSchema, isBedtime, nextMorning, setSlept, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
   type Ack, type ClientEvents, type FarmState, type Patch, type Profile, type PublicArea, type ServerEvents,
   mateOf,
 } from '@fl/shared';
@@ -11,7 +11,7 @@ import type { Game } from './game';
 import { GroupBook, type Touched } from './groups';
 import { SocialBook } from './social';
 import { serveStatic } from './static';
-import { World, type Cruise } from './world';
+import { World, type Cruise, type Shaft } from './world';
 
 /** Nach so langer Zeit ohne Eingabe gilt man als abwesend. */
 const AWAY_MS = 3 * 60_000;
@@ -97,7 +97,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     for (const f of to) online.get(f)?.emit('friend:state', { id, online: !!place, place: sharePos ? place : null, seenAt: real() });
   };
   /** Übernimmt Änderungen aus einem Handel in die Welt, etwa eine neue Stufe. */
-  const settled = (id: string, p?: Patch) => { if (p?.player) world.applied(id, p, levelOf(p.player.xp)); };
+  const settled = (id: string, p?: Patch) => { if (p?.player) world.applied(id, p); };
   /** Profil mit Titel, Erfolgen und Farmbewertung aus dem echten Spielstand. */
   const profileOf = async (mine: string, id: string): Promise<Profile> => { const p = await social.profile(mine, id), state = await game.load(id), { title, trophies } = state.player.life; const [group, lead] = await Promise.all([groups.tag(id), mine === id ? false : groups.canInvite(mine)]); return { ...p, title, trophies, rating: rateFarm(state), group, canInvite: lead && !group && p.relation !== 'blocked' }; };
   /** Meldet der anderen Seite, was beim Handeln passiert ist. */
@@ -127,10 +127,10 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     const me = () => { if (!s.data.playerId || online.get(s.data.playerId) !== s) throw new RuleError('Du bist nicht angemeldet.'); return s.data.playerId; };
     const slow = (ok: boolean, msg = 'Das ging etwas zu schnell. Warte einen Moment.') => { if (!ok) throw new RuleError(msg); };
     /** Betritt ein Gebiet und wechselt den Socket.IO-Raum. */
-    const go = async (state: Pick<FarmState, 'player'>, target: { farm: string } | { house: string } | PublicArea | Cruise, opt: { back?: boolean; door?: boolean }) => {
-      const { id, name, avatar, xp } = state.player, [farm, fr, walls] = await Promise.all([typeof target === 'object' && 'farm' in target ? game.farm(target.farm) : typeof target === 'object' && 'house' in target ? game.house(target.house) : target, social.friendIds(id), social.walls(id)]);
+    const go = async (state: Pick<FarmState, 'player'>, target: { farm: string } | { house: string } | PublicArea | Cruise | Shaft, opt: { back?: boolean; door?: boolean }) => {
+      const { id, name, avatar } = state.player, [farm, fr, walls] = await Promise.all([typeof target === 'object' && 'farm' in target ? game.farm(target.farm) : typeof target === 'object' && 'house' in target ? game.house(target.house) : target, social.friendIds(id), social.walls(id)]);
       if (s.disconnected || online.get(id) !== s) throw new RuleError('Du bist nicht angemeldet.');
-      const { who, left, result } = world.enter({ id, name, avatar, level: levelOf(xp), mate: mateOf(state.player), friends: new Set(fr), walls: new Set(walls) }, farm, now(), opt);
+      const { who, left, result } = world.enter({ id, name, avatar, mate: mateOf(state.player), friends: new Set(fr), walls: new Set(walls) }, farm, now(), opt);
       if (left) await s.leave(left);
       await s.join(who.room.key);
       void announce(id, fr).catch(console.error);
@@ -186,14 +186,14 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
       world.check(id, action, now());
       const patch = await game.act(id, action, now());
       if (action.type === 'cast') world.hook(id, patch.player?.life.cast?.bite);
-      world.applied(id, patch, patch.player ? levelOf(patch.player.xp) : 1); world.played(id, patch);
+      world.applied(id, patch); world.played(id, patch);
       return patch;
     }));
     s.on('farm:help', (input, ack) => answer(ack, async () => {
       const id = me(), p = parse(SpotSchema.safeParse(input), 'Ungültige Anfrage.'), owner = world.host(id, p.x, p.y);
       if ((await social.relation(id, owner)) !== 'friend') throw new RuleError('Helfen kannst du nur auf den Farmen deiner Freunde.');
       const { mine, theirs } = await game.help(id, owner, p.x, p.y, now());
-      world.applied(owner, theirs, 0); world.applied(id, mine, levelOf(mine.player!.xp));
+      world.applied(owner, theirs); world.applied(id, mine);
       online.get(owner)?.emit('farm:patch', { patch: veil(theirs), by: world.get(id).name });
       return mine;
     }));
@@ -205,7 +205,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
       if (g.to === 'home' || g.to === 'visit') return go(state, { farm: host }, { back: g.back, door: g.door });
       if (g.to === 'house') return go(state, { house: host }, { back: g.back });
       if (g.to === 'sea') { const t = tripAt(state.player.life, now()); if (!t) throw new RuleError('Die Bootsfahrt ist vorbei.'); return go(state, { sea: t.host, until: t.until }, { back: g.back }); }
-      if (levelOf(state.player.xp) < AREAS[g.to].level) throw new RuleError(`${AREAS[g.to].name} öffnet sich für dich ab Stufe ${AREAS[g.to].level}.`);
+      if (g.to === 'mine') { const life = state.player.life.mine; if (!life.floor) throw new RuleError('Der Eingang zum Stollen ist im Alten Steinbruch.'); return go(state, { mine: id, life }, { back: g.back }); }
       return go(state, g.to, { back: g.back });
     }));
     s.on('world:move', (m) => { const id = s.data.playerId; if (!id || online.get(id) !== s || !steps()) return; const r = MoveSchema.safeParse(m); if (r.success) world.move(id, r.data, now()); });

@@ -1,5 +1,5 @@
 import { heartsOf, met } from './bonds';
-import { hash, levelOf } from './config';
+import { hash } from './config';
 import { GNOME_IDS } from './gnomes';
 import { festAt } from './fests';
 import { itemName } from './goods';
@@ -17,11 +17,11 @@ const near = (n: NpcId, h: number) => (s: FarmState) => heartsOf(s.bonds[n]?.poi
 const step = (n: number) => (s: FarmState) => (s.player.life.story[CHAPTERS[0].id] ?? 0) >= n;
 const RULES: Rule[] = [
   { id: 'welcome', from: 'clara', title: 'Willkommen in Sonnental', text: 'Schön, dass auf dem alten Hof wieder Licht brennt! Unser Dorf ist ein wenig eingeschlafen, aber die Leute sind herzlich. Komm vorbei, wir beißen nicht. Anbei etwas Saatgut für den Anfang.', items: { seed_carrot: 5 }, when: () => true },
-  { id: 'story_start', from: 'clara', title: 'Ein seltsamer Fund', text: 'Beim Aufräumen im Rathaus ist mir etwas in die Hände gefallen, das dich interessieren könnte. Ich mag es nicht aufschreiben, sonst weiß es morgen das ganze Dorf. Finn liest nämlich Postkarten. Komm bitte zu mir!', when: (s) => step(1)(s) || !!storyOf(s.player)?.open },
+  { id: 'story_start', from: 'clara', title: 'Ein seltsamer Fund', text: 'Beim Aufräumen im Rathaus ist mir etwas in die Hände gefallen, das dich interessieren könnte. Ich mag es nicht aufschreiben, sonst weiß es morgen das ganze Dorf. Finn liest nämlich Postkarten. Komm bitte zu mir!', when: (s) => step(1)(s) || !!storyOf(s.player) },
   { id: 'story_martha', from: 'martha', title: 'Noch ein Stück', text: 'Ich habe die halbe Nacht wach gelegen und an Omas Sonntage gedacht. Schön war das. Hier ist noch ein Brot für alle, die auf dem Bau arbeiten. Also für dich.', items: { bread: 1 }, when: step(3) },
   { id: 'story_oskar', from: 'oskar', title: 'Vom Bau', text: 'Ich gehe jetzt jeden Morgen einmal um das Glashaus herum. Nur so. Es steht ja gleich nebenan. Hier ist ein bisschen Holz, falls etwas klappert.', items: { wood: 5 }, when: step(5) },
   { id: 'story_done', from: 'clara', title: 'Amtliche Mitteilung', text: 'Gestern saß das ganze Dorf im Glashaus, und niemand hatte einen Grund dafür. Das ist das schönste Protokoll, das ich je geschrieben habe. Mir fallen übrigens noch ein paar andere verschlossene Türen in diesem Tal ein …', gems: 2, when: (s) => chapterDone(s.player, CHAPTERS[0]) },
-  { id: 'gnomes', from: 'finn', title: 'GANZ kleine Fußspuren!', text: 'Auf meiner Runde habe ich Fußspuren gesehen, so groß wie Bohnen! Und hinter einem Fass hat eine Zipfelmütze gewackelt! Emma sagt, das sind Wichtel. Sie verstecken sich überall im Tal, jeden Tag woanders. Schau hinter Büsche, Bäume und Kisten! Und wenn es kichert, bist du nah dran!', items: { berry: 3 }, when: (s) => levelOf(s.player.xp) >= 2 },
+  { id: 'gnomes', from: 'finn', title: 'GANZ kleine Fußspuren!', text: 'Auf meiner Runde habe ich Fußspuren gesehen, so groß wie Bohnen! Und hinter einem Fass hat eine Zipfelmütze gewackelt! Emma sagt, das sind Wichtel. Sie verstecken sich überall im Tal, jeden Tag woanders. Schau hinter Büsche, Bäume und Kisten! Und wenn es kichert, bist du nah dran!', items: { berry: 3 }, when: (s) => (s.player.stats.harvest ?? 0) >= 6 },
   { id: 'gnomes_all', from: 'emma', title: 'Alle acht!', text: 'Meine Großmutter hat mir von den Wichteln erzählt, und ich habe es nie jemandem gesagt. Und du findest sie einfach alle. Sie suchen sich ihre Menschen aus, weißt du. Nicht umgekehrt.', items: { honey: 1 }, gems: 2, when: (s) => Object.keys(s.player.life.gnomes).length >= GNOME_IDS.length },
   { id: 'martha2', from: 'martha', title: 'Zu viel gebacken', text: 'Ich habe mich verzählt. Schon wieder. Komisch, dass es immer genau ein Brot für dich zu viel ist.', items: { bread: 2 }, when: near('martha', 2) },
   { id: 'ben2', from: 'ben', title: 'Fisch', text: 'War zu viel im Netz. Iss.', items: { trout: 2 }, when: near('ben', 2) },

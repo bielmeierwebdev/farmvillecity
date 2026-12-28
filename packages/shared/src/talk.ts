@@ -2,16 +2,18 @@ import { heartsOf, met, NO_BOND, type Bond } from './bonds';
 import { hash } from './config';
 import { itemName } from './goods';
 import { l, o, type Line, type Option } from './lines';
+import { feastAt } from './feasts';
+import { FEAST_LINES } from './feastlines';
 import { LOVE, loveOf, mateOf } from './romance';
 import { sceneDef } from './scenes';
-import { isBirthday, isPartyDay, NPC_IDS, NPCS, PARTY_END, PARTY_START, type NpcId } from './npcs';
+import { isBirthday, NPC_IDS, NPCS, type NpcId } from './npcs';
 import { chapterDone, CHAPTERS } from './story';
 import type { Player } from './state';
 import { gameTime, weatherOf, type Weather } from './time';
 
 export interface Topic { id: string; hearts: number; lines: Line[]; options: Option[] }
 interface Voice {
-  first: Line[]; /** Begrüßung für 0-1, 2-3 und ab 4 Herzen */ hello: [Line, Line, Line]; again: Line; weather: Record<Weather, Line>; party: Line;
+  first: Line[]; /** Begrüßung für 0-1, 2-3 und ab 4 Herzen */ hello: [Line, Line, Line]; again: Line; weather: Record<Weather, Line>;
   chat: Line[]; close: Line[]; topics: Topic[]; bye: Line; offer: string;
   gift: Record<'love' | 'like' | 'neutral' | 'dislike' | 'birthday' | 'full', Line>; recallGift: Line; recallFavor: Line; birthday: Line;
 }
@@ -22,7 +24,6 @@ export const VOICES: Record<NpcId, Voice> = {
     hello: [l('smile', 'Guten Tag, {name}! Frisch gebacken ist heute alles, sogar meine Laune.'), l('smile', '{name}, Schatz! Komm näher, die Brötchen sind noch warm.'), l('laugh', 'Da ist ja mein Lieblingsmensch vom Hügel! Ich habe dir die knusprigste Ecke aufgehoben.')],
     again: l('smile', 'Na, noch Hunger? Oder nur Lust auf ein Schwätzchen?'),
     weather: { sun: l('laugh', 'Bei der Sonne geht der Teig fast von allein auf!'), cloud: l('neutral', 'Grauer Himmel, goldene Kruste. So gleicht sich das aus.'), rain: l('sad', 'Bei Regen bleibt mir immer Brot übrig. Das macht mich ganz traurig.'), snow: l('smile', 'Schnee draußen, Ofen drinnen. Rate, wo es mir besser gefällt.') },
-    party: l('laugh', 'Dorfabend! Ich habe drei Bleche Kuchen gebacken und zwei davon sind schon weg!'),
     chat: [l('neutral', 'Um halb sechs stehe ich hinter der Theke. Da schläft sogar der Hahn noch.'), l('smile', 'Gieß deine Felder, Schatz. Nasser Boden, doppelt so schnelles Korn. Das weiß jede Bäckerin.'), l('laugh', 'Oskar hat einmal sieben Brote an einem Tag gegessen. Sieben! Ich war so stolz.'), l('neutral', 'Ben bringt mir Fisch und nimmt Brot. Geredet haben wir dabei bisher vier Wörter.'), l('smile', 'Abends gehe ich gern zum See. Da ist es so still, dass ich den Teig denken höre.')],
     close: [l('sad', 'Weißt du, die Bäckerei gehörte meiner Oma. An manchen Morgen decke ich noch zwei Tassen.'), l('smile', 'Seit du hier bist, backe ich ein Brötchen mehr. Nur so. Falls du vorbeikommst.')],
     topics: [
@@ -39,7 +40,6 @@ export const VOICES: Record<NpcId, Voice> = {
     hello: [l('neutral', 'Tag.'), l('smile', 'Ah, {name}. Dachte mir schon, dass du kommst. Die Enten waren unruhig.'), l('smile', '{name}. Setz dich. Bei dir beißen sie besser, ich schwöre es.')],
     again: l('neutral', 'Noch da? Gut. Stört mich nicht.'),
     weather: { sun: l('neutral', 'Zu hell. Da sehen einen die Fische kommen.'), cloud: l('smile', 'Wolken. Gutes Licht. Gute Ruhe.'), rain: l('laugh', 'Regen! Endlich. Alle rennen rein, und der See gehört mir.'), snow: l('neutral', 'Das Eis knackt manchmal. Es redet mehr als ich.') },
-    party: l('smile', 'Viele Leute hier. Aber gute Leute. Ich bleibe noch ein bisschen.'),
     chat: [l('neutral', 'Regen gießt deine Felder. Spar dir an solchen Tagen die Kanne.'), l('neutral', 'Morgens um halb fünf ist der See wie Glas. Lohnt sich.'), l('smile', 'Finn schaut mir abends zu. Er hält es ganze zwei Minuten still aus. Ist schon viel, für ihn.'), l('neutral', 'Marthas Brot. Das ist alles, was ich dazu sage. Marthas Brot.'), l('neutral', 'Netze flicken ist wie Unkraut jäten. Hört nie auf. Beruhigt trotzdem.'), l('neutral', 'Dein Teich hinterm Hof. Barsche drin, Karpfen auch. Die Großen sind woanders.'), l('smile', 'Hinterm Spiegelsee liegt die Muschelbucht. Am Steg liegt mein Kutter, die „Möwe“. Ich vermiete sie.'), l('neutral', 'Draußen auf dem Meer beißt anderes. Bei Tag der mit dem Schwert, bei Nacht der mit der Laterne.')],
     close: [l('sad', 'Früher bin ich zur See gefahren. Große Schiffe. War nie so allein wie dort unter hundert Leuten.'), l('smile', 'Ich rede nicht viel. Mit dir schon mehr als im ganzen letzten Jahr.')],
     topics: [
@@ -56,8 +56,7 @@ export const VOICES: Record<NpcId, Voice> = {
     hello: [l('smile', 'Guten Tag, {name}! Alles in Ordnung auf der Farm? Ich notiere: ja.'), l('smile', '{name}! Du stehst heute gar nicht auf meiner Liste. Umso schöner.'), l('laugh', 'Meine Liste hat heute einen einzigen Punkt: {name} treffen. Erledigt!')],
     again: l('smile', 'Tagesordnungspunkt Verschiedenes. Was gibt es noch?'),
     weather: { sun: l('smile', 'Sonne in Sonnental. So steht es im Prospekt, und so gehört sich das!'), cloud: l('neutral', 'Bewölkt. Das Rathaus nimmt dazu keine Beschwerden entgegen.'), rain: l('sad', 'Regen! Und ich hatte die Stühle schon draußen.'), snow: l('surprised', 'Schnee! Wer hat das genehmigt? Es ist wunderschön!') },
-    party: l('laugh', 'Dorfabend! Alle da, niemand streitet, die Laternen gehen an. Genau dafür mache ich das alles.'),
-    chat: [l('neutral', 'Jeden siebten Tag gibt es einen Dorfabend am Brunnen. Außer bei Regen. Steht auch in deinem Kalender.'), l('smile', 'Für jeden erledigten Auftrag im Dorf bekommst du Münzen und, viel wichtiger, einen guten Ruf.'), l('neutral', 'Früher war hier nur Wiese und ein Brunnen. Und sehr viele Meinungen darüber.'), l('laugh', 'Finn hat mir einmal einen Brief zugestellt, bevor ich ihn abgeschickt hatte. Frag nicht.'), l('smile', 'Oskar und ich planen neue Laternen. Er hämmert, ich nicke. Das funktioniert.')],
+    chat: [l('neutral', 'Jeden siebten Tag feiert das ganze Dorf zusammen, jedes Mal ein anderes Fest. Steht auch in deinem Kalender.'), l('smile', 'Für jeden erledigten Auftrag im Dorf bekommst du Münzen und, viel wichtiger, einen guten Ruf.'), l('neutral', 'Früher war hier nur Wiese und ein Brunnen. Und sehr viele Meinungen darüber.'), l('laugh', 'Finn hat mir einmal einen Brief zugestellt, bevor ich ihn abgeschickt hatte. Frag nicht.'), l('smile', 'Oskar und ich planen neue Laternen. Er hämmert, ich nicke. Das funktioniert.')],
     close: [l('sad', 'Darf ich ehrlich sein? Nachts frage ich mich, ob ich das alles gut genug mache.'), l('smile', 'Du bist die einzige Person, bei der ich meine Liste weglege. Merkst du? Sie liegt da drüben.')],
     topics: [
       { id: 'clara_wish', hearts: 0, lines: [l('smile', 'Eine kleine Bürgerbefragung! Teilnehmerzahl bisher: eins. Du.'), l('neutral', 'Was braucht Sonnental am dringendsten?')], options: [o('Mehr Feste!', 6, 'laugh', 'Notiert, unterstrichen, zwei Ausrufezeichen!', 'Du wolltest mehr Feste. Ich arbeite daran, versprochen!'), o('Mehr Blumen.', 6, 'smile', 'Blumen! Dafür finde ich sogar im Haushalt noch einen Topf.', 'Dein Wunsch nach mehr Blumen hängt bei mir am Brett.'), o('Es ist gut, wie es ist.', 7, 'surprised', 'Das ... hat noch niemand geantwortet. Danke. Das tut gut.', '„Es ist gut, wie es ist.“ Das habe ich mir eingerahmt.')] },
@@ -73,7 +72,6 @@ export const VOICES: Record<NpcId, Voice> = {
     hello: [l('smile', 'Moin, {name}! Komm rein in die gute Stube, also vor die Tür.'), l('laugh', '{name}! Genau dich habe ich gebraucht. Halt mal. Ach was, Spaß!'), l('laugh', 'Da ist {name}! Der Amboss klingt gleich viel fröhlicher!')],
     again: l('laugh', 'Du schon wieder! Kannst wohl nicht genug vom Krach bekommen?'),
     weather: { sun: l('smile', 'Draußen heiß, am Feuer heißer. Ich schwitze Eisen!'), cloud: l('smile', 'Schmiedewetter! Nicht zu heiß, nicht zu nass.'), rain: l('neutral', 'Regen und Glut. Zischt schön, bringt aber nichts voran.'), snow: l('laugh', 'Bei mir schmilzt der Schnee drei Schritte vor der Tür. Praktisch, was?') },
-    party: l('laugh', 'Tanzen? Ich? Na klar! Geh lieber zwei Schritte zurück!'),
     chat: [l('smile', 'Eine gute Hacke gräbt fast allein. Deine habe übrigens ich gemacht. Vor Jahren. Hält noch, oder?'), l('neutral', 'Nachts suche ich am See Sternbilder. Den Großen Amboss habe ich selbst entdeckt.'), l('laugh', 'Clara hat eine Liste für ihre Listen. Ich habe ihr eine Klammer dafür geschmiedet. Die größte des Landes!'), l('smile', 'Zwischen sieben und elf findest du mich am Amboss. Einfach dem Krach nach.'), l('neutral', 'Erdbeeren? Davon bekomme ich Ausschlag. Sag das nicht Martha, die backt so gern Törtchen.')],
     close: [l('sad', 'Alle denken, ich wäre immer laut. Zu Hause ist es manchmal ganz schön leise.'), l('smile', 'Ich schmiede etwas für dich. Mehr sage ich nicht. Ups. Jetzt habe ich es gesagt.')],
     topics: [
@@ -90,7 +88,6 @@ export const VOICES: Record<NpcId, Voice> = {
     hello: [l('smile', 'Hallo, {name}! Keine Zeit, aber für dich zwei Minuten!'), l('laugh', '{name}! Ich habe so viel zu erzählen und so wenig Puste!'), l('laugh', 'Beste Adresse im ganzen Tal! Hallo, {name}!')],
     again: l('surprised', 'Schon wieder du? Bin ich im Kreis gelaufen?'),
     weather: { sun: l('smile', 'Trockene Briefe, trockene Socken. Ein perfekter Tag!'), cloud: l('smile', 'Wolken sind gut. Da schwitzt der Rucksack nicht so.'), rain: l('sad', 'Heute sind alle Briefe wellig. Und ich auch.'), snow: l('laugh', 'Ich bin dreimal ausgerutscht und zweimal davon mit Absicht!') },
-    party: l('laugh', 'Dorfabend! Heute trage ich nur eins aus: gute Laune!'),
     chat: [l('smile', 'Gegen halb acht bin ich bei dir am Briefkasten. Und nachmittags noch einmal, weil es bei dir so schön ist.'), l('neutral', 'Ich lese keine Postkarten. Nie. Tante Inge kommt übrigens am Sonntag. Hoppla.'), l('smile', 'Wenn du jemandem etwas schenkst, das er liebt, wird er es nie vergessen. Clara und Sonnenblumen, nur so als Beispiel!'), l('surprised', 'Wusstest du, dass Ben früher zur See gefahren ist? Von mir hast du das nicht!'), l('laugh', 'Karotten sind gut für die Augen. Und Augen sind gut für Hausnummern!')],
     close: [l('sad', 'Ich bringe allen Briefe. Aber für mich ist fast nie einer dabei. Komisch, oder?'), l('smile', 'Weißt du, warum ich nachmittags noch einmal zu dir komme? Post ist da keine. Ich mag es einfach bei dir.')],
     topics: [
@@ -107,7 +104,6 @@ export const VOICES: Record<NpcId, Voice> = {
     hello: [l('smile', 'Hallo, {name}! Alles gesund auf deinem Hof?'), l('smile', '{name}, wie schön! Du riechst nach Heu. Das ist ein Kompliment.'), l('laugh', '{name}! Meine Patienten freuen sich immer, wenn du kommst. Ich natürlich auch!')],
     again: l('smile', 'Noch eine Frage? Ich habe Zeit, meine Patienten schlafen.'),
     weather: { sun: l('smile', 'Bei Sonne liegen alle draußen und tun so, als wären sie nie krank gewesen.'), cloud: l('neutral', 'Bewölkt. Genau richtig für alle mit dickem Fell.'), rain: l('laugh', 'Regen! Die Enten jubeln, die Katzen schreiben Beschwerdebriefe.'), snow: l('smile', 'Im Schnee sehe ich morgens genau, wer nachts zu Besuch war.') },
-    party: l('smile', 'Dorfabend! Ich habe nur ganz kurz jemanden in der Jackentasche. Er schläft.'),
     chat: [l('smile', 'Tiere, die satt und gestriegelt sind, geben ein Stück mehr. Sie zeigen damit, dass sie sich wohlfühlen.'), l('neutral', 'Eine Mahlzeit hält etwa sechs Stunden, einmal Striegeln zwölf. Danach machen Tiere einfach Pause.'), l('laugh', 'Marthas Kater hat Übergewicht. Marthas Kater wohnt über einer Bäckerei. Ich sehe da einen Zusammenhang.'), l('smile', 'Nachmittags bin ich oft in der Obstplantage. Geh am Spiegelsee den Weg nach Norden, die Bienen dort sind sehr höflich.'), l('neutral', 'Kirschen hängen im Frühling und im Sommer. Auf Äpfel und Pflaumen musst du bis zum Sommer warten.')],
     close: [l('sad', 'Manchmal kann ich nicht helfen. Dann sitze ich einfach daneben und halte eine Pfote. Das ist auch etwas.'), l('smile', 'Die Tiere sind ganz ruhig, wenn du da bist. Das können nicht viele. Ich habe es gleich gemerkt.')],
     topics: [
@@ -137,7 +133,7 @@ export function greeting({ id, bond, name, now, player }: TalkContext, favorName
   const love = player && loveOf(player), dear = love?.npc === id && LOVE[id][love.stage === 'married' ? 'married' : 'dating'];
   if (dear && hash(g.dayIndex, 77) < 0.75) return say(dear[g.dayIndex % dear.length]);
   if (player && love?.stage === 'married' && !dear && g.dayIndex - love.since < 6) return say(gossipOf(id, player)!);
-  if (isPartyDay(g.dayIndex) && g.clock >= PARTY_START && g.clock < PARTY_END) return say(v.party);
+  const feast = feastAt(now); if (feast) return say(FEAST_LINES[id][feast.def.kind]);
   const mem = Object.values(b.memories), gift = mem.filter((m) => m.kind === 'gift' && ['love', 'like'].includes(m.value)).sort((x, y) => y.at - x.at)[0], favor = mem.filter((m) => m.kind === 'favor').sort((x, y) => y.at - x.at)[0], hello = say(v.hello[Math.floor(Math.min(h, 5) / 2)]);
   const pool: Line[][] = [hello, [...hello, v.weather[weatherOf(g.dayIndex)]], say(v.weather[weatherOf(g.dayIndex)])];
   if (gift) pool.push(say(v.recallGift, itemName(gift.ref)));

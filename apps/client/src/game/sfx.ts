@@ -1,38 +1,70 @@
-/** Kleine, zur Laufzeit erzeugte Klänge. */
+/** Kleine, zur Laufzeit erzeugte Klänge: gezupfte Töne wie von Kalimba und Holz, dazu gefiltertes Rauschen für Erde, Wasser und Laub. */
 import { get } from '../store';
 
-type Note = [freq: number, at: number, len: number, type?: OscillatorType, vol?: number];
+/** Gezupfter Ton */ type Note = [freq: number, at: number, len: number, vol?: number];
+/** Rauschen durch einen Filter, `to` ist die Filterfrequenz am Ende */ type Hiss = { at: number; len: number; from: number; to?: number; vol: number; q?: number };
+/** Dumpfer Schlag, der in der Tonhöhe fällt */ type Thud = { at: number; from: number; to: number; len: number; vol: number };
+interface Voice { notes?: Note[]; hiss?: Hiss[]; thud?: Thud[]; /** frühestens nach so vielen Millisekunden noch einmal */ gap?: number }
 const SOUNDS = {
-  click: [[520, 0, 0.05, 'square', 0.25]], hoe: [[110, 0, 0.09, 'triangle', 1], [70, 0.03, 0.1, 'square', 0.4]], plant: [[300, 0, 0.06, 'triangle'], [420, 0.06, 0.07, 'triangle']],
-  water: [[900, 0, 0.05, 'sine', 0.4], [700, 0.07, 0.05, 'sine', 0.4], [1000, 0.14, 0.06, 'sine', 0.4]], harvest: [[523, 0, 0.07, 'triangle'], [659, 0.06, 0.07, 'triangle'], [784, 0.12, 0.1, 'triangle']],
-  coin: [[988, 0, 0.06, 'square', 0.35], [1319, 0.06, 0.16, 'square', 0.35]], place: [[200, 0, 0.07, 'triangle', 1], [260, 0.05, 0.08, 'triangle', 0.8]], bad: [[220, 0, 0.09, 'square', 0.3], [180, 0.09, 0.12, 'square', 0.3]],
-  bite: [[880, 0, 0.06, 'square', 0.4], [1175, 0.08, 0.06, 'square', 0.4], [880, 0.16, 0.08, 'square', 0.4]],
-  phone: [[660, 0, 0.05, 'sine'], [880, 0.05, 0.08, 'sine']], shutter: [[1500, 0, 0.02, 'square', 0.4], [700, 0.05, 0.03, 'square', 0.4]],
-  msg: [[784, 0, 0.07, 'triangle', 0.6], [1047, 0.08, 0.14, 'triangle', 0.6]],
-  talk: [[440, 0, 0.05, 'triangle', 0.5], [554, 0.05, 0.06, 'triangle', 0.5]], heart: [[659, 0, 0.1, 'triangle'], [880, 0.1, 0.1, 'triangle'], [1175, 0.2, 0.28, 'triangle']],
-  rustle: [[1400, 0, 0.04, 'sawtooth', 0.12], [900, 0.05, 0.05, 'sawtooth', 0.12], [1700, 0.12, 0.04, 'sawtooth', 0.1], [1100, 0.18, 0.05, 'sawtooth', 0.1]], clang: [[1760, 0, 0.18, 'square', 0.25], [1320, 0.24, 0.16, 'square', 0.2], [1760, 0.48, 0.2, 'square', 0.22]],
-  horn: [[147, 0, 0.9, 'sawtooth', 0.8], [110, 0, 0.9, 'square', 0.4]], echo: [[587, 0, 0.2, 'triangle', 0.7], [494, 0.35, 0.2, 'triangle', 0.35], [494, 0.7, 0.2, 'triangle', 0.16]], bubble: [[420, 0, 0.05, 'sine', 0.5], [620, 0.08, 0.05, 'sine', 0.5], [520, 0.18, 0.06, 'sine', 0.4], [760, 0.27, 0.05, 'sine', 0.4]],
-  tune: [[523, 0, 0.2, 'triangle'], [659, 0.18, 0.2, 'triangle'], [784, 0.36, 0.2, 'triangle'], [659, 0.54, 0.2, 'triangle'], [880, 0.72, 0.2, 'triangle'], [784, 0.9, 0.4, 'triangle'], [262, 0, 0.4, 'triangle', 0.4], [349, 0.72, 0.5, 'triangle', 0.4]], sing: [[784, 0, 0.16, 'triangle', 0.5], [880, 0.17, 0.16, 'triangle', 0.5], [988, 0.34, 0.16, 'triangle', 0.5], [784, 0.52, 0.3, 'triangle', 0.5]],
-  lamp: [[700, 0, 0.03, 'square', 0.3], [980, 0.03, 0.04, 'square', 0.25]], snore: [[98, 0, 0.35, 'triangle', 0.4], [82, 0.5, 0.4, 'triangle', 0.35]],
-  giggle: [[1175, 0, 0.05, 'sine', 0.35], [1480, 0.08, 0.05, 'sine', 0.35], [1245, 0.16, 0.05, 'sine', 0.35], [1568, 0.24, 0.05, 'sine', 0.35], [1319, 0.32, 0.08, 'sine', 0.3]],
-  level: [[523, 0, 0.12, 'triangle'], [659, 0.12, 0.12, 'triangle'], [784, 0.24, 0.12, 'triangle'], [1047, 0.36, 0.35, 'triangle']],
-} satisfies Record<string, Note[]>;
-let ctx: AudioContext | null = null;
+  click: { hiss: [{ at: 0, len: 0.03, from: 1500, vol: 0.16, q: 1.5 }], thud: [{ at: 0, from: 330, to: 240, len: 0.05, vol: 0.16 }], gap: 40 },
+  hoe: { thud: [{ at: 0, from: 130, to: 62, len: 0.13, vol: 0.55 }], hiss: [{ at: 0.015, len: 0.13, from: 900, to: 320, vol: 0.3 }] },
+  plant: { thud: [{ at: 0, from: 170, to: 110, len: 0.07, vol: 0.25 }], hiss: [{ at: 0.03, len: 0.09, from: 1300, to: 600, vol: 0.12 }] },
+  water: { hiss: [{ at: 0, len: 0.42, from: 2100, to: 1100, vol: 0.13, q: 0.8 }], thud: [{ at: 0.1, from: 480, to: 640, len: 0.05, vol: 0.06 }, { at: 0.22, from: 420, to: 590, len: 0.05, vol: 0.05 }] },
+  harvest: { hiss: [{ at: 0, len: 0.08, from: 1600, to: 900, vol: 0.12 }], notes: [[392, 0.04, 0.3, 0.3], [494, 0.11, 0.35, 0.28]] },
+  coin: { notes: [[784, 0, 0.22, 0.24], [1175, 0.07, 0.4, 0.22]], gap: 60 },
+  place: { thud: [{ at: 0, from: 190, to: 95, len: 0.1, vol: 0.45 }], hiss: [{ at: 0, len: 0.05, from: 800, vol: 0.14 }] },
+  bad: { notes: [[220, 0, 0.18, 0.3], [185, 0.11, 0.26, 0.28]], gap: 250 },
+  bite: { thud: [{ at: 0, from: 300, to: 520, len: 0.07, vol: 0.3 }], notes: [[659, 0.06, 0.25, 0.32], [880, 0.15, 0.3, 0.32]] },
+  phone: { notes: [[523, 0, 0.18, 0.2], [659, 0.06, 0.24, 0.18]] },
+  shutter: { hiss: [{ at: 0, len: 0.025, from: 2600, vol: 0.16 }, { at: 0.07, len: 0.04, from: 1500, vol: 0.14 }] },
+  msg: { notes: [[587, 0, 0.3, 0.24], [784, 0.1, 0.45, 0.22]], gap: 400 },
+  talk: { notes: [[330, 0, 0.13, 0.2], [392, 0.06, 0.16, 0.18]] },
+  heart: { notes: [[523, 0, 0.4, 0.26], [659, 0.13, 0.4, 0.26], [784, 0.26, 0.7, 0.26]] },
+  rustle: { hiss: [{ at: 0, len: 0.12, from: 2400, to: 1500, vol: 0.09, q: 0.6 }, { at: 0.1, len: 0.16, from: 1900, to: 1200, vol: 0.08, q: 0.6 }] },
+  clang: { thud: [{ at: 0, from: 240, to: 150, len: 0.07, vol: 0.32 }], hiss: [{ at: 0, len: 0.04, from: 2200, vol: 0.14 }], notes: [[1046, 0, 0.16, 0.09]] },
+  horn: { notes: [[147, 0, 1.3, 0.55], [220, 0.02, 1.2, 0.3], [147, 0.25, 1.2, 0.4]] },
+  echo: { notes: [[587, 0, 0.4, 0.3], [494, 0.4, 0.4, 0.15], [494, 0.8, 0.4, 0.07]] },
+  bubble: { thud: [{ at: 0, from: 300, to: 480, len: 0.06, vol: 0.18 }, { at: 0.1, from: 380, to: 600, len: 0.06, vol: 0.16 }, { at: 0.23, from: 330, to: 540, len: 0.06, vol: 0.14 }] },
+  tune: { notes: [[523, 0, 0.5, 0.26], [659, 0.18, 0.5, 0.26], [784, 0.36, 0.5, 0.26], [659, 0.54, 0.5, 0.26], [880, 0.72, 0.5, 0.26], [784, 0.9, 0.8, 0.26], [262, 0, 0.8, 0.2], [349, 0.72, 0.9, 0.2]] },
+  sing: { notes: [[587, 0, 0.3, 0.22], [659, 0.17, 0.3, 0.22], [784, 0.34, 0.3, 0.22], [587, 0.52, 0.6, 0.22]] },
+  lamp: { hiss: [{ at: 0, len: 0.02, from: 1800, vol: 0.14 }], thud: [{ at: 0.02, from: 260, to: 210, len: 0.05, vol: 0.14 }] },
+  snore: { hiss: [{ at: 0, len: 0.5, from: 260, to: 420, vol: 0.6, q: 1.4 }, { at: 0.65, len: 0.6, from: 420, to: 220, vol: 0.45, q: 1.4 }] },
+  giggle: { notes: [[784, 0, 0.1, 0.2], [988, 0.08, 0.1, 0.2], [831, 0.16, 0.1, 0.18], [1047, 0.24, 0.1, 0.18], [880, 0.32, 0.2, 0.16]] },
+  level: { notes: [[392, 0, 0.5, 0.28], [523, 0.13, 0.5, 0.28], [659, 0.26, 0.5, 0.28], [784, 0.39, 1.1, 0.3], [523, 0.39, 1.1, 0.16]] },
+} satisfies Record<string, Voice>;
 export type Sound = keyof typeof SOUNDS;
-export const sfx = (name: Sound) => play(SOUNDS[name] as Note[]);
+const last = new Map<Sound, number>();
+export function sfx(name: Sound) {
+  const v: Voice = SOUNDS[name], t = performance.now(); if (t - (last.get(name) ?? -1e9) < (v.gap ?? 70)) return; last.set(name, t);
+  // Jeder Klang fällt ein klein wenig anders aus, sonst klingt Hacken wie ein Metronom
+  play(v, 1 + (Math.random() - 0.5) * 0.06, 0.85 + Math.random() * 0.15);
+}
 /** Walzer vom Grammofon, ein Takt je Aufruf. */
 const WALTZ: [bass: number, ...melody: number[]][] = [[262, 659, 784, 1047], [262, 988, 880, 784], [349, 880, 0, 698], [349, 880, 1047, 0], [392, 988, 880, 784], [392, 698, 784, 880], [262, 784, 659, 523], [262, 784, 0, 0]];
 export const BAR_MS = 1140;
-export function waltz(bar: number) { const [b, ...m] = WALTZ[bar % WALTZ.length]; play([[b / 2, 0, 0.3, 'triangle', 0.5], [b, 0.38, 0.14, 'triangle', 0.22], [b, 0.76, 0.14, 'triangle', 0.22], ...m.flatMap((f, i): Note[] => (f ? [[f, i * 0.38, 0.34, 'triangle', 0.36]] : []))]); }
-function play(notes: Note[]) {
-  const vol = get().settings.volume;
-  if (!vol) return;
-  ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') void ctx.resume();
-  for (const [f, at, len, type = 'sine', v = 0.6] of notes) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
-    o.type = type; o.frequency.value = f;
-    g.gain.setValueAtTime(v * vol * 0.22, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
+export function waltz(bar: number) { const [b, ...m] = WALTZ[bar % WALTZ.length]; play({ notes: [[b / 2, 0, 0.6, 0.26], [b, 0.38, 0.3, 0.12], [b, 0.76, 0.3, 0.12], ...m.flatMap((f, i): Note[] => (f ? [[f / 2, i * 0.38, 0.6, 0.2]] : []))] }); }
+
+let ctx: AudioContext | null = null, out: GainNode, noise: AudioBuffer;
+/** Alles läuft durch einen warmen Tiefpass und bekommt einen Hauch Raum. */
+function setup(): AudioContext {
+  const c = new AudioContext(), warm = c.createBiquadFilter(), delay = c.createDelay(0.5), back = c.createGain(), wet = c.createGain(); out = c.createGain();
+  warm.type = 'lowpass'; warm.frequency.value = 3600; warm.Q.value = 0.3; delay.delayTime.value = 0.11; back.gain.value = 0.22; wet.gain.value = 0.12;
+  out.connect(warm); warm.connect(c.destination); warm.connect(delay); delay.connect(back); back.connect(delay); delay.connect(wet); wet.connect(c.destination);
+  noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return c;
+}
+function play(v: Voice, pitch = 1, loud = 1) {
+  const vol = get().settings.volume; if (!vol) return;
+  const c = (ctx ??= setup()); if (c.state === 'suspended') void c.resume();
+  out.gain.value = vol * 0.55;
+  const env = (t: number, len: number, peak: number, attack: number) => { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(Math.max(0.0002, peak * loud), t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(len, attack + 0.01)); g.connect(out); return g; };
+  const tone = (f0: number, f1: number, t: number, len: number, peak: number, attack: number) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0 * pitch, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1 * pitch, t + len); o.connect(env(t, len, peak, attack)); o.start(t); o.stop(t + len + 0.02); };
+  const now = c.currentTime + 0.005;
+  // Grundton und ein schnell verklingender Oberton, wie bei einer Kalimba
+  for (const [f, at, len, p = 0.25] of v.notes ?? []) { tone(f, f, now + at, len, p, 0.006); tone(f * 3, f * 3, now + at, Math.min(0.09, len * 0.4), p * 0.16, 0.003); }
+  for (const h of v.thud ?? []) tone(h.from, h.to, now + h.at, h.len, h.vol, 0.004);
+  for (const h of v.hiss ?? []) {
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), t = now + h.at; n.buffer = noise; f.type = 'bandpass'; f.Q.value = h.q ?? 0.9; f.frequency.setValueAtTime(h.from * pitch, t); if (h.to) f.frequency.exponentialRampToValueAtTime(h.to * pitch, t + h.len);
+    n.connect(f); f.connect(env(t, h.len, h.vol * 2.6, Math.min(0.02, h.len * 0.25))); n.start(t, Math.random() * 0.4); n.stop(t + h.len + 0.02);
   }
 }

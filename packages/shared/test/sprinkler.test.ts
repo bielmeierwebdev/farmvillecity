@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, boxKey, CROPS, DAY_MS, dayStart, DEFAULT_AVATAR, isWet, key, levelOf, mergePatch, NEW_LIFE, NO_DESIGN, objectDef, planCells, progressAt, rateFarm, ripeAt, sprayCells, SPRINKLER_KINDS, SPRINKLERS, SPRAY_FROM, SPRAY_TO, weatherOf, WET_MS, xpForLevel, type Action, type FarmState, type Plot } from '../src/index';
+import { applyAction, boxKey, CROPS, DAY_MS, dayStart, DEFAULT_AVATAR, isWet, key, mergePatch, NEW_LIFE, NO_DESIGN, objectDef, planCells, progressAt, rateFarm, ripeAt, sprayCells, SPRINKLER_KINDS, SPRINKLERS, SPRAY_FROM, SPRAY_TO, weatherOf, WET_MS, type Action, type FarmState, type Plot } from '../src/index';
 
 let d0 = 50; while ([0, 1, 2].some((i) => weatherOf(d0 + i) === 'rain')) d0++;
 const at = (h: number, day = 0) => dayStart(d0 + day) + DAY_MS * h / 24; let n = 0;
-const base = (o: Partial<FarmState> = {}, level = 9): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 5000, gems: 0, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: 0, store: 5, life: NEW_LIFE }, objects: {}, plots: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, ...o });
+const base = (o: Partial<FarmState> = {}, level = 9): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 5000, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: 0, store: 5, life: NEW_LIFE }, objects: {}, plots: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, ...o });
 const run = (s: FarmState, a: Action, t: number) => mergePatch(s, applyAction(s, a, t, () => `n${n++}`));
 const plot = (x: number, y: number, e: Partial<Plot> = {}): Plot => ({ x, y, crop: 'pumpkin' in CROPS ? 'pumpkin' as Plot['crop'] : 'wheat', progress: 0, at: at(0), wetUntil: 0, ...e });
 const field = () => { const plots: Record<string, Plot> = {}; for (let x = 10; x < 15; x++) for (let y = 10; y < 15; y++) if (x !== 12 || y !== 12) plots[key(x, y)] = plot(x, y); return plots; };
@@ -36,7 +36,7 @@ describe('Sprenger', () => {
     const items = { wood: 100, stone: 100, ore: 20 };
     for (const k of SPRINKLER_KINDS) {
       const d = SPRINKLERS[k], s = base({ inventory: items }), c = run(s, { type: 'forge', kind: k }, at(9)); expect(c.inventory[boxKey(k)]).toBe(1); expect(c.player.coins).toBe(5000 - d.coins); expect(c.player.stats.spray).toBe(1); expect(objectDef(k).price! / 2).toBeLessThan(d.coins);
-      expect(() => run(base(), { type: 'forge', kind: k }, at(9))).toThrow('Dafür fehlt dir'); const low = base({ inventory: items }, d.level - 1); expect(levelOf(low.player.xp)).toBe(d.level - 1); expect(() => run(low, { type: 'forge', kind: k }, at(9))).toThrow(`Stufe ${d.level}`);
+      expect(() => run(base(), { type: 'forge', kind: k }, at(9))).toThrow('Dafür fehlt dir');
       for (const a of [{ type: 'place', kind: k, x: 12, y: 12, rot: 0 }, { type: 'design', ...NO_DESIGN, add: [{ kind: k, x: 12, y: 12, rot: 0 }] }] as Action[]) expect(() => run(s, a, at(9))).toThrow('Oskar'); expect(planCells(s, k, 0, [{ x: 12, y: 12 }], at(9)).design.add).toHaveLength(0);
     }
     const s = base({ plots: field(), inventory: { [boxKey('sprinkler')]: 1 } }); expect(planCells(s, 'sprinkler', 0, [{ x: 11, y: 11 }], at(9)).why).toContain('Beet'); expect(rateFarm(put(base(), 'sprinkler', at(9))).points).toBe(rateFarm(base()).points);

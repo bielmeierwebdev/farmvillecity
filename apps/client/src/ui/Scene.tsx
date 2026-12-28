@@ -48,7 +48,7 @@ export function SceneView() {
     <div className="scene" role="dialog" aria-label={`Szene: ${e.title}`} onPointerDown={(k) => { if (!(k.target as Element).closest('button')) next(); }}>
       <div className="bar-top"><Icon n="heart" /><b>{e.title}</b></div>
       <div className="bar-low">
-        {who && <div className="portrait"><div className="frame"><AvatarView avatar={NPCS[who].look} face={beat.face} crop="head" scale={innerWidth < 820 ? 3 : 4} /></div></div>}
+        {who && <div className="portrait"><div className="frame"><AvatarView avatar={NPCS[who].look} face={beat.face} crop="head" scale={innerWidth < 820 ? 2 : 3} /></div></div>}
         <div className="speech">
           {who && <h2>{NPCS[who].name}</h2>}
           <p className={`said ${who ? '' : 'tells'}`} aria-live="polite" aria-label={text}>{text.slice(0, shown)}<span className="rest">{text.slice(shown)}</span></p>

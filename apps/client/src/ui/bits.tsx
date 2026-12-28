@@ -1,8 +1,8 @@
 import type { ObjectKind, Paintwork } from '@fl/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Avatar, Face } from '@fl/shared';
-import { AVATAR_FRAME as F } from '@fl/shared/pixel';
-import { composeAvatar, loadAtlas, repaint } from '../game/assets';
+import { AVATAR_FRAME as F, PORTRAIT as P } from '@fl/shared/pixel';
+import { composeAvatar, composePortrait, loadAtlas, repaint } from '../game/assets';
 import { sfx } from '../game/sfx';
 import { now } from '../store';
 
@@ -42,7 +42,7 @@ export function WorldSprite({ frame, size = 64, big, kind, look }: { frame: stri
       if (!live || !c || !f) return;
       // Die Mühle bekommt im Katalog ihre Flügel
       const parts = frame === 'mill' ? [f, json.frames['sails.1']] : [f], l = Math.max(...parts.map((p) => p[4])), t = Math.max(...parts.map((p) => p[5])), w = l + Math.max(...parts.map((p) => p[2] - p[4])), h = t + Math.max(...parts.map((p) => p[3] - p[5]));
-      const fit = size / Math.max(w, h), k = big && fit >= 2 ? 2 : Math.min(1, fit), g = c.getContext('2d')!;
+      const fit = size / Math.max(w, h), k = fit >= 2 && big ? Math.min(3, Math.floor(fit)) : fit >= 1 ? 1 : fit, g = c.getContext('2d')!;
       c.width = c.height = size; g.imageSmoothingEnabled = k < 1;
       let src: CanvasImageSource = sheet(frame), shift = [0, 0];
       if (kind && look) { const own = document.createElement('canvas'); own.width = f[2]; own.height = f[3]; const q = own.getContext('2d', { willReadFrequently: true })!; q.drawImage(src, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); repaint(q, f[2], f[3], kind, look); src = own; shift = [f[0], f[1]]; }
@@ -52,19 +52,20 @@ export function WorldSprite({ frame, size = 64, big, kind, look }: { frame: stri
   }, [frame, size, big, kind, look]);
   return <canvas ref={ref} width={size} height={size} className="icon" />;
 }
-/** Ausschnitte aus dem Avatarbild: [x, y, Breite, Höhe] */
-const CROP = { full: [0, 0, F.w, F.h], head: [19, 11, 33, 33], face: [23, 20, 26, 24] } as const;
-/** Avatar-Vorschau, wahlweise nur Kopf oder nur Gesicht. */
-export function AvatarView({ avatar, face, scale = 3, dir = 1, walk = false, crop = 'full' }: { avatar: Avatar; face?: Face; scale?: number; dir?: number; walk?: boolean; crop?: keyof typeof CROP }) {
-  const ref = useRef<HTMLCanvasElement>(null), [X, Y, W, H] = CROP[crop], look = JSON.stringify(avatar);
+/** Ausschnitte: `full` zeigt die kleine Figur, `head` und `face` das Brustbild. [x, y, Breite, Höhe] */
+const CROP = { full: [0, 0, F.w, F.h], head: [0, 0, P.w, P.h], face: [6, 17, 52, 40] } as const;
+/** Avatar-Vorschau: ganze Figur in einer Richtung oder großes Gesicht mit Mimik. */
+export function AvatarView({ avatar, face, scale, dir = 1, walk = false, crop = 'full' }: { avatar: Avatar; face?: Face; scale?: number; dir?: number; walk?: boolean; crop?: keyof typeof CROP }) {
+  const ref = useRef<HTMLCanvasElement>(null), [X, Y, W, H] = CROP[crop], look = JSON.stringify(avatar), small = crop === 'full', k = scale ?? (small ? 5 : 1);
   useEffect(() => {
     let live = true, timer = 0;
-    void composeAvatar(JSON.parse(look) as Avatar, walk ? 4 : 0, walk ? 8 : 4, dir, 1, face).then((sheet) => {
+    const a = JSON.parse(look) as Avatar;
+    void (small ? composeAvatar(a, walk ? 4 : 0, walk ? 8 : 4, dir, 1, face) : composePortrait(a, face)).then((sheet) => {
       let i = 0;
-      const draw = () => { const c = ref.current; if (!live || !c) return; const g = c.getContext('2d')!, col = walk ? i % 8 : i % 24 === 23 ? 3 : 0; g.clearRect(0, 0, W, H); g.drawImage(sheet, col * F.w + X, Y, W, H, 0, 0, W, H); i++; };
+      const draw = () => { const c = ref.current; if (!live || !c) return; const g = c.getContext('2d')!, col = walk && small ? i % 8 : i % 24 === 23 ? (small ? 3 : 1) : 0; g.clearRect(0, 0, W, H); g.drawImage(sheet, col * (small ? F.w : P.w) + X, Y, W, H, 0, 0, W, H); i++; };
       draw(); timer = window.setInterval(draw, walk ? 95 : 140);
     });
     return () => { live = false; clearInterval(timer); };
-  }, [look, face, dir, walk, X, Y, W, H]);
-  return <canvas ref={ref} className="icon" width={W} height={H} style={{ width: W * scale, height: H * scale }} />;
+  }, [look, face, dir, walk, small, X, Y, W, H]);
+  return <canvas ref={ref} className="icon" width={W} height={H} style={{ width: W * k, height: H * k }} />;
 }

@@ -6,7 +6,7 @@ export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
   price?: number; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
-  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes' | 'wild'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number; /** Baut nur Oskar in der Schmiede */ made?: boolean;
+  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes' | 'wild' | /** In der Mine: abbauen */ 'dig' | /** Leiter, Förderkorb, Truhe und Eingang der Mine */ 'mine'; /** höchstens so viele je Farm */ max?: number; /** Baut nur Oskar in der Schmiede */ made?: boolean; /** Andenken eines Wesens, nicht zu kaufen */ spirit?: string;
   /** Möbel: Reiter im Katalog, Ebene (sonst Boden) und Sitzhöhe in Pixeln */ tab?: HomeTab; layer?: 'rug' | 'wall'; lift?: number;
 }
 const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
@@ -42,21 +42,24 @@ export const OBJECTS = {
   // Wald, See, Steinbruch und Festwiese
   log: site('Totholz', 1, 1, 'gather'), mushrooms: { ...site('Waldpilze', 1, 1, 'gather'), solid: false }, berrybush: site('Beerenstrauch', 1, 1, 'gather'), boulder: site('Felsbrocken', 1, 1, 'gather'), ore: site('Erzader', 1, 1, 'gather'), find: { ...site('Festfund', 1, 1, 'gather'), solid: false },
   cherry_tree: site('Kirschbaum', 1, 1, 'gather'), apple_tree: site('Apfelbaum', 1, 1, 'gather'), plum_tree: site('Pflaumenbaum', 1, 1, 'gather'), hive: site('Bienenstock', 1, 1, 'gather'), crate: site('Obstkiste'), press: site('Alte Obstpresse', 2, 2),
-  signpost: site('Wegweiser', 1, 1, 'sign'), campfire: site('Lagerfeuer'), tent: site('Zelt', 2, 2), boat: site('Ruderboot', 2, 1), cliff: site('Felswand', 3, 2), mine: site('Alter Stollen', 3, 2), cart: site('Lore'),
-  fest_center: site('Festplatz', 2, 2), fest_stall: site('Feststand', 3, 2, 'fest'), stage: site('Bühne', 4, 3), garland: site('Lichterkette'), fest_table: site('Festtafel', 2, 1),
+  signpost: site('Wegweiser', 1, 1, 'sign'), campfire: site('Lagerfeuer'), tent: site('Zelt', 2, 2), boat: site('Ruderboot', 2, 1), cliff: site('Felswand', 3, 2), mine: site('Alter Stollen', 3, 2, 'mine'), cart: site('Lore'),
+  fest_center: site('Festplatz', 2, 2), fest_stall: site('Feststand', 3, 2, 'fest'), stage: site('Bühne', 4, 3), garland: site('Lichterkette'), kettle: site('Dorfkessel'), fest_table: site('Festtafel', 2, 1),
   // Strand und Meer
   shells: { ...site('Muscheln', 1, 1, 'gather'), solid: false }, driftwood: site('Treibholz', 1, 1, 'gather'), palm: site('Palme'), beach_chair: site('Strandkorb', 2, 1, 'sit'), sandcastle: site('Sandburg'), buoy: site('Boje'),
   cutter: site('Kutter „Möwe“', 7, 3, 'boat'), ship: { ...site('Kutter „Möwe“', 8, 3), solid: false }, wheelhouse: site('Steuerhaus', 2, 1),
+  // Im Alten Stollen, siehe cave.ts und mine.ts
+  mine_rock: site('Stollengestein', 1, 1, 'dig'), mine_ore: site('Erzader', 1, 1, 'dig'), mine_crystal: site('Amethystdruse', 1, 1, 'dig'), mine_silver: site('Silberader', 1, 1, 'dig'), mine_star: site('Sternenstein', 1, 1, 'dig'), glowcap: { ...site('Leuchtpilze', 1, 1, 'dig'), solid: false },
+  mine_up: site('Leiter nach oben', 1, 1, 'mine'), mine_down: site('Leiter nach unten', 1, 1, 'mine'), mine_lift: site('Förderkorb', 1, 1, 'mine'), mine_chest: site('Schatztruhe', 1, 1, 'mine'), mine_lamp: site('Grubenlampe'), mine_spike: site('Tropfstein'),
   // Ställe und Betriebe
-  coop: d('Hühnerstall', 'yard', 120, { w: 3, h: 2, use: 'stable', level: 2, max: 2 }), shed: d('Weidestall', 'yard', 350, { w: 4, h: 3, use: 'stable', level: 3, max: 2 }),
-  mill: d('Windmühle', 'yard', 180, { w: 2, h: 2, use: 'work', level: 2, max: 1 }), oven: d('Backofen', 'yard', 240, { w: 2, h: 2, use: 'work', level: 3, max: 1 }),
-  dairy: d('Käserei', 'yard', 420, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), jam_kitchen: d('Marmeladenküche', 'yard', 380, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), loom: d('Webstube', 'yard', 560, { w: 3, h: 2, use: 'work', level: 5, max: 1 }),
+  coop: d('Hühnerstall', 'yard', 120, { w: 3, h: 2, use: 'stable', max: 2 }), shed: d('Weidestall', 'yard', 350, { w: 4, h: 3, use: 'stable', max: 2 }),
+  mill: d('Windmühle', 'yard', 180, { w: 2, h: 2, use: 'work', max: 1 }), oven: d('Backofen', 'yard', 240, { w: 2, h: 2, use: 'work', max: 1 }),
+  dairy: d('Käserei', 'yard', 420, { w: 3, h: 2, use: 'work', max: 1 }), jam_kitchen: d('Marmeladenküche', 'yard', 380, { w: 3, h: 2, use: 'work', max: 1 }), loom: d('Webstube', 'yard', 560, { w: 3, h: 2, use: 'work', max: 1 }),
   sprinkler: d('Kupfersprenger', 'yard', 100, { made: true }), sprinkler_steel: d('Stahlsprenger', 'yard', 340, { made: true }), sprinkler_gold: d('Goldsprenger', 'yard', 1000, { made: true }),
   path_dirt: d('Erdweg', 'path', 2), path_stone: d('Steinweg', 'path', 5), path_brick: d('Ziegelweg', 'path', 6),
   fence: d('Holzzaun', 'fence', 4), wall_stone: d('Steinmauer', 'fence', 8), hedge: d('Hecke', 'fence', 7), gate: d('Gartentor', 'fence', 15, { solid: false }),
   // Gelände. `lawn` ist nur der Pinsel, der Wasser und Beläge wieder wegnimmt.
   lawn: d('Wiese', 'ground', 0, { solid: false }), water: d('Wasser', 'ground', 3), bridge: d('Holzbrücke', 'wet', 12, { solid: false }), lily: d('Seerose', 'wet', 10), reeds: d('Schilf', 'wet', 8),
-  soil_sand: d('Sand', 'ground', 2, { solid: false }), soil_gravel: d('Kies', 'ground', 2, { solid: false }), soil_slab: d('Steinplatten', 'ground', 5, { solid: false }), soil_deck: d('Holzdielen', 'ground', 5, { solid: false }),
+  soil_earth: d('Ackerboden', 'ground', 1, { solid: false }), soil_sand: d('Sand', 'ground', 2, { solid: false }), soil_gravel: d('Kies', 'ground', 2, { solid: false }), soil_slab: d('Steinplatten', 'ground', 5, { solid: false }), soil_deck: d('Holzdielen', 'ground', 5, { solid: false }),
   oak: d('Eiche', 'plant', 40), apple: d('Apfelbaum', 'plant', 55), birch: d('Birke', 'plant', 45), pine: d('Tanne', 'plant', 40),
   bush: d('Busch', 'plant', 12), hydrangea: d('Hortensie', 'plant', 25),
   flowers_red: d('Mohnblumen', 'plant', 8, { solid: false }), flowers_yellow: d('Narzissen', 'plant', 8, { solid: false }), flowers_blue: d('Kornblumen', 'plant', 8, { solid: false }),
@@ -64,24 +67,26 @@ export const OBJECTS = {
   rock: d('Findling', 'decor', 10), stump: d('Baumstumpf', 'decor', 10, { use: 'sit', lift: 6 }), hay: d('Heuballen', 'decor', 15), barrel: d('Regentonne', 'decor', 20),
   bench: d('Gartenbank', 'decor', 45, { w: 2, h: 1, rots: 2, use: 'sit' }),
   lantern: d('Laterne', 'decor', 35), scarecrow: d('Vogelscheuche', 'decor', 60), planter: d('Blumenkübel', 'decor', 22),
-  log_pile: d('Holzstapel', 'decor', 25), windwheel: d('Windrad', 'decor', 40), bird_bath: d('Vogeltränke', 'decor', 60), rose_arch: d('Rosenbogen', 'decor', 80, { solid: false }), flower_cart: d('Blumenkarren', 'decor', 95, { w: 2, rots: 2 }), picnic: d('Picknicktisch', 'decor', 110, { w: 2, h: 2, rots: 2 }), swing: d('Hollywoodschaukel', 'decor', 160, { w: 2, rots: 2, use: 'sit', lift: 7, level: 3 }), rooster: d('Goldener Hahn', 'decor', 400, { level: 6 }),
+  log_pile: d('Holzstapel', 'decor', 25), windwheel: d('Windrad', 'decor', 40), bird_bath: d('Vogeltränke', 'decor', 60), rose_arch: d('Rosenbogen', 'decor', 80, { solid: false }), flower_cart: d('Blumenkarren', 'decor', 95, { w: 2, rots: 2 }), picnic: d('Picknicktisch', 'decor', 110, { w: 2, h: 2, rots: 2 }), swing: d('Hollywoodschaukel', 'decor', 160, { w: 2, rots: 2, use: 'sit', lift: 7 }), rooster: d('Goldener Hahn', 'decor', 400),
   well: d('Brunnen', 'decor', 180, { w: 2, h: 2 }), mailbox: d('Briefkasten', 'decor', 30, { use: 'mail' }),
   gnome_home: d('Pilzhaus', 'decor', 150, { w: 2, h: 2, max: 1, use: 'gnomes' }),
+  moon_lamp: d('Mondlaterne', 'decor', 0, { made: true, max: 1, spirit: 'Mirabel' }), mist_bowl: d('Nebelschale', 'decor', 0, { made: true, max: 1, spirit: 'Quilla' }), heart_crystal: d('Herzkristall', 'decor', 0, { made: true, max: 1, spirit: 'Glimma' }), star_rod: d('Sternenangel', 'decor', 0, { made: true, max: 1, spirit: 'Nox' }),
   golden_sunflower: { name: 'Goldene Sonnenblume', w: 1, h: 1, category: 'decor', solid: true, gems: 12 },
   fountain: { name: 'Steinbrunnen', w: 2, h: 2, category: 'decor', solid: true, gems: 20 },
   // Festschmuck, nur gegen Festmarken
   blossom_arch: { ...fest('Blütenbogen', 14, 'spring'), solid: false }, beehive: fest('Bienenkorb', 9, 'spring'), parasol: fest('Sonnenschirm', 9, 'summer'), lampion: fest('Lampionmast', 14, 'summer'),
   pumpkins: fest('Kürbisberg', 9, 'autumn'), harvest_crown: fest('Erntekrone', 14, 'autumn'), snowman: fest('Schneemann', 9, 'winter'), fairy_tree: fest('Lichterbaum', 14, 'winter'),
   // Wildwuchs, siehe wild.ts
+  tallgrass: wild('Hohes Gras', { solid: false }), wild_oak: wild('Wilde Eiche'), wild_pine: wild('Wilde Tanne'), wild_birch: wild('Wilde Birke'), wild_rock: wild('Feldstein'),
   weeds: wild('Unkraut', { solid: false }), bramble: wild('Dornengestrüpp'), twigs: wild('Äste', { solid: false }), old_stump: wild('Morscher Baumstumpf'), trunk: wild('Umgestürzter Baum', { w: 2 }), rubble: wild('Geröll'), crag: wild('Großer Felsen', { w: 2, h: 2 }),
   // Möbel fürs Haus. Bei Drehung 0 steht die Rückseite an der hinteren rechten Wand.
   stool: h('Hocker', 'seat', 15, { use: 'sit', lift: 7 }), chair: h('Holzstuhl', 'seat', 25, { use: 'sit', rots: 4, lift: 7 }), armchair: h('Ohrensessel', 'seat', 90, { use: 'sit', rots: 4, lift: 6 }), sofa: h('Sofa', 'seat', 160, { w: 2, use: 'sit', rots: 4, lift: 6 }),
-  bed: h('Bett', 'seat', 80, { h: 2, use: 'sleep', rots: 2 }), big_bed: h('Himmelbett', 'seat', 420, { w: 2, h: 2, use: 'sleep', rots: 2, level: 4 }),
-  side_table: h('Beistelltisch', 'table', 20), table: h('Esstisch', 'table', 60, { w: 2, rots: 2 }), desk: h('Schreibtisch', 'table', 110, { w: 2, rots: 2 }), dresser: h('Kommode', 'table', 85, { rots: 2 }), wardrobe: h('Kleiderschrank', 'table', 120, { w: 2, use: 'wardrobe', rots: 2 }), bookshelf: h('Bücherregal', 'table', 130, { w: 2, rots: 2 }), chest: h('Vorratstruhe', 'table', 70, { use: 'storage', rots: 2 }), cabinet: h('Vitrine', 'table', 260, { use: 'curios', rots: 2, level: 3 }),
-  stove: h('Küchenherd', 'kitchen', 180, { rots: 2 }), counter: h('Arbeitsplatte', 'kitchen', 45, { rots: 2 }), sink: h('Spülstein', 'kitchen', 75, { rots: 2 }), icebox: h('Eisschrank', 'kitchen', 150, { rots: 2 }), bathtub: h('Badewanne', 'kitchen', 220, { w: 2, use: 'bath', rots: 2, level: 3 }),
-  floor_lamp: h('Stehlampe', 'light', 45, { use: 'lamp' }), candles: h('Kerzenständer', 'light', 30, { use: 'lamp' }), fireplace: h('Kamin', 'light', 320, { w: 2, use: 'lamp', rots: 2, level: 3 }), gramophone: h('Grammofon', 'light', 240, { use: 'lamp', level: 3 }), piano: h('Klavier', 'light', 480, { w: 2, rots: 2, level: 5 }),
-  house_plant: h('Zimmerpalme', 'fun', 30), fern: h('Farn', 'fun', 20), cactus: h('Kaktus', 'fun', 25), aquarium: h('Aquarium', 'fun', 280, { w: 2, rots: 2, level: 4 }), globe: h('Globus', 'fun', 95), easel: h('Staffelei', 'fun', 110, { rots: 2 }), teddy: h('Teddybär', 'fun', 40, { rots: 2 }), rocking_horse: h('Schaukelpferd', 'fun', 140, { rots: 2 }),
-  rug_round: h('Runder Flickenteppich', 'rug', 35, { w: 2, h: 2 }), rug_long: h('Läufer', 'rug', 40, { w: 3, rots: 2 }), rug_flower: h('Blütenteppich', 'rug', 120, { w: 3, h: 2, rots: 2, level: 2 }), rug_star: h('Sternenteppich', 'rug', 0, { w: 3, h: 3, price: undefined, gems: 6 }),
+  bed: h('Bett', 'seat', 80, { h: 2, use: 'sleep', rots: 2 }), big_bed: h('Himmelbett', 'seat', 420, { w: 2, h: 2, use: 'sleep', rots: 2 }),
+  side_table: h('Beistelltisch', 'table', 20), table: h('Esstisch', 'table', 60, { w: 2, rots: 2 }), desk: h('Schreibtisch', 'table', 110, { w: 2, rots: 2 }), dresser: h('Kommode', 'table', 85, { rots: 2 }), wardrobe: h('Kleiderschrank', 'table', 120, { w: 2, use: 'wardrobe', rots: 2 }), bookshelf: h('Bücherregal', 'table', 130, { w: 2, rots: 2 }), chest: h('Vorratstruhe', 'table', 70, { use: 'storage', rots: 2 }), cabinet: h('Vitrine', 'table', 260, { use: 'curios', rots: 2 }),
+  stove: h('Küchenherd', 'kitchen', 180, { rots: 2 }), counter: h('Arbeitsplatte', 'kitchen', 45, { rots: 2 }), sink: h('Spülstein', 'kitchen', 75, { rots: 2 }), icebox: h('Eisschrank', 'kitchen', 150, { rots: 2 }), bathtub: h('Badewanne', 'kitchen', 220, { w: 2, use: 'bath', rots: 2 }),
+  floor_lamp: h('Stehlampe', 'light', 45, { use: 'lamp' }), candles: h('Kerzenständer', 'light', 30, { use: 'lamp' }), fireplace: h('Kamin', 'light', 320, { w: 2, use: 'lamp', rots: 2 }), gramophone: h('Grammofon', 'light', 240, { use: 'lamp' }), piano: h('Klavier', 'light', 480, { w: 2, rots: 2 }),
+  house_plant: h('Zimmerpalme', 'fun', 30), fern: h('Farn', 'fun', 20), cactus: h('Kaktus', 'fun', 25), aquarium: h('Aquarium', 'fun', 280, { w: 2, rots: 2 }), globe: h('Globus', 'fun', 95), easel: h('Staffelei', 'fun', 110, { rots: 2 }), teddy: h('Teddybär', 'fun', 40, { rots: 2 }), rocking_horse: h('Schaukelpferd', 'fun', 140, { rots: 2 }),
+  rug_round: h('Runder Flickenteppich', 'rug', 35, { w: 2, h: 2 }), rug_long: h('Läufer', 'rug', 40, { w: 3, rots: 2 }), rug_flower: h('Blütenteppich', 'rug', 120, { w: 3, h: 2, rots: 2 }), rug_star: h('Sternenteppich', 'rug', 0, { w: 3, h: 3, price: undefined, gems: 6 }),
   window: h('Fenster', 'wall', 40, { rots: 2 }), picture_farm: h('Bild „Mein Hof“', 'wall', 35, { rots: 2 }), picture_sea: h('Bild „Die Möwe“', 'wall', 55, { rots: 2 }), mirror: h('Spiegel', 'wall', 60, { use: 'wardrobe', rots: 2 }), wall_clock: h('Kuckucksuhr', 'wall', 90, { rots: 2 }), wall_shelf: h('Wandbord', 'wall', 45, { rots: 2 }), wreath: h('Blumenkranz', 'wall', 30, { rots: 2 }),
 } satisfies Record<string, ObjectDef>;
 

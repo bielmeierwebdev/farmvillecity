@@ -1,16 +1,17 @@
-import { useState, type CSSProperties } from 'react';
-import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView, TIER_LABEL, tierOf, TOOLS as KIT, type ToolId } from '@fl/shared';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, SEASON_NAMES, rateFarm, seedId, WEATHER_NAMES, weatherOf, type FavorDef, type ItemId, type ObjectKind, type QuestView, TIER_LABEL, tierOf, TOOLS as KIT, type ToolId } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
 import { atHome, inMyHouse, outdoors, set, setTool, toast, useStore, type Tool } from '../store';
 import { AvatarView, Bar, Btn, Icon, useNow } from './bits';
-import { AtSea } from './Boat';
+import { AtSea, InMine } from './Boat';
 import { Bed } from './Sleep';
+import { FeastBar } from './Feast';
 import { Chat } from './Chat';
 import { DecoBar } from './Design';
 import { num, two } from './format';
-import { readyTrophies } from './Goals';
+import { readyTrophies, Stars } from './Goals';
 import { HouseArea } from './House';
 import { toolIcon } from './Smithy';
 import { StoryRow } from './Story';
@@ -19,8 +20,8 @@ import { useOffers } from './Market';
 import { MiniMap } from './MiniMap';
 
 export function Hud() {
-  const farm = useStore(atHome), out = useStore(outdoors), house = useStore(inMyHouse);
-  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  const farm = useStore(atHome), out = useStore(outdoors), house = useStore(inMyHouse), pit = useStore((s) => s.area === 'mine');
+  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><InMine /><FeastBar /><Fishing /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={pit ? OUTSIDE.filter((t) => t[0] === 'hand' || t[0] === 'pick') : OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {
@@ -33,13 +34,13 @@ function Fishing() {
   return f && <button type="button" className={`fishing panel ${f}`} onClick={() => emit('reel')}><Icon n="fish" s={48} /><span><b>{f === 'bite' ? 'Jetzt ziehen!' : 'Die Angel ist im Wasser'}</b><small>{f === 'bite' ? 'Tippen oder Leertaste' : 'Warte, bis der Schwimmer taucht.'}</small></span></button>;
 }
 function PlayerCard() {
-  const p = useStore((s) => s.state!.player), l = levelOf(p.xp), a = xpForLevel(l), b = xpForLevel(l + 1);
+  const p = useStore((s) => s.state!.player), rating = rateFarm(useStore((s) => s.state!));
   return (
     <div className="card-player panel">
-      <button type="button" className="face" onClick={() => set({ phone: 'profile' })} aria-label="Profil öffnen"><AvatarView avatar={p.avatar} crop="head" scale={2} /></button>
+      <button type="button" className="face" onClick={() => set({ phone: 'profile' })} aria-label="Profil öffnen"><AvatarView avatar={p.avatar} crop="head" /></button>
       <div className="who">
-        <div className="name"><b>{p.name}</b><span className="lvl">Stufe {l}</span></div>
-        <Bar v={p.xp - a} max={b - a} label="Erfahrung" /><small>{num(p.xp - a)} / {num(b - a)} EP</small>
+        <div className="name"><b>{p.name}</b></div>
+        <small className="rank">{p.life.title ?? 'Farm im Aufbau'}<Stars n={rating.stars} /></small>
         <div className="money"><span title="Münzen"><Icon n="coin" alt="Münzen" />{num(p.coins)}</span><span title="Sonnentaler"><Icon n="gem" alt="Sonnentaler" />{num(p.gems)}</span>{p.life.marks > 0 && <span title="Festmarken"><Icon n="marks" alt="Festmarken" />{num(p.life.marks)}</span>}</div>
       </div>
     </div>
@@ -60,7 +61,7 @@ export function QuestRow({ q }: { q: QuestView }) {
     <li className={`quest ${q.claimed ? 'claimed' : ''}`}>
       <b>{q.def.title}</b><p>{q.def.text}</p>
       <div className="qbar"><Bar v={q.count} max={q.def.goal} color="#7dbb4e" label={q.def.title} /><small>{q.count}/{q.def.goal}</small></div>
-      <div className="qfoot"><span className="reward">{q.def.coins && <><Icon n="coin" />{q.def.coins}</>}{q.def.gems && <><Icon n="gem" />{q.def.gems}</>}{q.def.marks && <><Icon n="marks" />{q.def.marks}</>}<Icon n="xp" />{q.def.xp}</span>
+      <div className="qfoot"><span className="reward">{q.def.coins && <><Icon n="coin" />{q.def.coins}</>}{q.def.gems && <><Icon n="gem" />{q.def.gems}</>}{q.def.marks && <><Icon n="marks" />{q.def.marks}</>}</span>
         {q.claimed ? <Icon n="check" alt="Erledigt" /> : q.done && <Btn color="green" disabled={busy} onClick={async () => { setBusy(true); if (await act({ type: 'claim', quest: q.def.id })) sfx('coin'); setBusy(false); }}>Abholen</Btn>}</div>
     </li>
   );
@@ -71,22 +72,25 @@ export function FavorRow({ f }: { f: FavorDef }) {
   return (
     <li className="quest"><b>{f.title}</b><p>{f.visit ? `Geh zu ${NPCS[f.visit].name} und richte es aus.` : ready ? `Bring alles zu ${NPCS[f.npc].name}.` : `Für ${NPCS[f.npc].name}: ${items.map(([i, n]) => `${n} ${itemName(i)}`).join(' und ')}`}</p>
       {items.map(([i, n]) => <div key={i} className="qbar"><Icon n={i} /><Bar v={Math.min(n, inv[i] ?? 0)} max={n} color="#e8708a" label={itemName(i)} /><small>{Math.min(n, inv[i] ?? 0)}/{n}</small></div>)}
-      <div className="qfoot"><span className="reward">{f.coins && <><Icon n="coin" />{f.coins}</>}{f.gems && <><Icon n="gem" />{f.gems}</>}<Icon n="xp" />{f.xp}<Icon n="heart" />{f.points}</span><Btn onClick={() => { set({ phone: null }); emit('visit', f.visit ?? f.npc); }}>Hingehen</Btn></div></li>
+      <div className="qfoot"><span className="reward">{f.coins && <><Icon n="coin" />{f.coins}</>}{f.gems && <><Icon n="gem" />{f.gems}</>}<Icon n="heart" />{f.points}</span><Btn onClick={() => { set({ phone: null }); emit('visit', f.visit ?? f.npc); }}>Hingehen</Btn></div></li>
   );
 }
+const phoneSize = matchMedia('(max-width: 820px), (max-height: 500px)');
 function Quests() {
   const favors = activeFavors(useStore((s) => s.state!.bonds));
-  const p = useStore((s) => s.state!.player), t = useNow(5000), [open, setOpen] = useState(innerWidth > 820);
-  const tale = storyOf(p), all = activeQuests(p, t), list = all.filter((q) => !q.claimed), ready = list.filter((q) => q.done).length, show = [...list.filter((q) => q.done), ...list.filter((q) => !q.done)].slice(0, 3 - Math.min(2, (favors.length ? 1 : 0) + (tale?.open ? 1 : 0)));
+  const p = useStore((s) => s.state!.player), t = useNow(5000), [open, setOpen] = useState(!phoneSize.matches);
+  // Am Handy eingeklappt, auch nach dem Drehen
+  useEffect(() => { const f = () => setOpen(!phoneSize.matches); phoneSize.addEventListener('change', f); return () => phoneSize.removeEventListener('change', f); }, []);
+  const tale = storyOf(p), all = activeQuests(p, t), list = all.filter((q) => !q.claimed), ready = list.filter((q) => q.done).length, show = [...list.filter((q) => q.done), ...list.filter((q) => !q.done)].slice(0, 3 - Math.min(2, (favors.length ? 1 : 0) + (tale ? 1 : 0)));
   return (
     <aside className={`quests panel ${open ? '' : 'shut'}`}>
       <button type="button" className="qhead" aria-expanded={open} onClick={() => { sfx('click'); setOpen(!open); }}><Icon n="tasks" /><b>Aufgaben</b>{ready > 0 && <i className="badge">{ready}</i>}</button>
-      {open && <><ul>{tale?.open && <StoryRow />}{favors.slice(0, tale?.open ? 1 : 2).map((f) => <FavorRow key={f.id} f={f} />)}{show.map((q) => <QuestRow key={q.def.id} q={q} />)}</ul>{!show.length && !favors.length && !tale?.open && <p>Für heute ist alles geschafft.</p>}<button type="button" className="link" onClick={() => set({ phone: 'tasks' })}>Alle Aufgaben ansehen</button></>}
+      {open && <><ul>{tale && <StoryRow />}{favors.slice(0, tale ? 1 : 2).map((f) => <FavorRow key={f.id} f={f} />)}{show.map((q) => <QuestRow key={q.def.id} q={q} />)}</ul>{!show.length && !favors.length && !tale && <p>Für heute ist alles geschafft.</p>}<button type="button" className="link" onClick={() => set({ phone: 'tasks' })}>Alle Aufgaben ansehen</button></>}
     </aside>
   );
 }
 const TOOLS: [Tool, string, string][] = [['hand', 'hand', 'Hand'], ['hoe', 'hoe', 'Hacke'], ['seeds', 'seeds', 'Saatgut'], ['can', 'can', 'Gießkanne'], ['sickle', 'sickle', 'Sichel'], ['basket', 'basket', 'Erntekorb'], ['deco', 'deco', 'Dekoration'], ['axe', 'axe', 'Axt'], ['pick', 'pick', 'Spitzhacke']];
-const OUTSIDE = TOOLS.filter(([t]) => t === 'hand' || t === 'axe' || t === 'pick');
+const OUTSIDE = TOOLS.filter(([t]) => t === 'hand' || t === 'sickle' || t === 'axe' || t === 'pick');
 function ToolArea({ list }: { list: typeof TOOLS }) {
   const tool = useStore((s) => s.tool), seed = useStore((s) => s.seed), me = useStore((s) => s.state!.player), better = (id: Tool): id is ToolId & Tool => id in KIT;
   return (
@@ -104,21 +108,21 @@ function Breadth({ tool }: { tool: ToolId & Tool }) {
   return <div className="tray panel breadth" role="group" aria-label={`Breite: ${KIT[tool].name}`}>{set1.map((n) => <button key={n} type="button" className={`slot ${on === n ? 'on' : ''}`} title={n > 1 ? `${n * n} Felder auf einmal` : 'Ein Feld'} aria-label={n > 1 ? `${n} mal ${n}` : 'Ein Feld'} aria-pressed={on === n} onClick={() => { sfx('click'); set((s) => ({ breadth: { ...s.breadth, [tool]: n } })); }}><i style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>{Array.from({ length: n * n }, (_, i) => <b key={i} />)}</i></button>)}</div>;
 }
 function Seeds() {
-  const inv = useStore((s) => s.state!.inventory), l = levelOf(useStore((s) => s.state!.player.xp)), seed = useStore((s) => s.seed);
+  const inv = useStore((s) => s.state!.inventory), seed = useStore((s) => s.seed);
   return (
     <div className="tray panel">
       {CROP_IDS.map((c) => {
-        const d = CROPS[c], n = inv[seedId(c)] ?? 0, locked = l < d.level;
-        return <button key={c} type="button" className={`slot ${seed === c ? 'on' : ''} ${locked ? 'locked' : ''}`} title={locked ? `${d.name}: ab Stufe ${d.level}` : `${d.name}: ${n} Samen, ${d.minutes} Min.`} aria-label={d.name} onClick={() => { if (locked) toast(`${d.name} gibt es ab Stufe ${d.level}.`, { bad: true }); else { sfx('click'); set({ seed: c }); if (!n) toast(`Kein Saatgut für ${d.name}. Du bekommst es im Hofladen.`); } }}><Icon n={c} s={48} /><i className="qty">{locked ? `St. ${d.level}` : n}</i></button>;
+        const d = CROPS[c], n = inv[seedId(c)] ?? 0;
+        return <button key={c} type="button" className={`slot ${seed === c ? 'on' : ''}`} title={`${d.name}: ${n} Samen, ${d.minutes} Min.`} aria-label={d.name} onClick={() => { { sfx('click'); set({ seed: c }); if (!n) toast(`Kein Saatgut für ${d.name}. Du bekommst es im Hofladen.`); } }}><Icon n={c} s={48} /><i className="qty">{n}</i></button>;
       })}
       <Btn color="green" onClick={() => set({ panel: 'shop', shopTab: 'seeds' })}>Kaufen</Btn>
     </div>
   );
 }
-export const frameFor = (k: ObjectKind) => ({ path_dirt: 'path_dirt.0', path_stone: 'path_stone.0', path_brick: 'path_brick.0', bridge: 'bridge.5', lily: 'lily.1', soil_sand: 'soil_sand.0', soil_gravel: 'soil_gravel.0', soil_slab: 'soil_slab.0', soil_deck: 'soil_deck.0', wall_stone: 'wall_stone.10', hedge: 'hedge.spring.10', sunflowers: 'sunflowers.summer', lavender: 'lavender.summer', roses: 'roses.summer', rose_arch: 'rose_arch.summer', flower_cart: 'flower_cart.summer.0', picnic: 'picnic.0', swing: 'swing.0', fence: 'fence.10', gate: 'gate.x', oak: 'oak.summer.0', apple: 'apple.autumn.0', birch: 'birch.summer.0', pine: 'pine.spring.0', bush: 'bush.summer', hydrangea: 'hydrangea.summer', planter: 'planter.summer', flowers_red: 'flowers_red.summer', flowers_yellow: 'flowers_yellow.summer', flowers_blue: 'flowers_blue.summer', rock: 'rock.spring', bench: 'bench.0' } as Partial<Record<ObjectKind, string>>)[k] ?? k;
+export const frameFor = (k: ObjectKind) => ({ path_dirt: 'path_dirt.0', path_stone: 'path_stone.0', path_brick: 'path_brick.0', bridge: 'bridge.5', lily: 'lily.1', soil_earth: 'soil_earth.0', soil_sand: 'soil_sand.0', soil_gravel: 'soil_gravel.0', soil_slab: 'soil_slab.0', soil_deck: 'soil_deck.0', wall_stone: 'wall_stone.10', hedge: 'hedge.spring.10', sunflowers: 'sunflowers.summer', lavender: 'lavender.summer', roses: 'roses.summer', rose_arch: 'rose_arch.summer', flower_cart: 'flower_cart.summer.0', picnic: 'picnic.0', swing: 'swing.0', fence: 'fence.10', gate: 'gate.x', oak: 'oak.summer.0', apple: 'apple.autumn.0', birch: 'birch.summer.0', pine: 'pine.spring.0', bush: 'bush.summer', hydrangea: 'hydrangea.summer', planter: 'planter.summer', flowers_red: 'flowers_red.summer', flowers_yellow: 'flowers_yellow.summer', flowers_blue: 'flowers_blue.summer', rock: 'rock.spring', bench: 'bench.0' } as Partial<Record<ObjectKind, string>>)[k] ?? k;
 export function MoodButtons({ ms }: { ms: number }) {
   const a = useStore((s) => s.state!.player.avatar);
-  return <>{FACES.map(([f, l]) => <button key={f} type="button" className="slot" title={l} aria-label={l} onClick={() => { sfx('click'); emit('mood', { face: f, ms }); }}><AvatarView avatar={a} face={f} crop="face" scale={2} /></button>)}</>;
+  return <>{FACES.map(([f, l]) => <button key={f} type="button" className="slot" title={l} aria-label={l} onClick={() => { sfx('click'); emit('mood', { face: f, ms }); }}><AvatarView avatar={a} face={f} crop="face" /></button>)}</>;
 }
 /** Winken und Mimik zeigen. */
 function Feelings() {
@@ -126,7 +130,7 @@ function Feelings() {
   return (
     <div className="feelings">
       {open && <div className="panel moods"><button type="button" className="slot" title="Winken (Q)" aria-label="Winken" onClick={() => emit('wave')}><Icon n="wave" s={48} /></button><MoodButtons ms={6000} /></div>}
-      <button type="button" className="slot" title="Gefühle zeigen" aria-label="Gefühle zeigen" aria-expanded={open} onClick={() => { sfx('click'); setOpen(!open); }}><AvatarView avatar={a} face="laugh" crop="face" scale={2} /></button>
+      <button type="button" className="slot" title="Gefühle zeigen" aria-label="Gefühle zeigen" aria-expanded={open} onClick={() => { sfx('click'); setOpen(!open); }}><AvatarView avatar={a} face="laugh" crop="face" /></button>
     </div>
   );
 }

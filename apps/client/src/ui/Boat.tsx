@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BOAT, FISH, FISH_IDS, itemName, met, tripAt, type BoatView } from '@fl/shared';
+import { liftStops, LIFT_EVERY, MINE_DEPTH, wayDown, BOAT, FISH, FISH_IDS, itemName, met, tripAt, type BoatView } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { joinBoat, peek, setSail } from '../net/session';
@@ -30,4 +30,16 @@ export function BoatWindow({ onClose }: { onClose: () => void }) {
 export function AtSea() {
   const t = useNow(500), sea = useStore((s) => s.area === 'sea'), life = useStore((s) => s.state!.player.life), trip = tripAt(life, t);
   return sea && <div className="visiting panel"><span><b>Auf hoher See</b><small>{trip ? `Noch ${duration(trip.until - t)}` : 'Der Kutter legt gleich an.'}</small></span><Btn color="green" onClick={() => emit('travel', { to: 'beach' })}><Icon n="boat" />Zum Strand</Btn></div>;
+}
+/** Ebene der Mine, mit Rückweg ans Tageslicht. */
+export function InMine() {
+  const here = useStore((s) => s.area === 'mine'), m = useStore((s) => s.state!.player.life.mine);
+  return here && <div className="visiting pit panel"><span><b>Ebene {m.floor}</b><small>{m.floor < m.deepest ? `Tiefste Ebene: ${m.deepest}` : wayDown(m) ? 'Der Weg nach unten ist frei' : m.floor === MINE_DEPTH ? 'Tiefer geht es nicht' : 'Unter einem Stein liegt der Weg'}</small></span><Btn color="green" onClick={() => emit('travel', { to: 'quarry' })}><Icon n="home" />Hinaus</Btn></div>;
+}
+/** Förderkorb: alle fünf Ebenen ein Halt. */
+export function LiftWindow({ onClose }: { onClose: () => void }) {
+  const m = useStore((s) => s.state!.player.life.mine), here = useStore((s) => s.area === 'mine'), stops = liftStops(m);
+  return <Window title="Förderkorb" icon="ore" onClose={onClose}><p>Der Korb hält alle fünf Ebenen, sobald du einmal dort warst. Jeden Tag sehen die Höhlen anders aus.</p>
+    <div className="lift">{[1, ...Array.from({ length: MINE_DEPTH / LIFT_EVERY }, (_, i) => (i + 1) * LIFT_EVERY)].map((f) => <Btn key={f} color={stops.includes(f) ? 'green' : 'wood'} disabled={!stops.includes(f) || (here && m.floor === f)} onClick={() => { onClose(); emit('delve', f); }}>{stops.includes(f) ? `Ebene ${f}` : <><Icon n="lock" alt="Noch nicht erreicht" />Ebene {f}</>}</Btn>)}</div>
+  </Window>;
 }

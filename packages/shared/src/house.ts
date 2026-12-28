@@ -45,7 +45,7 @@ export function comfortOf(f: Furniture, h: Pick<Home, 'rooms' | 'look'>): Comfor
   return { points, stars, next: COMFORT_STARS[stars] ?? null };
 }
 /** Wer im eigenen Bett ausschläft, startet erholt in den Tag. */
-export const restXp = (stars: number) => 4 + stars * 4;
+export const restCoins = (stars: number) => 5 + stars * 5;
 
 /** Erste Einrichtung, damit niemand in ein leeres Haus zieht. */
 export const STARTER_HOME: Omit<FarmObject, 'id'>[] = ([

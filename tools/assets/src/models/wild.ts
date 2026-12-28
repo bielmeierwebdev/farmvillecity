@@ -17,6 +17,16 @@ export function weeds(s: Season, v: number): Model {
   }
   return m;
 }
+/** Hohes Gras, `mown` zeigt die Stoppeln nach dem Mähen. */
+export function tallgrass(s: Season, v: number, mown = false): Model {
+  const m = new Model(), w = s === 'winter', tone = { spring: ['#5cc044', '#74d250', '#8fe060'], summer: ['#5ab840', '#72c848', '#8ad654'], autumn: ['#a88a30', '#c9a63c', '#e2c257'], winter: ['#9a946c', '#b4ab80', '#cfc79c'] }[s]; m.noShadow = true;
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4 + v, r = 0.47 * Math.sqrt((i + 0.5) / 26), x = Math.cos(a) * r, y = Math.sin(a) * r, h = mown ? 0.07 + rnd(i, 7, v) * 0.05 : (0.42 + rnd(i, 7, v) * 0.26) * (w ? 0.6 : 1), dx = (rnd(i, 8, v) - 0.5) * 0.2, dy = (rnd(i, 9, v) - 0.5) * 0.2;
+    m.add(tone[i % 3], () => 0.9, cap([x, y, 0], [x + dx * 0.4, y + dy * 0.4, h * 0.6], 0.04, 0.03)); if (!mown) m.add(tone[Math.min(2, (i % 3) + 1)], () => 0.9, cap([x + dx * 0.4, y + dy * 0.4, h * 0.6], [x + dx, y + dy, h], 0.03, 0.008));
+    if (!mown && !w && i % 9 === v) m.add(s === 'autumn' ? '#f3e3b0' : '#ffffff', undefined, sph(x + dx, y + dy, h + 0.02, 0.05));
+  }
+  return m;
+}
 export function bramble(s: Season, v: number): Model {
   const m = new Model(), w = s === 'winter', stem = w ? '#6f5a56' : '#7a4a52', n = 9;
   for (let i = 0; i < n; i++) {

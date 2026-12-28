@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dayStart, DEFAULT_AVATAR, HOUSE_IN, MAPS, STARTER_HOME, type ClientEvents, type Entered, type FarmState, type HouseView, type Patch, type Played, type Reply, type ServerEvents } from '@fl/shared';
+import { isPond, dayStart, DEFAULT_AVATAR, HOUSE_IN, MAPS, STARTER_HOME, type ClientEvents, type Entered, type FarmState, type HouseView, type Patch, type Played, type Reply, type ServerEvents } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -19,7 +19,7 @@ afterAll(() => stop());
 
 describe('Haus auf dem Server', () => {
   it('neue Farmen sind bis auf Haus und Verkaufsstand leer und bleiben es', async () => {
-    const p = await person('Leer'), s = await game.load(p.id); expect(Object.values(s.objects).map((o) => o.kind).sort()).toEqual(['house', 'stall']); expect(s.plots).toEqual({}); expect(s.inventory.home_barn).toBe(1);
+    const p = await person('Leer'), s = await game.load(p.id); expect(Object.values(s.objects).filter((o) => !isPond(o) && o.kind !== 'soil_earth').map((o) => o.kind).sort()).toEqual(['house', 'stall']); expect(s.plots).toEqual({}); expect(s.inventory.home_barn).toBe(1);
   });
   it('richtet neue und alte Farmen genau einmal ein', async () => {
     const p = await person('Neu'); expect(Object.keys(p.state.furniture)).toHaveLength(STARTER_HOME.length); expect(p.state.player.life.home.ready).toBe(true);

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AREAS, applyAction, DAY_MS, dayStart, DEFAULT_AVATAR, GNOME_ALL, GNOME_FIND, GNOME_IDS, GNOME_REAP, gnomeDef, gnomeAwake, gnomeSpot, HIDEOUTS, isWet, key, MAPS, mergePatch, NEW_LIFE, OCCS, isBlocked, starterFarm, xpForLevel, weatherOf,
+  AREAS, applyAction, DAY_MS, dayStart, DEFAULT_AVATAR, GNOME_ALL, GNOME_FIND, GNOME_IDS, GNOME_REAP, gnomeDef, gnomeAwake, gnomeSpot, HIDEOUTS, isWet, key, MAPS, mergePatch, NEW_LIFE, OCCS, isBlocked, starterFarm, weatherOf,
   type FarmState, type GnomeId, type SharedArea,
 } from '../src/index';
 
 const DAY = 700, H = DAY_MS / 24, id = () => 'n';
 function fresh(): FarmState {
   const now = dayStart(DAY), s = starterFarm(now), objects = Object.fromEntries(s.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, xp: xpForLevel(6), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 }
 const farm = fresh().objects;
 /** Nächster Zeitpunkt, zu dem dieser Wichtel in seinem Versteck steckt. */
@@ -43,7 +43,7 @@ describe('Finden und helfen', () => {
     const s = all(fresh()); for (const g of ['tropf', 'knolle', 'flausch'] as const) expect(() => applyAction(s, { type: 'gnomeHelp', id: g }, dry, id)).toThrow('Gerade ist');
     s.plots = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [key(i, 5), { x: i, y: 5, crop: 'wheat' as const, progress: 0, at: dry, wetUntil: 0 }]));
     const w = mergePatch(s, applyAction(s, { type: 'gnomeHelp', id: 'tropf' }, dry, id)); expect(Object.values(w.plots).every((p) => isWet(p, dry))).toBe(true); expect(w.player.stats.water).toBe(25);
-    const later = dry + 5 * 3_600_000, p = applyAction(w, { type: 'gnomeHelp', id: 'knolle' }, later, id), r = mergePatch(w, p); expect(Object.values(r.plots).filter((e) => !e.crop)).toHaveLength(GNOME_REAP); expect(r.inventory.wheat).toBeGreaterThanOrEqual(GNOME_REAP); expect(r.player.stats.harvest).toBe(GNOME_REAP); expect(r.player.life.gnomes.knolle).toBeGreaterThan(0); expect(r.player.gems).toBe((p.levelUp ?? 6) - 6);
+    const later = dry + 5 * 3_600_000, p = applyAction(w, { type: 'gnomeHelp', id: 'knolle' }, later, id), r = mergePatch(w, p); expect(Object.values(r.plots).filter((e) => !e.crop)).toHaveLength(GNOME_REAP); expect(r.inventory.wheat).toBeGreaterThanOrEqual(GNOME_REAP); expect(r.player.stats.harvest).toBe(GNOME_REAP); expect(r.player.life.gnomes.knolle).toBeGreaterThan(0); expect(r.player.gems).toBe(0);
     s.animals = { a: { id: 'a', home: 'h', kind: 'cow', name: 'Berta', food: 0, care: 0, progress: 0, at: dry, well: 0 } }; s.objects = { ...s.objects, h: { id: 'h', kind: 'shed', x: 14, y: 20, rot: 0 } };
     expect(mergePatch(s, applyAction(s, { type: 'gnomeHelp', id: 'flausch' }, dry, id)).animals.a.care).toBeGreaterThan(0);
   });

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyAction, areaBlocked, arrival, BOND_NAMES, canTalk, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, greeting, HEARTS, heartsOf, indoors, KEEPSAKES, legsOf, lettersFor, xpForLevel, LOVE, MAP_SIZE, mateOf, mergePatch, nextScene, NEW_LIFE, NO_BOND, NPC_IDS, npcAt, NPCS, OCCS, openScenes,
+  applyAction, areaBlocked, arrival, BOND_NAMES, canTalk, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, greeting, HEARTS, heartsOf, indoors, KEEPSAKES, legsOf, lettersFor, LOVE, MAP_SIZE, mateOf, mergePatch, nextScene, NEW_LIFE, NO_BOND, NPC_IDS, npcAt, NPCS, OCCS, openScenes,
   RuleError, SCENES, sceneNow, starterFarm, WED_AFTER, weddingScene, whyNotPropose, type Action, type Bond, type FarmState, type NpcId, type Scene } from '../src';
 
 const DAY = 3, T = dayStart(DAY), H = DAY_MS / 24, at = (h: number, d = DAY) => dayStart(d) + h * H, f = starterFarm(T);
 const objects = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
 const knows = (points: number): Bond => ({ ...NO_BOND, points, memories: { 'met:first': { kind: 'met', ref: 'first', value: '', count: 1, at: T } } });
 function state(points = 0): FarmState {
-  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 9000, gems: 0, xp: xpForLevel(12), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, store: 3, life: NEW_LIFE, createdAt: T }, plots: {}, objects, inventory: { sunflower: 14, ore: 20 }, furniture: {}, bonds: Object.fromEntries(NPC_IDS.map((n) => [n, knows(points)])), animals: {}, jobs: {} };
+  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 9000, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, store: 3, life: NEW_LIFE, createdAt: T }, plots: {}, objects, inventory: { sunflower: 14, ore: 20 }, furniture: {}, bonds: Object.fromEntries(NPC_IDS.map((n) => [n, knows(points)])), animals: {}, jobs: {} };
 }
 let ids = 0; const run = (s: FarmState, a: Action, now: number) => mergePatch(s, applyAction(s, a, now, () => `n${ids++}`));
 /** Uhrzeit, zu der jemand ansprechbar ist */
@@ -47,7 +47,7 @@ describe('Szenen', () => {
     // Wer kurz vor Schluss beginnt, darf zu Ende spielen
     expect(() => run(state(HEARTS[1]), { type: 'scene', id: a.id, option: 0 }, at(a.to + 1))).not.toThrow();
   });
-  it('gesperrte Gebiete halten eine Szene zurück', () => { const s = state(HEARTS[7]); s.player.xp = 0; for (const e of SCENES.filter((x) => x.npc === 'emma' && x.hearts < 8)) s.bonds.emma!.memories[`scene:${e.id}`] = { kind: 'scene', ref: e.id, value: '0', count: 1, at: T }; expect(nextScene(s, 'emma')).toBeNull(); s.player.xp = xpForLevel(12); expect(nextScene(s, 'emma')!.id).toBe('emma_goat'); });
+  it('jede Szene ist von Anfang an erreichbar', () => { const s = state(HEARTS[7]); for (const e of SCENES.filter((x) => x.npc === 'emma' && x.hearts < 8)) s.bonds.emma!.memories[`scene:${e.id}`] = { kind: 'scene', ref: e.id, value: '0', count: 1, at: T }; expect(nextScene(s, 'emma')!.id).toBe('emma_goat'); });
 });
 describe('Strauß, Ring und Hochzeit', () => {
   const pair = (n: NpcId, points = HEARTS[7]) => { let s = state(points); s = run(s, { type: 'keepsake', kind: 'bouquet' }, at(9)); return run(s, { type: 'court', npc: n }, free(n)); };

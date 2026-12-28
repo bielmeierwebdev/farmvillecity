@@ -7,13 +7,13 @@ import { key } from './state';
 
 export const ANIMAL_IDS = ['chicken', 'goat', 'sheep', 'cow', 'pig'] as const;
 export type AnimalKind = (typeof ANIMAL_IDS)[number];
-export interface AnimalDef { name: string; home: 'coop' | 'shed'; price: number; level: number; minutes: number; product: GoodId; qty: number; xp: number; /** Futter je Mahlzeit */ feed: number; text: string }
+export interface AnimalDef { name: string; home: 'coop' | 'shed'; price: number; minutes: number; product: GoodId; qty: number; /** Futter je Mahlzeit */ feed: number; text: string }
 export const ANIMALS: Record<AnimalKind, AnimalDef> = {
-  chicken: { name: 'Huhn', home: 'coop', price: 80, level: 2, minutes: 15, product: 'egg', qty: 1, xp: 3, feed: 2, text: 'Scharrt, gackert und legt Eier.' },
-  goat: { name: 'Ziege', home: 'shed', price: 220, level: 3, minutes: 35, product: 'goat_milk', qty: 1, xp: 7, feed: 3, text: 'Neugierig und immer hungrig.' },
-  sheep: { name: 'Schaf', home: 'shed', price: 300, level: 4, minutes: 60, product: 'wool', qty: 1, xp: 11, feed: 4, text: 'Trägt die Wolken spazieren.' },
-  cow: { name: 'Kuh', home: 'shed', price: 380, level: 4, minutes: 45, product: 'milk', qty: 1, xp: 9, feed: 5, text: 'Die Ruhe in Person.' },
-  pig: { name: 'Schwein', home: 'shed', price: 480, level: 5, minutes: 90, product: 'truffle', qty: 1, xp: 16, feed: 5, text: 'Schnüffelt nach Trüffeln.' },
+  chicken: { name: 'Huhn', home: 'coop', price: 80, minutes: 15, product: 'egg', qty: 1, feed: 2, text: 'Scharrt, gackert und legt Eier.' },
+  goat: { name: 'Ziege', home: 'shed', price: 220, minutes: 35, product: 'goat_milk', qty: 1, feed: 3, text: 'Neugierig und immer hungrig.' },
+  sheep: { name: 'Schaf', home: 'shed', price: 300, minutes: 60, product: 'wool', qty: 1, feed: 4, text: 'Trägt die Wolken spazieren.' },
+  cow: { name: 'Kuh', home: 'shed', price: 380, minutes: 45, product: 'milk', qty: 1, feed: 5, text: 'Die Ruhe in Person.' },
+  pig: { name: 'Schwein', home: 'shed', price: 480, minutes: 90, product: 'truffle', qty: 1, feed: 5, text: 'Schnüffelt nach Trüffeln.' },
 };
 /** Ställe und wie viele Tiere hineinpassen. */
 export const HOMES = { coop: 4, shed: 5 } as const;

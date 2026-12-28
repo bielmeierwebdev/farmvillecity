@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   animalAt, applyAction, ANIMALS, CARE_MS, CROPS, dayStart, DEFAULT_AVATAR, FEED_PRICE, FOOD_MS, isBlocked, itemDef, jobsAt, key, MAP_SIZE, mergePatch, moodOf, occupancy, realDay, NEW_LIFE, RECIPE_IDS, recipe, RuleError, settle,
-  starterFarm, stored, storePrice, storeRoom, xpForLevel, yardOf, type Action, type Animal, type FarmState, type ItemId,
+  starterFarm, stored, storePrice, storeRoom, yardOf, type Action, type Animal, type FarmState, type ItemId,
 } from '../src';
 
 const T = dayStart(0), MIN = 60_000, H = 60 * MIN;
@@ -9,7 +9,7 @@ let n = 0;
 function fresh(level = 6, inventory: Record<string, number> = {}): FarmState {
   const f = starterFarm(T);
   return {
-    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 5000, gems: 0, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: T },
+    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 5000, gems: 0, stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: T },
     plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory, furniture: {}, bonds: {}, animals: {}, jobs: {},
   };
 }
@@ -41,7 +41,6 @@ describe('Tiere', () => {
   it('wohnen im passenden Stall und haben begrenzt Platz', () => {
     let [s, home] = built(fresh(), 'coop');
     expect(() => run(s, { type: 'buyAnimal', home, kind: 'cow' })).toThrow(RuleError); expect(() => run(s, { type: 'buyAnimal', home: 'o0', kind: 'chicken' })).toThrow(RuleError);
-    expect(() => run({ ...s, player: { ...s.player, xp: 0 } }, { type: 'buyAnimal', home, kind: 'chicken' })).toThrow('Stufe 2');
     for (let i = 0; i < 4; i++) s = run(s, { type: 'buyAnimal', home, kind: 'chicken' }, T + i);
     expect(new Set(Object.values(s.animals).map((a) => a.name)).size).toBe(4);
     expect(() => run(s, { type: 'buyAnimal', home, kind: 'chicken' })).toThrow('kein Platz');
@@ -89,7 +88,7 @@ describe('Betriebe und Lager', () => {
   it('Verarbeiten lohnt sich, Kaufen und Weiterverkaufen nicht', () => {
     for (const r of RECIPE_IDS) {
       const d = recipe(r), value = (i: string) => (i === 'feed' ? FEED_PRICE : itemDef(i as ItemId).sellPrice), cost = Object.entries(d.needs).reduce((k, [i, q]) => k + value(i) * q!, 0);
-      expect(value(d.makes) * d.qty, r).toBeGreaterThan(cost); expect(d.level).toBeGreaterThanOrEqual(1);
+      expect(value(d.makes) * d.qty, r).toBeGreaterThan(cost);
     }
     expect(FEED_PRICE).toBeGreaterThan(itemDef('feed').sellPrice);
     // Futter kostet weniger, als ein sattes Tier in dieser Zeit einbringt

@@ -5,12 +5,12 @@ export const HAIR_COLORS = ['#3b2a26', '#6b4128', '#a5673a', '#e0b050', '#d2603a
 export const EYE_COLORS = ['#4a2f24', '#3f6fa8', '#4f8a4a', '#6d5a9c'];
 export const CLOTH_COLORS = ['#e8604c', '#f0a04b', '#f3d269', '#7fb069', '#4e9c94', '#5b8bc9', '#8c6bb1', '#e58fb0', '#f4ead8', '#7a5a44', '#4b5470'];
 
-export const HAIR = [['short', 'Kurz'], ['bob', 'Bob'], ['long', 'Lang'], ['pony', 'Zopf'], ['buns', 'Dutts'], ['curly', 'Locken']] as const;
+export const HAIR = [['short', 'Kurz'], ['bob', 'Bob'], ['long', 'Lang'], ['pony', 'Zopf'], ['buns', 'Dutts'], ['curly', 'Locken'], ['messy', 'Strubbelig'], ['braids', 'Zwei Zöpfe']] as const;
 export const TOPS = [['tee', 'T-Shirt'], ['sweater', 'Pullover'], ['overall', 'Latzhose'], ['shirt', 'Karohemd']] as const;
 export const BOTTOMS = [['pants', 'Hose'], ['shorts', 'Shorts'], ['skirt', 'Rock'], ['longskirt', 'Langer Rock']] as const;
 export const SHOES = [['sneaker', 'Turnschuhe'], ['boots', 'Gummistiefel']] as const;
 export const HATS = [['none', 'Keiner'], ['straw', 'Strohhut'], ['cap', 'Kappe'], ['beanie', 'Mütze'], ['flowers', 'Blumenkranz']] as const;
-export const ACCS = [['none', 'Keins'], ['glasses', 'Brille'], ['scarf', 'Schal'], ['backpack', 'Rucksack']] as const;
+export const ACCS = [['none', 'Keins'], ['glasses', 'Brille'], ['scarf', 'Schal'], ['backpack', 'Rucksack'], ['beard', 'Bart'], ['apron', 'Schürze']] as const;
 /** Mimik: Grundausdruck des Avatars und Gefühle im Spiel. */
 export const FACES = [['smile', 'Lächeln'], ['neutral', 'Neutral'], ['laugh', 'Lachen'], ['sad', 'Traurig'], ['surprised', 'Überrascht']] as const;
 export type Face = (typeof FACES)[number][0];
@@ -34,7 +34,7 @@ export const DEFAULT_AVATAR: Avatar = {
 
 /** Benötigte Grafikschichten eines Avatars. */
 export function avatarLayers(a: Avatar, face: Face = a.face): string[] {
-  return ['body', 'tools', `face_${face}`, `hair_${a.hair}`, `top_${a.top}`, `bottom_${a.bottom}`, `shoes_${a.shoes}`, ...(a.hat === 'none' ? [] : [`hat_${a.hat}`]), ...(a.acc === 'none' ? [] : [`acc_${a.acc}`])];
+  return ['body', 'tools', `face_${face}`, `${a.hat === 'none' || a.hat === 'flowers' ? 'hair' : 'hathair'}_${a.hair}`, `top_${a.top}`, `bottom_${a.bottom}`, `shoes_${a.shoes}`, ...(a.hat === 'none' ? [] : [`hat_${a.hat}`]), ...(a.acc === 'none' ? [] : [`acc_${a.acc}`])];
 }
 /** Farben je Farbfach (siehe SLOTS in pixel.ts). */
 export function avatarColors(a: Avatar) {

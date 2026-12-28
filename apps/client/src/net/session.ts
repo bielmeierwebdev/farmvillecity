@@ -36,7 +36,6 @@ function apply(p: Patch) {
   if (!s) return;
   set({ state: mergePatch(s, p) });
   if (p.gains?.length) emit('gains', p.gains);
-  if (p.levelUp) { set({ levelUp: p.levelUp }); sfx('level'); }
 }
 /** Führt eine Aktion auf dem Server aus und liefert, was sich geändert hat. */
 export async function send(a: Action): Promise<Patch | undefined> {

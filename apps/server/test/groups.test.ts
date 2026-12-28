@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dayStart, DEFAULT_AVATAR, GROUP_MAX, GROUP_PRICE, realWeek, xpForLevel, type ChatLine, type ClientEvents, type FarmState, type GroupCard, type GroupHome, type GroupInput, type Patch, type Profile, type Reply, type ServerEvents } from '@fl/shared';
+import { dayStart, DEFAULT_AVATAR, GROUP_MAX, GROUP_PRICE, realWeek, type ChatLine, type ClientEvents, type FarmState, type GroupCard, type GroupHome, type GroupInput, type Patch, type Profile, type Reply, type ServerEvents } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -16,7 +16,7 @@ const settle = () => new Promise((r) => setTimeout(r, 60));
 /** Jede Person kommt über einen eigenen Server derselben Datenbank, damit die Anmeldebremse nicht stört. */
 async function person(coins = 1000): Promise<P> {
   const name = `Test ${++n}`, { state, token } = await game.create(name, DEFAULT_AVATAR, t), id = state.player.id;
-  await game.db.update(players).set({ coins, xp: xpForLevel(5) }).where(eq(players.id, id));
+  await game.db.update(players).set({ coins,  }).where(eq(players.id, id));
   const c: C = io(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true }), p: P = { c, id, name, news: [], home: null, heard: [] }; clients.push(c);
   c.on('group', (g, text) => { p.home = g; if (text) p.news.push(text); }); c.on('chat:line', (l) => { if (l.channel === 'group') p.heard.push(l); });
   ok(await ask<FarmState>(c, 'session:resume', token)); return p;
@@ -35,7 +35,7 @@ describe('Gruppen', () => {
     expect(await ask(a.c, 'group:found', make())).toMatchObject({ ok: false, error: expect.stringContaining('nur in einer Gruppe') }); expect((await game.load(a.id)).player.coins).toBe(1000 - GROUP_PRICE);
     expect((await ask(poor.c, 'group:found', make())).ok).toBe(false);
     for (const bad of [{ name: 'ab' }, { name: 'x'.repeat(21) }, { name: '<b>hallo' }, { icon: 'gibtsnicht' }, { color: 99 }, { entry: 'alle' }]) expect((await ask(b.c, 'group:found', { ...make(), ...bad })).ok).toBe(false);
-    await game.db.update(players).set({ xp: 0 }).where(eq(players.id, b.id)); expect(await ask(b.c, 'group:found', make())).toMatchObject({ ok: false, error: expect.stringContaining('Stufe 3') });
+    
   });
   it('suchen findet nach Namen, zeigt Vorschläge und verrät geschlossene nur auf Nachfrage', async () => {
     const [a, b, c] = await Promise.all([person(), person(), person()]); await found(a, { name: 'Apfelfreunde 100' }); await found(b, { name: 'Stille Apfelecke', entry: 'closed' });

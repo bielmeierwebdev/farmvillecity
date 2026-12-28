@@ -1,13 +1,15 @@
 /** Kontaktbogen zur Sichtprüfung: tsx src/sheet.ts <ausgabe.png> <zoom> <suchmuster> [world|preview] */
 import fs from 'node:fs';
 import { PNG } from 'pngjs';
-import { avatarColors, avatarLayers, DEFAULT_AVATAR, FACES, type Avatar } from '@fl/shared';
-import { AVATAR_FRAME as AF, composeLayers } from '@fl/shared/pixel';
+import { avatarColors, avatarLayers, DEFAULT_AVATAR, FACES, NPC_IDS, NPCS, type Avatar } from '@fl/shared';
+import { AVATAR_FRAME as AF, composeLayers, PORTRAIT as PF } from '@fl/shared/pixel';
 const A = new URL('../../../apps/client/public/assets/', import.meta.url);
 const [out, zs, pat, sheet = 'world'] = process.argv.slice(2), Z = Number(zs), re = new RegExp(pat);
 const items: { w: number; h: number; get: (x: number, y: number) => number[] }[] = [];
 const load = (f: string) => PNG.sync.read(fs.readFileSync(new URL(f, A)));
-if (pat.startsWith('avatar')) {
+if (pat === 'portrait') {
+  for (const [face] of FACES) for (const n of NPC_IDS) { const a = NPCS[n].look, ls = avatarLayers(a, face).map((l) => load(`avatar/p_${l}.png`)), px = new Uint8Array(ls[0].data.length), w = ls[0].width; composeLayers(w, ls[0].height, ls.map((l) => l.data), avatarColors(a), px, 11); items.push({ w: PF.w, h: PF.h, get: (x, y) => { const o = (y * w + x) * 4; return [...px.subarray(o, o + 4)]; } }); }
+} else if (pat.startsWith('avatar')) {
   // avatar:richtungen:bilder, z. B. avatar:1,0:0-32
   const [, ds, fs2] = pat.split(':'), [f0, f1] = fs2.split('-').map(Number);
   const looks: Avatar[] = ds === 'looks' ? [DEFAULT_AVATAR,
@@ -19,7 +21,7 @@ if (pat.startsWith('avatar')) {
   for (const a of looks) {
     const ls = avatarLayers(a).map((n) => load(`avatar/${n}.png`)), px = new Uint8Array(ls[0].data.length), w = ls[0].width;
     composeLayers(w, ls[0].height, ls.map((l) => l.data), avatarColors(a), px);
-    for (const d of ds === 'faces' ? [1, 0, 7] : ds === 'looks' ? [1, 0, 2, 4, 6] : ds.split(',').map(Number)) for (let f = f0; f <= f1; f++) items.push({ w: AF.w, h: AF.h, get: (x, y) => { const o = ((d * AF.h + y) * w + f * AF.w + x) * 4; return [...px.subarray(o, o + 4)]; } });
+    for (const d of ds === 'faces' ? [1, 0] : ds === 'looks' ? [1, 0, 2, 3] : ds.split(',').map(Number)) for (let f = f0; f <= f1; f++) items.push({ w: AF.w, h: AF.h, get: (x, y) => { const o = ((d * AF.h + y) * w + f * AF.w + x) * 4; return [...px.subarray(o, o + 4)]; } });
   }
 } else if (pat.startsWith('icons')) for (const f of fs.readdirSync(new URL('icons/', A))) { const p = load(`icons/${f}`); items.push({ w: 24, h: 24, get: (x, y) => [...p.data.subarray((y * 24 + x) * 4, (y * 24 + x) * 4 + 4)] }); }
 else {

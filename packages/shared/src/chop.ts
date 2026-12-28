@@ -7,10 +7,11 @@ import { dayIndexOf } from './time';
 import { wildDef, type WildDef, type WildKind } from './wild';
 
 /** Bäume fällen und Findlinge zerschlagen, auf der Farm und in allen Gebieten. */
-const tree = (lo: number, hi: number): WildDef => ({ verb: 'Fällen', tool: 'axe', tier: 1, hits: 5, items: [['wood', lo, hi]], xp: 5 });
+const tree = (lo: number, hi: number): WildDef => ({ verb: 'Fällen', tool: 'axe', tier: 1, hits: 5, items: [['wood', lo, hi]] });
 export const CHOPS: Partial<Record<ObjectKind, WildDef>> = {
   oak: tree(3, 4), pine: tree(3, 4), apple: tree(3, 4), birch: tree(2, 3),
-  rock: { verb: 'Zerschlagen', tool: 'pick', tier: 1, hits: 4, items: [['stone', 2, 3]], xp: 4 },
+  tallgrass: { verb: 'Gras mähen', tool: 'sickle', tier: 1, hits: 1, items: [['feed', 1, 1]] },
+  rock: { verb: 'Zerschlagen', tool: 'pick', tier: 1, hits: 4, items: [['stone', 2, 3]] },
 };
 export const chopDef = (k: ObjectKind): WildDef | undefined => CHOPS[k];
 /** So viele Tage dauert es, bis ein Baum oder Findling wieder da ist. */

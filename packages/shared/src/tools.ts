@@ -17,10 +17,10 @@ export const TOOLS: Record<ToolId, ToolDef> = {
   pick: { name: 'Spitzhacke', size: [1, 1, 1, 1], does: ['Räumt Geröll weg.', 'Schafft große Felsen. Überall 1 Stein mehr.', 'Überall 2 Stein mehr, dazu 1 Erz mehr.', 'Überall 3 Stein mehr und 2 Erz mehr, mit einem Schlag.'] },
 };
 /** Kosten für Kupfer, Stahl und Gold */
-export const TOOL_PLAN: { coins: number; level: number; items: Partial<Record<ItemId, number>> }[] = [
-  { coins: 200, level: 2, items: { wood: 8, stone: 8 } },
-  { coins: 1200, level: 6, items: { wood: 25, stone: 25, ore: 6 } },
-  { coins: 4500, level: 10, items: { wood: 60, stone: 60, ore: 20 } },
+export const TOOL_PLAN: { coins: number; items: Partial<Record<ItemId, number>> }[] = [
+  { coins: 200, items: { wood: 8, stone: 8 } },
+  { coins: 1200, items: { wood: 25, stone: 25, ore: 6 } },
+  { coins: 4500, items: { wood: 60, stone: 60, ore: 20 } },
 ];
 export const tierOf = (p: Player, t: ToolId) => p.life.tools[t] ?? 1;
 export const sizeOf = (p: Player, t: ToolId) => TOOLS[t].size[tierOf(p, t) - 1];

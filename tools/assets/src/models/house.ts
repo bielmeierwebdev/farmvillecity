@@ -1,6 +1,6 @@
 /** Möbel, Wände und Böden im Haus. Jedes Möbel steht mit dem Rücken nach -y und schaut nach +y. */
 import type { FloorId, ObjectKind, WallId } from '@fl/shared';
-import { hexRgb, ramp, type RGB } from '@fl/shared/pixel';
+import { hexRgb, ramp, vivid, type RGB } from '@fl/shared/pixel';
 import { Model, paint, render, T, type Sprite, type Tex } from '../render';
 import { box, cap, cut, cyl, ell, h3, lumpy, noise, rot, sph, torus, type Shape } from '../sdf';
 import { boards, glass, grain, leaves, planks, speckle } from '../tex';
@@ -128,7 +128,7 @@ export function wall(id: WallId, side: 0 | 1, low: boolean, end: boolean): Sprit
   const s = side ? box(-0.56, end ? -mid * -1 : mid, H / 2, 0.06, half, H / 2) : box(mid, -0.56, H / 2, half, 0.06, H / 2); m.noShadow = true; m.aoScale = 0.4;
   m.add(base, (x, y, z, nx, ny, nz) => { if (nz > 0.6) { T.m = trim; return 0; } const u = side ? y : x, front = side ? nx > 0.5 : ny > 0.5; if (!front) { T.m = trim; return -1; } if (z < 0.14) { T.m = skirt; return z > 0.11 ? 1 : 0; } if (z > H - 0.06) { T.m = trim; return 0; } return tex(u + 0.5, z); }, s);
   const p = paint(m, render(m, { shadow: false }), 0.5);
-  return side ? (end ? crop(p, -44, -32) : crop(p, -32, 0)) : end ? crop(p, 32, 44) : crop(p, 0, 32);
+  return side ? (end ? crop(p, -22, -16) : crop(p, -16, 0)) : end ? crop(p, 16, 22) : crop(p, 0, 16);
 }
 /** Halbhohe Zwischenwand. Offene Enden schließen mit einem Pfosten auf der Kachelkante ab. */
 export function inner(mask: number): Sprite {
@@ -139,7 +139,7 @@ export function inner(mask: number): Sprite {
   if (N || S) { body.push(box(0, (S - N) / 2, H / 2, t, (S + N) / 2, H / 2)); top.push(box(0, (S - N) / 2, H + 0.03, t + 0.03, (S + N) / 2, 0.03)); }
   if (E || W) { body.push(box((E - W) / 2, 0, H / 2, (E + W) / 2, t, H / 2)); top.push(box((E - W) / 2, 0, H + 0.03, (E + W) / 2, t + 0.03, 0.03)); }
   const skirt = m.mat('#8f6244'); m.add('#f3e3c3', (_x, _y, z) => { if (z < 0.1) T.m = skirt; return 0; }, ...body); m.add('#b98a5e', undefined, ...top);
-  return crop(paint(m, render(m, { shadow: false }), 0.5), mask & 12 ? -16 : -60, mask & 3 ? 16 : 60);
+  return crop(paint(m, render(m, { shadow: false }), 0.5), mask & 12 ? -8 : -30, mask & 3 ? 8 : 30);
 }
 // ---------- Böden ----------
 type Lay = (u: number, v: number) => [hex: string, level: number];
@@ -153,14 +153,14 @@ const FLOORING: Record<FloorId, Lay> = {
   flagstone: (u, v) => { const r = Math.floor(v * 2), a = u + (r % 2) * 0.35, e = mod(v * 2, 1) < 0.08 || mod(a * 1.5, 1.5) < 0.06 || Math.abs(mod(a * 1.5, 1.5) - 0.8) < 0.035; return ['#b7b1aa', e ? 2 : 4 + (h3(Math.floor(a * 1.5 / 0.8), r, 3) > 0.55 ? 1 : 0) - (h3(u * 14, v * 14, 6) > 0.93 ? 1 : 0)]; },
   plum: (u, v) => { const d = Math.abs(mod(u * 2, 1) - 0.5) + Math.abs(mod(v * 2, 1) - 0.5); return [d < 0.12 ? GOLD : '#8a5c86', d < 0.12 ? 4 : 4 + (h3(u * 16, v * 16, 1) > 0.84 ? 1 : 0)]; },
 };
-const soften = (hex: string) => { const b = hexRgb(hex); return ramp(hex).map((c) => c.map((v, i) => Math.round(v + (b[i] - v) * 0.35)) as RGB); };
+const soften = (hex: string) => { const b = vivid(hexRgb(hex)); return ramp(hex).map((c) => c.map((v, i) => Math.round(v + (b[i] - v) * 0.35)) as RGB); };
 /** Eine Bodenkachel. Muster laufen über 2 x 2 Kacheln, `i` wählt das Viertel. */
 export function floor(id: FloorId, i: number): Sprite {
-  const s: Sprite = { w: 64, h: 32, ox: 32, oy: 0, px: new Uint8Array(64 * 32 * 4) }, X = i % 2, Y = i >> 1, ramps = new Map<string, RGB[]>();
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) {
-    const a = (x + 0.5 - 32) / 64, b = (y + 0.5) / 32, u = b + a, v = b - a; if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+  const s: Sprite = { w: 32, h: 16, ox: 16, oy: 0, px: new Uint8Array(32 * 16 * 4) }, X = i % 2, Y = i >> 1, ramps = new Map<string, RGB[]>();
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
+    const a = (x + 0.5 - 16) / 32, b = (y + 0.5) / 16, u = b + a, v = b - a; if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
     const [hex, l] = FLOORING[id](u + X, v + Y); if (!ramps.has(hex)) ramps.set(hex, soften(hex));
-    s.px.set([...ramps.get(hex)![Math.max(1, Math.min(6, l))], 255], (y * 64 + x) * 4);
+    s.px.set([...ramps.get(hex)![Math.max(1, Math.min(6, l))], 255], (y * 32 + x) * 4);
   }
   return s;
 }

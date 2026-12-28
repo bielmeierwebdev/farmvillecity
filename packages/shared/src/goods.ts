@@ -1,6 +1,6 @@
 import { CROP_IDS, CROPS, isCrop, seedId, type CropId } from './crops';
 
-export const GOOD_IDS = ['feed', 'egg', 'milk', 'goat_milk', 'wool', 'truffle', 'flour', 'bread', 'cheese', 'goat_cheese', 'jam', 'cloth', 'wood', 'stone', 'ore', 'mushroom', 'berry', 'perch', 'carp', 'trout', 'pike', 'moonfish', 'goldfish', 'mushroom_pie', 'berry_jam', 'smoked_fish', 'apple', 'cherry', 'plum', 'honey', 'apple_pie', 'cherry_jam', 'plum_cake', 'herring', 'flounder', 'mackerel', 'seabass', 'tuna', 'swordfish', 'lanternfish', 'shell', 'fish_soup'] as const;
+export const GOOD_IDS = ['feed', 'egg', 'milk', 'goat_milk', 'wool', 'truffle', 'flour', 'bread', 'cheese', 'goat_cheese', 'jam', 'cloth', 'wood', 'stone', 'ore', 'mushroom', 'berry', 'perch', 'carp', 'trout', 'pike', 'moonfish', 'goldfish', 'mushroom_pie', 'berry_jam', 'smoked_fish', 'apple', 'cherry', 'plum', 'honey', 'apple_pie', 'cherry_jam', 'plum_cake', 'herring', 'flounder', 'mackerel', 'seabass', 'tuna', 'swordfish', 'lanternfish', 'shell', 'fish_soup', 'silver', 'amethyst', 'glowcap', 'starstone'] as const;
 export type GoodId = (typeof GOOD_IDS)[number];
 export const GOODS: Record<GoodId, { name: string; sellPrice: number; text: string }> = {
   feed: { name: 'Futter', sellPrice: 1, text: 'Macht jedes Tier satt.' },
@@ -24,6 +24,7 @@ export const GOODS: Record<GoodId, { name: string; sellPrice: number; text: stri
   apple_pie: { name: 'Apfelkuchen', sellPrice: 100, text: 'Mit Gitter und Zimt.' }, cherry_jam: { name: 'Kirschmarmelade', sellPrice: 62, text: 'Rot wie ein Sonnenuntergang.' }, plum_cake: { name: 'Pflaumenkuchen', sellPrice: 122, text: 'Mit Honig glasiert.' },
   herring: { name: 'Hering', sellPrice: 16, text: 'Silbern und nie allein.' }, flounder: { name: 'Flunder', sellPrice: 24, text: 'Platt, aber guter Dinge.' }, mackerel: { name: 'Makrele', sellPrice: 30, text: 'Gestreift wie die Wellen.' }, seabass: { name: 'Wolfsbarsch', sellPrice: 46, text: 'Der Stolz der Bucht.' },
   tuna: { name: 'Thunfisch', sellPrice: 90, text: 'Schwer, schnell und stark.' }, swordfish: { name: 'Schwertfisch', sellPrice: 150, text: 'Fechtet mit den Wellen.' }, lanternfish: { name: 'Laternenfisch', sellPrice: 110, text: 'Bringt sein eigenes Licht mit.' },
+  silver: { name: 'Silbererz', sellPrice: 44, text: 'Kühl und hell wie Mondlicht.' }, amethyst: { name: 'Amethyst', sellPrice: 58, text: 'Violett bis tief ins Herz.' }, glowcap: { name: 'Leuchtpilze', sellPrice: 26, text: 'Zeigen im Dunkeln den Weg.' }, starstone: { name: 'Sternenstein', sellPrice: 180, text: 'Warm, als wäre er gerade erst gefallen.' },
   shell: { name: 'Muscheln', sellPrice: 12, text: 'Halt sie ans Ohr, dann rauscht das Meer.' }, fish_soup: { name: 'Fischsuppe', sellPrice: 70, text: 'Wärmt nach einem Tag auf See.' },
 };
 /** Alles, was im Lager Platz braucht und verkauft, verschenkt oder gehandelt werden kann. Saatgut zählt nicht dazu. */

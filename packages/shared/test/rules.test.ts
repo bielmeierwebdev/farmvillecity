@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activeQuests, applyAction, canPlace, CROPS, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, isBlocked, isRipe, key, levelOf, MAP_SIZE, mergePatch, occupancy, progressAt,
-  realDay, NEW_LIFE, ripeAt, RuleError, SPAWN, starterFarm, weatherOf, xpForLevel, type Action, type FarmState, type Plot,
+  activeQuests, applyAction, canPlace, CROPS, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, isBlocked, isRipe, key, MAP_SIZE, mergePatch, occupancy, progressAt,
+  realDay, NEW_LIFE, ripeAt, RuleError, SPAWN, starterFarm, weatherOf, type Action, type FarmState, type Plot,
 } from '../src';
 
 const dry = (() => { let d = 0; while (weatherOf(d) === 'rain' || weatherOf(d + 1) === 'rain') d++; return d; })();
@@ -12,7 +12,7 @@ let n = 0;
 function fresh(now = T): FarmState {
   const f = starterFarm(now);
   return {
-    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 100, gems: 0, xp: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: now },
+    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 100, gems: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: now },
     plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])),
     objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory: f.inventory, furniture: {}, bonds: {}, animals: {}, jobs: {},
   };
@@ -69,13 +69,11 @@ describe('Aktionen', () => {
     s = run(s, { type: 'remove', id: o.id });
     expect(s.player.coins).toBe(100 - 45 + 22);
   });
-  it('Belohnung nur einmal, Stufenaufstieg gibt Sonnentaler', () => {
+  it('Belohnung gibt es nur einmal', () => {
     let s = fresh();
-    s.player.xp = xpForLevel(2) - 1;
     for (const x of [6, 7, 8, 9]) s = run(s, { type: 'plant', x, y: 17, crop: 'wheat' });
-    s = run(s, { type: 'claim', quest: 's_plant' });
-    expect(levelOf(s.player.xp)).toBe(2);
-    expect(s.player.gems).toBe(1);
+    const c = s.player.coins; s = run(s, { type: 'claim', quest: 's_plant' });
+    expect(s.player.coins).toBeGreaterThan(c);
     expect(() => run(s, { type: 'claim', quest: 's_plant' })).toThrow(RuleError);
     expect(activeQuests(s.player, T).filter((q) => q.kind === 'story')).toHaveLength(3);
   });

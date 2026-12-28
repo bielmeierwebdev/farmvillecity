@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { starterFarm, areaBlocked, canPlace, key, NO_DESIGN, chopDef, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
+import { starterFarm, areaBlocked, canPlace, key, NO_DESIGN, chopDef, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -25,9 +25,8 @@ beforeAll(async () => { const d = await openDb({}); db = d.db; game = new Game(d
 afterAll(() => stop());
 
 describe('Gebiete und Feste auf dem Server', () => {
-  it('prüft Stufe, Ort und Nähe beim Sammeln und Angeln', async () => {
+  it('prüft Ort und Nähe beim Sammeln und Angeln', async () => {
     const { c, id } = await person('Wanda'), log = [...GATHER.values()].find((n) => n.kind === 'log')!;
-    expect(await go(c, 'quarry')).toMatchObject({ ok: false, error: expect.stringContaining('Stufe 3') });
     expect(await ask(c, 'action', { type: 'gather', node: log.id })).toMatchObject({ ok: false, error: expect.stringContaining('zu weit') });
     ok(await go(c, 'village')); const e = ok(await go(c, 'forest')); expect(e).toMatchObject({ area: 'forest', x: 29.8, y: 17.5 });
     await walk(c, 'forest', e, log.x, log.y);
@@ -63,7 +62,7 @@ describe('Gebiete und Feste auf dem Server', () => {
   });
   it('speichert Ausbau, Erfolge und Titel und zeigt sie im Profil', async () => {
     const { c, id } = await person('Lena'), o = await person('Olaf');
-    await game.db.update(players).set({ coins: 9000, xp: xpForLevel(6), stats: { photo: 40 } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { inventory: { wood: 60, stone: 30 } }));
+    await game.db.update(players).set({ coins: 9000, stats: { photo: 40 } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { inventory: { wood: 60, stone: 30 } }));
     ok(await go(c, 'home')); ok(await ask(c, 'action', { type: 'expand', what: 'land' })); ok(await ask(c, 'action', { type: 'expand', what: 'house' }));
     for (let i = 0; i < 3; i++) ok(await ask(c, 'action', { type: 'trophy', trophy: 'photo' })); ok(await ask(c, 'action', { type: 'title', title: 'Auge für Schönes' }));
     const s = await game.load(id); expect(Object.values(s.objects).filter((e) => e.kind === 'house2' || e.kind === 'marker')).toHaveLength(2);
@@ -72,7 +71,7 @@ describe('Gebiete und Feste auf dem Server', () => {
   });
   it('lässt jede Farm einmal verwildern, räumt frei und verbessert nur bei der Schmiede', async () => {
     const { c, id } = await person('Wilma'), wilds = async () => Object.values((await game.load(id)).objects).filter((o) => isWild(o.kind)), first = await wilds(); expect(first.length).toBeGreaterThan(20); expect(await wilds()).toHaveLength(first.length);
-    await game.db.update(players).set({ coins: 9000, xp: xpForLevel(6), life: { ...NEW_LIFE, home: { ...NEW_LIFE.home, ready: true } } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { inventory: { wood: 20, stone: 20 } }));
+    await game.db.update(players).set({ coins: 9000, life: { ...NEW_LIFE, home: { ...NEW_LIFE.home, ready: true } } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { inventory: { wood: 20, stone: 20 } }));
     ok(await go(c, 'home')); const far = first.find((o) => Math.hypot(o.x - 13, o.y - 11) > 12)!; expect(await ask(c, 'action', { type: 'cut', id: far.id })).toMatchObject({ ok: false, error: 'Dafür stehst du zu weit weg.' });
     expect(await ask(c, 'action', { type: 'upgradeTool', tool: 'hoe' })).toMatchObject({ ok: false, error: 'Das macht Oskar in der Schmiede im Dorf.' });
     const e = ok(await go(c, 'village')); expect((await ask(c, 'action', { type: 'cut', id: far.id })).ok).toBe(false); expect((await ask(c, 'action', { type: 'upgradeTool', tool: 'hoe' })).ok).toBe(false);
@@ -89,7 +88,7 @@ describe('Gebiete und Feste auf dem Server', () => {
   });
   it('Sprenger baut man nur in der Schmiede, und die Felder merken sich das Gießen', async () => {
     const { c, id } = await person('Greta'); expect(await ask(c, 'action', { type: 'forge', kind: 'sprinkler' })).toMatchObject({ ok: false, error: 'Das macht Oskar in der Schmiede im Dorf.' });
-    await db.update(players).set({ xp: xpForLevel(4), coins: 900 }).where(eq(players.id, id)); await db.transaction((tx) => game.write(tx, id, { inventory: { wood: 9, stone: 9 } }));
+    await db.update(players).set({ coins: 900 }).where(eq(players.id, id)); await db.transaction((tx) => game.write(tx, id, { inventory: { wood: 9, stone: 9 } }));
     await game.act(id, { type: 'forge', kind: 'sprinkler' }, Date.now()); let s = await game.load(id); const p = Object.values(s.plots)[0], free = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, y]) => ({ x: p.x + x, y: p.y + y })).find((e) => canPlace(s, 'sprinkler', e.x, e.y, 0))!;
     await game.act(id, { type: 'design', ...NO_DESIGN, add: [{ kind: 'sprinkler', ...free, rot: 0 }] }, Date.now()); s = await game.load(id); expect(s.plots[key(p.x, p.y)].spray).toBe(true); expect(Object.values(s.plots).filter((e) => !e.spray).length).toBeGreaterThan(3);
   });

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ActionSchema, applyAction, boxKey, canPlace, connections, dayStart, DEFAULT_AVATAR, designFits, groundAt, isBlocked, key, LAND_PLAN, landSize, mergePatch, NEW_LIFE, NO_DESIGN, occupancy, pickArea, planCells, rateFarm, shift, SOUTH_X, starterFarm, terrainAt, undoDesign, xpForLevel, type Action, type Design, type FarmState, isWild } from '../src/index';
+import { ActionSchema, applyAction, boxKey, canPlace, connections, dayStart, DEFAULT_AVATAR, designFits, groundAt, isBlocked, key, LAND_PLAN, landSize, mergePatch, NEW_LIFE, NO_DESIGN, occupancy, pickArea, planCells, rateFarm, shift, SOUTH_X, starterFarm, terrainAt, undoDesign, type Action, type Design, type FarmState, isWild } from '../src/index';
 
 const now = dayStart(3); let n = 0;
 const farm = (level = 9): FarmState => {
   const f = starterFarm(now), objects = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 90000, gems: 20, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 900, stone: 900, ore: 90 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 90000, gems: 20, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 900, stone: 900, ore: 90 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 };
 const run = (s: FarmState, a: Action) => mergePatch(s, applyAction(s, a, now, () => `n${n++}`));
 const build = (s: FarmState, d: Partial<Design>) => run(s, { type: 'design', ...NO_DESIGN, ...d });
@@ -47,9 +47,9 @@ describe('Gelände', () => {
     const s = farm(), w = wet(s)[0]; expect(() => run(s, { type: 'remove', id: w.id })).toThrow('Geländepinsel'); expect(() => run(s, { type: 'move', id: w.id, x: 8, y: 21, rot: 0 })).toThrow('Geländepinsel');
   });
   it('sechs Erweiterungen: erst nach Osten, dann nach Süden neben der Straße', () => {
-    let s = farm(20); expect(LAND_PLAN.length).toBe(6); const size = (l: number) => { let c = 0; for (let x = 0; x < 50; x++) for (let y = 0; y < 50; y++) if (terrainAt(x, y, 'farm', l) === 'grass') c++; return c; };
-    for (let i = 0; i < 6; i++) { s = run(s, { type: 'expand', what: 'land' }); const occ = occupancy(s.objects); expect(occ.land).toBe(i + 1); expect(size(i + 1) - size(i)).toBe(i < 3 ? 156 : 180); }
-    expect(landSize(6)).toEqual({ w: 50, h: 50 }); expect(terrainAt(SOUTH_X, 46, 'farm', 6)).toBe('grass'); expect(terrainAt(SOUTH_X - 1, 40, 'farm', 6)).toBe('forest'); expect(terrainAt(13, 31, 'farm', 6)).toBe('road');
+    let s = farm(20); expect(LAND_PLAN.length).toBe(6); const size = (l: number) => { let c = 0; for (let x = 0; x < 62; x++) for (let y = 0; y < 50; y++) if (terrainAt(x, y, 'farm', l) === 'grass') c++; return c; };
+    for (let i = 0; i < 6; i++) { s = run(s, { type: 'expand', what: 'land' }); const occ = occupancy(s.objects); expect(occ.land).toBe(i + 1); expect(size(i + 1) - size(i)).toBe(i < 3 ? 156 : 252); }
+    expect(landSize(6)).toEqual({ w: 62, h: 50 }); expect(terrainAt(SOUTH_X, 46, 'farm', 6)).toBe('grass'); expect(terrainAt(SOUTH_X - 1, 40, 'farm', 6)).toBe('forest'); expect(terrainAt(13, 31, 'farm', 6)).toBe('road');
     for (const o of Object.values(s.objects)) if (o.kind === 'marker') expect(terrainAt(o.x, o.y, 'farm', 6)).toBe('forest');
     for (const o of Object.values(s.objects)) if (isWild(o.kind)) delete s.objects[o.id];
     expect(canPlace({ ...s, objects: { ...s.objects } }, 'barn', 30, 38, 0)).toBe(true); expect(ActionSchema.safeParse({ type: 'design', ...NO_DESIGN, add: [{ kind: 'water', x: 46, y: 46, rot: 0 }] }).success).toBe(true);

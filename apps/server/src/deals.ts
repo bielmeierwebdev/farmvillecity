@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, gt, gte, inArray, ne, or } from 'drizzle-orm';
 import {
-  countStat, feeOf, NPCS, shopperFor, GIFTS_PER_DAY, goodsList, itemName, levelOf, MARKET_MAX, OFFER_MS, OFFERS_MAX, priceRange, realDay, RuleError, stored, storeRoom,
+  countStat, feeOf, NPCS, shopperFor, GIFTS_PER_DAY, goodsList, itemName, MARKET_MAX, OFFER_MS, OFFERS_MAX, priceRange, realDay, RuleError, stored, storeRoom,
   type DealsView, type GiftInput, type Goods, type ItemId, type Offer, type OfferKind, type Patch, type Person, type SellInput, type TradeInput,
 } from '@fl/shared';
 import type { Game, Tx } from './game';
@@ -25,7 +25,7 @@ export class DealBook {
   private async walls(tx: Tx | Game['db'], id: string): Promise<Set<string>> { return new Set((await tx.select().from(blocks).where(or(eq(blocks.playerId, id), eq(blocks.otherId, id)))).map((b) => (b.playerId === id ? b.otherId : b.playerId))); }
   private async view(rows: Row[]): Promise<Offer[]> {
     const ids = [...new Set(rows.flatMap((r) => [r.fromId, r.toId, r.byId].filter((i): i is string => !!i)))];
-    const who = new Map(ids.length ? (await this.db.select({ id: players.id, name: players.name, avatar: players.avatar, xp: players.xp }).from(players).where(inArray(players.id, ids))).map(({ xp, ...p }): [string, Person] => [p.id, { ...p, level: levelOf(xp) }]) : []);
+    const who = new Map(ids.length ? (await this.db.select({ id: players.id, name: players.name, avatar: players.avatar }).from(players).where(inArray(players.id, ids))).map((p): [string, Person] => [p.id, p]) : []);
     return rows.map((r) => ({ id: r.id, kind: r.kind, from: who.get(r.fromId)!, to: r.toId ? who.get(r.toId) ?? null : null, give: r.give, giveCoins: r.giveCoins, want: r.want, wantCoins: r.wantCoins, note: r.note, at: r.at, until: r.until, state: r.state, doneAt: r.doneAt, by: r.byNpc ? NPCS[r.byNpc].name : r.byId ? who.get(r.byId)?.name ?? null : null }));
   }
   /** Eigene Angebote samt kürzlich Erledigtem und alles, was auf eine Antwort wartet. */

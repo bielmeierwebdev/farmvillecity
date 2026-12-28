@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { areaBlocked, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, HEARTS, MAP_SIZE, NEW_LIFE, NO_BOND, NPC_IDS, sceneDef, starterFarm, WED_AFTER, weddingScene, xpForLevel, type Action, type Bonds, type ClientEvents, type Entered, type FarmState, type Life, type Patch, type Reply, type ServerEvents } from '@fl/shared';
+import { areaBlocked, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, HEARTS, MAP_SIZE, NEW_LIFE, NO_BOND, NPC_IDS, sceneDef, starterFarm, WED_AFTER, weddingScene, type Action, type Bonds, type ClientEvents, type Entered, type FarmState, type Life, type Patch, type Reply, type ServerEvents } from '@fl/shared';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
 import { players } from '../src/schema';
@@ -22,7 +22,7 @@ async function walk(c: C, e: Entered, x: number, y: number) {
 async function person(points: number, love: Life['love'] = null) {
   const c = connect(), { token, state } = ok(await new Promise<Reply<{ token: string; state: FarmState }>>((r) => c.emit('session:create', { name: 'Lotte', avatar: DEFAULT_AVATAR }, r))), id = state.player.id;
   const bonds: Bonds = Object.fromEntries(NPC_IDS.map((n) => [n, { ...NO_BOND, points, memories: { 'met:first': { kind: 'met', ref: 'first', value: '', count: 1, at: 1 } } }]));
-  await game.db.update(players).set({ xp: xpForLevel(8), life: { ...state.player.life, love } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { bonds }));
+  await game.db.update(players).set({ life: { ...state.player.life, love } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { bonds }));
   const s = ok(await new Promise<Reply<FarmState | null>>((r) => c.emit('session:resume', token, r)))!; return { c, id, s };
 }
 beforeAll(async () => { const d = await openDb({}); game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);

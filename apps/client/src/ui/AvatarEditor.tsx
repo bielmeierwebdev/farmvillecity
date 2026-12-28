@@ -21,6 +21,7 @@ export function AvatarEditor({ value, onChange }: { value: Avatar; onChange: (a:
     <div className="editor">
       <div className="stage">
         <div className="platform"><AvatarView avatar={value} dir={dir} walk={walk} /></div>
+        <div className="platform look"><AvatarView avatar={value} crop="head" scale={2} /></div>
         <div className="row">
           <Btn title="Drehen" onClick={() => setDir((d) => (d + 1) % 8)}><Icon n="turn" /></Btn>
           <Btn onClick={() => setWalk((w) => !w)}>{walk ? 'Stehen' : 'Laufen'}</Btn>

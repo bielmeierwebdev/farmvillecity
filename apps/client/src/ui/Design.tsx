@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { coatsOf, fenceRun, paintName, PAINTS, type FarmObject, type Paintwork, boxKey, canStow, isLoose, isWild, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, levelOf, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
+import { coatsOf, fenceRun, paintName, PAINTS, type FarmObject, type Paintwork, boxKey, canStow, isLoose, isWild, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { design, forget, undo } from '../net/design';
 import { act } from '../net/session';
@@ -51,9 +51,9 @@ export function DecoBar() {
   }
   if (framing) return <div className="tray panel info design"><span><b>Mehrere auswählen</b><small>Ziehe einen Rahmen um alles, was mit soll.</small></span><Btn onClick={() => set({ framing: false })}>Abbrechen</Btn></div>;
   if (empty) {
-    const wild = Object.values(st.objects).some((o) => isWild(o.kind)), go = async (all: boolean) => { if (await act({ type: 'sweep', wild: all })) { forget(); sfx('place'); setEmpty(false); setCat('box'); toast('Alles liegt jetzt im Lager. Viel Spaß beim Einrichten!', { icon: 'chest' }); } };
-    return <div className="tray panel info design"><span><b>Farm leerräumen?</b><small>Haus und Verkaufsstand bleiben, du kannst sie verschieben. Alles andere kommt ins Lager, leere Beete verschwinden. Bepflanzte Beete, bewohnte Ställe und laufende Betriebe bleiben auch stehen. Rückgängig geht das nicht.</small></span>
-      <Btn color="red" onClick={() => void go(true)}>{wild ? 'Alles, auch Wildwuchs' : 'Leerräumen'}</Btn>{wild && <Btn onClick={() => void go(false)}>Wildwuchs stehen lassen</Btn>}<Btn onClick={() => setEmpty(false)}>Abbrechen</Btn></div>;
+    const wild = Object.values(st.objects).some((o) => isWild(o.kind)), go = async (all: boolean, fresh = false) => { if (await act({ type: 'sweep', wild: all, fresh })) { forget(); sfx('place'); setEmpty(false); setCat('box'); toast('Alles liegt jetzt im Lager. Viel Spaß beim Einrichten!', { icon: 'chest' }); } };
+    return <div className="tray panel info design"><span><b>Farm leerräumen?</b><small>Haus, Verkaufsstand, der kleine Teich und Ackerboden bleiben. „Ganz neu anlegen“ macht daraus eine frische Farm: Teich, großes Feld und wilde Ecken. Alles andere kommt ins Lager, leere Beete verschwinden. Bepflanzte Beete, bewohnte Ställe und laufende Betriebe bleiben auch stehen. Rückgängig geht das nicht.</small></span>
+      <Btn color="red" onClick={() => void go(true)}>{wild ? 'Alles, auch Wildwuchs' : 'Leerräumen'}</Btn>{wild && <Btn onClick={() => void go(false)}>Wildwuchs stehen lassen</Btn>}<Btn onClick={() => void go(true, true)}>Ganz neu anlegen</Btn><Btn onClick={() => setEmpty(false)}>Abbrechen</Btn></div>;
   }
   if (sel && dye === sel.id) return <Dye key={sel.id} o={sel} close={() => { setDye(null); set({ selected: null }); }} />;
   if (sel) {
@@ -64,7 +64,7 @@ export function DecoBar() {
   }
   const outside = OBJECT_KINDS.filter((k) => objectDef(k).category !== 'home'), boxed = outside.filter((k) => stock(k) > 0), sum = boxed.reduce((n, k) => n + stock(k), 0), box = cat === 'box', kinds = box ? boxed : outside.filter((k) => group(k) === cat);
   const choose = (k: ObjectKind) => {
-    const d = objectDef(k), no = stock(k) ? null : d.made ? `${d.name} baut dir Oskar in der Schmiede im Dorf.` : levelOf(p.xp) < (d.level ?? 1) ? `${d.name} gibt es ab Stufe ${d.level}.` : d.fest && fest?.season !== d.fest ? `${d.name} gibt es nur beim ${FESTS[d.fest].name}.` : d.marks ? (p.life.marks < d.marks ? 'Dafür reichen deine Festmarken nicht.' : null) : d.gems ? (p.gems < d.gems ? 'Dafür reichen deine Sonnentaler nicht.' : null) : p.coins < (d.price ?? 0) ? 'Dafür reichen deine Münzen nicht.' : null;
+    const d = objectDef(k), no = stock(k) ? null : d.spirit ? `${d.name} ist ein Geschenk von ${d.spirit}.` : d.made ? `${d.name} baut dir Oskar in der Schmiede im Dorf.` : d.fest && fest?.season !== d.fest ? `${d.name} gibt es nur beim ${FESTS[d.fest].name}.` : d.marks ? (p.life.marks < d.marks ? 'Dafür reichen deine Festmarken nicht.' : null) : d.gems ? (p.gems < d.gems ? 'Dafür reichen deine Sonnentaler nicht.' : null) : p.coins < (d.price ?? 0) ? 'Dafür reichen deine Münzen nicht.' : null;
     if (no) toast(no, { bad: true }); else pick(k);
   };
   return (
@@ -73,8 +73,8 @@ export function DecoBar() {
       <div className="tabs">{[...CATS, ['box', `Lager${sum ? ` (${sum})` : ''}`] as const].map(([id, l]) => <button key={id} type="button" className={cat === id ? 'on' : ''} aria-expanded={cat === id} title={cat === id ? 'Einklappen' : l} onClick={() => { sfx('click'); setCat(cat === id ? '' : id); }}>{l}</button>)}</div>
       {box && !boxed.length && <p>Hier landet alles, was du auf der Farm einlagerst.</p>}
       {kinds.length > 0 && <div className="goods">{kinds.map((k) => {
-        const d = objectDef(k), n = stock(k), locked = !n && levelOf(p.xp) < (d.level ?? 1), off = !n && !!d.fest && fest?.season !== d.fest, poor = !n && (d.made ? true : d.marks ? p.life.marks < d.marks : d.gems ? p.gems < d.gems : p.coins < (d.price ?? 0)), r = refund(k);
-        return <div key={k} className={`good ${poor || locked || off ? 'poor' : ''}`}><button type="button" title={d.name} onClick={() => choose(k)}><WorldSprite frame={frameFor(k)} size={56} /><span>{d.name}</span><em>{n ? <><Icon n="chest" />{n} da</> : locked ? <><Icon n="lock" />Stufe {d.level}</> : k === 'lawn' ? 'Boden weg' : d.made ? <><Icon n="anvil" />Schmiede</> : <><Icon n={d.marks ? 'marks' : d.gems ? 'gem' : 'coin'} />{d.marks ?? d.gems ?? d.price}</>}</em></button>
+        const d = objectDef(k), n = stock(k), off = !n && !!d.fest && fest?.season !== d.fest, poor = !n && (d.made ? true : d.marks ? p.life.marks < d.marks : d.gems ? p.gems < d.gems : p.coins < (d.price ?? 0)), r = refund(k);
+        return <div key={k} className={`good ${poor || off ? 'poor' : ''}`}><button type="button" title={d.name} onClick={() => choose(k)}><WorldSprite frame={frameFor(k)} size={56} /><span>{d.name}</span><em>{n ? <><Icon n="chest" />{n} da</> : k === 'lawn' ? 'Boden weg' : d.made ? <><Icon n="anvil" />Schmiede</> : <><Icon n={d.marks ? 'marks' : d.gems ? 'gem' : 'coin'} />{d.marks ?? d.gems ?? d.price}</>}</em></button>
           {box && !d.marks && d.category !== 'building' && <button type="button" className="link" onClick={async () => { if (await act({ type: 'sellStored', kind: k })) sfx('coin'); }}>Verkaufen: {r.n} {r.name}</button>}</div>;
       })}</div>}
     </div>

@@ -1,5 +1,4 @@
 import { heartsOf } from './bonds';
-import { levelOf } from './config';
 import { FISH, FISH_IDS } from './fishing';
 import { rateFarm } from './estate';
 import { comfortOf } from './house';
@@ -36,10 +35,10 @@ export const TROPHIES: TrophyDef[] = [
   { id: 'play', name: 'Neugierige Nase', text: 'Dinge ausprobiert', icon: 'curios', tiers: [20, 200, 1000], title: 'Steckt überall die Nase rein', value: stat('play') },
   { id: 'curios', name: 'Schatzkammer', text: 'Verschiedene Fundstücke entdeckt', icon: 'clover', tiers: [4, 11, CURIO_IDS.length], title: 'Hüterin und Hüter der Schätze', value: (s) => Object.keys(s.player.life.curios).length },
   { id: 'gnomes', name: 'Wichtelfreundschaft', text: 'Versteckte Wichtel gefunden', icon: 'gnome', tiers: [1, 4, GNOME_IDS.length], title: 'Vertraut mit den Wichteln', value: (s) => Object.keys(s.player.life.gnomes).length },
-  { id: 'level', name: 'Hoch hinaus', text: 'Stufe erreicht', icon: 'xp', tiers: [5, 12, 25], title: 'Legende des Tals', value: (s) => levelOf(s.player.xp) },
+  { id: 'level', name: 'Immer dabei', text: 'Stadtfeste mitgefeiert', icon: 'fest', tiers: [1, 6, 16], title: 'Legende des Tals', value: stat('feast') },
 ];
 export const TIER_NAMES = ['Bronze', 'Silber', 'Gold'];
-export const TIER_REWARD = [{ coins: 60, gems: 1, xp: 15 }, { coins: 300, gems: 3, xp: 60 }, { coins: 1200, gems: 8, xp: 200 }];
+export const TIER_REWARD = [{ coins: 60, gems: 1 }, { coins: 300, gems: 3 }, { coins: 1200, gems: 8 }];
 export interface TrophyView { def: TrophyDef; value: number; /** abgeholte Stufen */ got: number; /** nächstes Ziel */ goal: number | null; ready: boolean }
 export const trophyTier = (list: string[], id: string) => list.filter((e) => e.startsWith(`${id}:`)).length;
 /** Abgeholte Stufen stehen als `harvest:1` im Spielstand. */

@@ -7,34 +7,34 @@ import type { FarmObject, ObjectKind } from './objects';
 import { gameTime, SEASON_NAMES, SEASONS, type Season } from './time';
 import { VILLAGE, VILLAGE_OCC } from './village';
 
-export interface AreaDef { name: string; /** ab dieser Stufe betretbar */ level: number; icon: string; text: string }
+export interface AreaDef { name: string; icon: string; text: string }
 export const AREAS: Record<SharedArea, AreaDef> = {
-  village: { name: 'Sonnental', level: 1, icon: 'village', text: 'Das Dorf mit Bäckerei, Schmiede und Rathaus.' },
-  forest: { name: 'Flüsterwald', level: 1, icon: 'mushroom', text: 'Holz, Pilze und Beeren. Der Weg beginnt im Westen des Dorfs.' },
-  lake: { name: 'Spiegelsee', level: 1, icon: 'perch', text: 'Hier beißen die Fische. Der Weg beginnt im Osten des Dorfs.' },
-  orchard: { name: 'Obstplantage', level: 2, icon: 'apple', text: 'Kirschen, Äpfel, Pflaumen und Honig, je nach Jahreszeit. Du erreichst sie über den Nordweg am Spiegelsee.' },
-  quarry: { name: 'Alter Steinbruch', level: 3, icon: 'stone', text: 'Stein und Erz für große Bauvorhaben. Du erreichst ihn durch den Wald.' },
-  fair: { name: 'Festwiese', level: 1, icon: 'fest', text: 'In jeder Jahreszeit feiert hier das ganze Tal. Der Weg beginnt im Süden des Dorfs.' },
-  beach: { name: 'Muschelbucht', level: 1, icon: 'shell', text: 'Sand, Wellen und Meeresfische. Am Steg liegt der Kutter „Möwe“. Der Weg führt am Südufer des Spiegelsees entlang.' },
-  sea: { name: 'Offenes Meer', level: 1, icon: 'boat', text: 'Hier draußen beißt es schneller, und manche Fische gibt es nur hier.' },
+  village: { name: 'Sonnental', icon: 'village', text: 'Das Dorf mit Bäckerei, Schmiede und Rathaus.' },
+  forest: { name: 'Flüsterwald', icon: 'mushroom', text: 'Holz, Pilze und Beeren. Der Weg beginnt im Westen des Dorfs.' },
+  lake: { name: 'Spiegelsee', icon: 'perch', text: 'Hier beißen die Fische. Der Weg beginnt im Osten des Dorfs.' },
+  orchard: { name: 'Obstplantage', icon: 'apple', text: 'Kirschen, Äpfel, Pflaumen und Honig, je nach Jahreszeit. Du erreichst sie über den Nordweg am Spiegelsee.' },
+  quarry: { name: 'Alter Steinbruch', icon: 'stone', text: 'Stein und Erz für große Bauvorhaben. Du erreichst ihn durch den Wald.' },
+  fair: { name: 'Festwiese', icon: 'fest', text: 'In jeder Jahreszeit feiert hier das ganze Tal. Der Weg beginnt im Süden des Dorfs.' },
+  beach: { name: 'Muschelbucht', icon: 'shell', text: 'Sand, Wellen und Meeresfische. Am Steg liegt der Kutter „Möwe“. Der Weg führt am Südufer des Spiegelsees entlang.' },
+  sea: { name: 'Offenes Meer', icon: 'boat', text: 'Hier draußen beißt es schneller, und manche Fische gibt es nur hier.' },
 };
 const MIN = 60_000;
 
 // ---------- Sammelstellen ----------
-export interface NodeDef { name: string; verb: string; item: ItemId | 'marks'; qty: [number, number]; minutes: number; xp: number; anim: 'hammer' | 'harvest'; /** Dann gibt es mehr */ rich?: Season; /** Dann ruht die Stelle */ rest?: Season[] }
+export interface NodeDef { name: string; verb: string; item: ItemId | 'marks'; qty: [number, number]; minutes: number; anim: 'hammer' | 'harvest'; /** Dann gibt es mehr */ rich?: Season; /** Dann ruht die Stelle */ rest?: Season[] }
 export const NODES = {
-  log: { name: 'Totholz', verb: 'Holz hacken', item: 'wood', qty: [2, 3], minutes: 30, xp: 3, anim: 'hammer' },
-  mushrooms: { name: 'Waldpilze', verb: 'Pilze sammeln', item: 'mushroom', qty: [1, 2], minutes: 25, xp: 3, anim: 'harvest', rich: 'autumn', rest: ['winter'] },
-  berrybush: { name: 'Beerenstrauch', verb: 'Beeren pflücken', item: 'berry', qty: [2, 4], minutes: 25, xp: 3, anim: 'harvest', rich: 'summer', rest: ['winter'] },
-  boulder: { name: 'Felsbrocken', verb: 'Stein brechen', item: 'stone', qty: [2, 3], minutes: 30, xp: 4, anim: 'hammer' },
-  ore: { name: 'Erzader', verb: 'Erz schlagen', item: 'ore', qty: [1, 2], minutes: 60, xp: 7, anim: 'hammer' },
-  cherry_tree: { name: 'Kirschbaum', verb: 'Kirschen pflücken', item: 'cherry', qty: [2, 4], minutes: 40, xp: 4, anim: 'harvest', rich: 'summer', rest: ['autumn', 'winter'] },
-  apple_tree: { name: 'Apfelbaum', verb: 'Äpfel pflücken', item: 'apple', qty: [2, 4], minutes: 40, xp: 4, anim: 'harvest', rich: 'autumn', rest: ['spring', 'winter'] },
-  plum_tree: { name: 'Pflaumenbaum', verb: 'Pflaumen pflücken', item: 'plum', qty: [2, 4], minutes: 40, xp: 4, anim: 'harvest', rich: 'autumn', rest: ['spring', 'winter'] },
-  hive: { name: 'Bienenstock', verb: 'Honig ernten', item: 'honey', qty: [1, 1], minutes: 60, xp: 6, anim: 'harvest', rich: 'spring', rest: ['winter'] },
-  shells: { name: 'Muscheln', verb: 'Muscheln sammeln', item: 'shell', qty: [1, 3], minutes: 25, xp: 3, anim: 'harvest', rich: 'summer' },
-  driftwood: { name: 'Treibholz', verb: 'Treibholz aufheben', item: 'wood', qty: [2, 3], minutes: 30, xp: 3, anim: 'harvest', rich: 'autumn' },
-  find: { name: 'Festfund', verb: 'Mitnehmen', item: 'marks', qty: [1, 1], minutes: 45, xp: 4, anim: 'harvest' },
+  log: { name: 'Totholz', verb: 'Holz hacken', item: 'wood', qty: [2, 3], minutes: 30, anim: 'hammer' },
+  mushrooms: { name: 'Waldpilze', verb: 'Pilze sammeln', item: 'mushroom', qty: [1, 2], minutes: 25, anim: 'harvest', rich: 'autumn', rest: ['winter'] },
+  berrybush: { name: 'Beerenstrauch', verb: 'Beeren pflücken', item: 'berry', qty: [2, 4], minutes: 25, anim: 'harvest', rich: 'summer', rest: ['winter'] },
+  boulder: { name: 'Felsbrocken', verb: 'Stein brechen', item: 'stone', qty: [2, 3], minutes: 30, anim: 'hammer' },
+  ore: { name: 'Erzader', verb: 'Erz schlagen', item: 'ore', qty: [1, 2], minutes: 60, anim: 'hammer' },
+  cherry_tree: { name: 'Kirschbaum', verb: 'Kirschen pflücken', item: 'cherry', qty: [2, 4], minutes: 40, anim: 'harvest', rich: 'summer', rest: ['autumn', 'winter'] },
+  apple_tree: { name: 'Apfelbaum', verb: 'Äpfel pflücken', item: 'apple', qty: [2, 4], minutes: 40, anim: 'harvest', rich: 'autumn', rest: ['spring', 'winter'] },
+  plum_tree: { name: 'Pflaumenbaum', verb: 'Pflaumen pflücken', item: 'plum', qty: [2, 4], minutes: 40, anim: 'harvest', rich: 'autumn', rest: ['spring', 'winter'] },
+  hive: { name: 'Bienenstock', verb: 'Honig ernten', item: 'honey', qty: [1, 1], minutes: 60, anim: 'harvest', rich: 'spring', rest: ['winter'] },
+  shells: { name: 'Muscheln', verb: 'Muscheln sammeln', item: 'shell', qty: [1, 3], minutes: 25, anim: 'harvest', rich: 'summer' },
+  driftwood: { name: 'Treibholz', verb: 'Treibholz aufheben', item: 'wood', qty: [2, 3], minutes: 30, anim: 'harvest', rich: 'autumn' },
+  find: { name: 'Festfund', verb: 'Mitnehmen', item: 'marks', qty: [1, 1], minutes: 45, anim: 'harvest' },
 } satisfies Partial<Record<ObjectKind, NodeDef>>;
 export type NodeKind = keyof typeof NODES;
 export const isNode = (k: ObjectKind): k is NodeKind => k in NODES;
@@ -43,29 +43,32 @@ export const nodeDef = (k: NodeKind): NodeDef => NODES[k];
 export function seasonHint(k: NodeKind): string { const d = nodeDef(k), l = SEASONS.filter((s) => !d.rest?.includes(s)).map((s) => SEASON_NAMES[s]); return `${itemName(d.item)} gibt es nur im ${l.length > 1 ? `${l.slice(0, -1).join(', ')} und ` : ''}${l[l.length - 1]}.`; }
 
 function forest() {
-  const { out, row, all, scatter } = layout('forest', 'f');
+  const { out, row, all, scatter, meadow, grove } = layout('forest', 'f');
   row('path_dirt', 10, 28, 17); row('path_dirt', 10, 10, 3, 24); row('path_dirt', 11, 20, 24); row('path_dirt', 20, 20, 18, 23);
   all([['signpost', 27, 16], ['signpost', 11, 16], ['campfire', 15, 20], ['bench', 14, 18], ['stump', 13, 21], ['stump', 17, 21], ['lantern', 21, 16], ['lantern', 9, 23], ['tent', 16, 13]]);
   all([['log', 7, 8], ['log', 13, 11], ['log', 23, 8], ['log', 24, 21], ['log', 6, 21], ['log', 17, 27], ['mushrooms', 5, 13], ['mushrooms', 13, 6], ['mushrooms', 19, 13], ['mushrooms', 26, 12], ['mushrooms', 8, 26], ['mushrooms', 22, 26], ['mushrooms', 7, 18],
     ['berrybush', 16, 9], ['berrybush', 24, 14], ['berrybush', 12, 26], ['berrybush', 26, 24], ['berrybush', 4, 10], ['find', 20, 6], ['find', 5, 16], ['find', 26, 27], ['find', 17, 22]]);
+  // Holzschlag im Nordosten, Lichtung im Südwesten
+  grove(18, 3, 28, 12, 0.85, ['oak', 'pine', 'oak', 'birch']); meadow(4, 19, 9, 27);
   scatter(0.42, 31, ['pine', 'oak', 'birch', 'pine', 'oak', 'bush']);
   all([['flowers_blue', 14, 15], ['flowers_red', 18, 19], ['flowers_yellow', 12, 19], ['flowers_blue', 22, 19], ['flowers_yellow', 8, 15], ['rock', 21, 11]]);
   return out;
 }
 function lake() {
-  const { out, put, row, all, scatter } = layout('lake', 'l');
+  const { out, put, row, all, scatter, meadow } = layout('lake', 'l');
   row('path_dirt', 3, 9, 17); for (let x = 9; x <= 14; x++) put('jetty', x, 17);
   row('path_dirt', 6, 6, 3, 16); row('path_dirt', 7, 18, 6); row('path_dirt', 18, 18, 7, 8); for (let y = 8; y <= 11; y++) put('jetty', 18, y);
   // Uferweg zur Muschelbucht
   row('path_dirt', 6, 6, 18, 26); row('path_dirt', 7, 28, 26);
   all([['signpost', 4, 16], ['signpost', 7, 4], ['boat', 11, 19], ['campfire', 9, 28], ['stump', 8, 27], ['stump', 10, 27], ['signpost', 27, 25], ['bench', 9, 5], ['bench', 14, 5], ['lantern', 12, 7], ['lantern', 7, 16], ['lantern', 19, 7], ['barrel', 7, 18], ['tent', 4, 22]]);
   all([['log', 25, 6], ['log', 4, 28], ['berrybush', 27, 12], ['berrybush', 4, 12], ['berrybush', 17, 27], ['mushrooms', 23, 27], ['mushrooms', 27, 22], ['find', 21, 5], ['find', 27, 17], ['find', 12, 27], ['find', 4, 8]]);
+  meadow(8, 24, 20, 28, 0.55); meadow(20, 3, 28, 8, 0.6);
   scatter(0.26, 41, ['birch', 'pine', 'birch', 'bush', 'hydrangea', 'oak']);
   all([['flowers_yellow', 11, 4], ['flowers_blue', 16, 4], ['flowers_red', 8, 7], ['flowers_blue', 5, 18], ['flowers_yellow', 20, 27]]);
   return out;
 }
 function orchard() {
-  const { out, row, all, scatter } = layout('orchard', 'o');
+  const { out, row, all, scatter, meadow } = layout('orchard', 'o');
   row('path_dirt', 6, 6, 6, 28); row('path_dirt', 7, 26, 14); row('path_dirt', 7, 21, 23);
   all([['signpost', 7, 27], ['press', 22, 22], ['crate', 24, 22], ['crate', 24, 23], ['crate', 8, 13], ['crate', 20, 15], ['cart', 5, 21], ['hay', 26, 25], ['hay', 25, 25], ['barrel', 21, 21], ['bench', 13, 15], ['bench', 12, 21], ['lantern', 7, 15], ['lantern', 26, 13], ['lantern', 7, 22], ['lantern', 20, 22], ['campfire', 21, 26], ['stump', 22, 27], ['stump', 20, 27]]);
   for (let x = 9; x <= 24; x += 3) all([['cherry_tree', x, 8], ['apple_tree', x, 11], ['plum_tree', x, 18]]);
@@ -74,14 +77,17 @@ function orchard() {
   // Bienenwiese
   for (const [x, y] of [[9, 26], [11, 24], [12, 26], [14, 24], [15, 26], [17, 24], [18, 26], [11, 27], [14, 27]]) all([[(['flowers_red', 'flowers_yellow', 'flowers_blue'] as const)[(x + y) % 3], x, y]]);
   all([['flowers_yellow', 10, 13], ['flowers_red', 16, 13], ['flowers_blue', 22, 13], ['flowers_red', 11, 15], ['flowers_blue', 17, 15]]);
+  meadow(20, 16, 28, 28, 0.55);
   scatter(0.14, 71, ['birch', 'hydrangea', 'bush', 'oak']);
   return out;
 }
 function quarry() {
-  const { out, put, row, all, scatter } = layout('quarry', 'q');
+  const { out, put, row, all, scatter, grove } = layout('quarry', 'q');
   all([['cliff', 4, 3], ['cliff', 7, 3], ['cliff', 10, 3], ['mine', 13, 3], ['cliff', 16, 3], ['cliff', 19, 3], ['cliff', 22, 3], ['cliff', 3, 6], ['cliff', 25, 6], ['cliff', 3, 11], ['cliff', 26, 11]]);
   all([['signpost', 11, 27], ['cart', 17, 8], ['cart', 8, 14], ['barrel', 18, 7], ['lantern', 12, 7], ['lantern', 17, 7], ['lantern', 11, 21], ['campfire', 20, 18], ['bench', 19, 20]]);
   all([['boulder', 7, 9], ['boulder', 10, 10], ['boulder', 21, 8], ['boulder', 23, 14], ['boulder', 15, 16], ['boulder', 7, 18], ['boulder', 24, 20], ['ore', 8, 6], ['ore', 21, 11], ['ore', 13, 12], ['ore', 23, 9], ['find', 5, 15], ['find', 26, 17], ['find', 16, 23]]);
+  // Geröllhalde: hier liegt der meiste Stein im Tal
+  grove(17, 12, 25, 19, 0.7, ['rock']); grove(5, 8, 12, 17, 0.4, ['rock']);
   // Ausgetretener Boden mit unregelmäßigem Rand
   for (let x = 4; x <= 27; x++) for (let y = 5; y <= 22; y++) if (((x - 15) / 11) ** 2 + ((y - 12.5) / 8.5) ** 2 < 1 + (hash(x, y, 7) - 0.5) * 0.2) put('path_dirt', x, y);
   row('path_dirt', 10, 10, 20, 28);
@@ -89,11 +95,12 @@ function quarry() {
   return out;
 }
 function fair() {
-  const { out, row, all, scatter } = layout('fair', 'w');
+  const { out, row, all, scatter, meadow } = layout('fair', 'w');
   all([['fest_center', 13, 14], ['fest_stall', 5, 12], ['stage', 21, 11], ['garland', 9, 9], ['garland', 18, 9], ['garland', 9, 20], ['garland', 18, 20], ['garland', 9, 13], ['garland', 18, 17],
     ['fest_table', 11, 21], ['fest_table', 15, 21], ['fest_table', 11, 23], ['fest_table', 15, 23], ['bench', 20, 17], ['hay', 20, 11], ['hay', 25, 17], ['barrel', 8, 12], ['campfire', 21, 23], ['stump', 22, 24], ['stump', 20, 24], ['signpost', 14, 4], ['lantern', 12, 6], ['lantern', 15, 6]]);
   row('path_brick', 13, 13, 3, 9); row('path_stone', 10, 17, 10, 19); row('path_dirt', 5, 9, 15); row('path_dirt', 18, 24, 15); row('path_dirt', 13, 13, 20, 24);
   all([['find', 4, 6], ['find', 26, 8], ['find', 25, 26], ['find', 6, 25], ['flowers_red', 11, 8], ['flowers_yellow', 15, 8], ['flowers_blue', 16, 8], ['flowers_yellow', 10, 8], ['flowers_red', 7, 17], ['flowers_blue', 8, 18], ['planter', 12, 9], ['planter', 14, 9], ['planter', 9, 16], ['planter', 4, 14]]);
+  meadow(3, 17, 9, 28, 0.6);
   scatter(0.16, 61, ['oak', 'apple', 'birch', 'apple', 'hydrangea', 'bush']);
   return out;
 }
@@ -128,4 +135,4 @@ export function nodeState(id: string, gathered: Record<string, number>, now: num
   if (def.rest?.includes(gameTime(now).season)) return { ready: false, at: 0, why: 'season' };
   return gathered[id] && at > now ? { ready: false, at, why: 'grow' } : { ready: true, at: now };
 }
-export const areaName = (a: Area) => (a === 'farm' ? 'Farm' : a === 'house' ? 'Haus' : AREAS[a].name);
+export const areaName = (a: Area) => (a === 'farm' ? 'Farm' : a === 'house' ? 'Haus' : a === 'mine' ? 'Alter Stollen' : AREAS[a].name);

@@ -14,7 +14,7 @@ export const players = pgTable('players', {
   seenAt: bigint('seen_at', { mode: 'number' }).notNull().default(0),
   name: text('name').notNull(),
   avatar: jsonb('avatar').$type<Avatar>().notNull(),
-  coins: integer('coins').notNull(), gems: integer('gems').notNull(), xp: integer('xp').notNull(),
+  coins: integer('coins').notNull(), gems: integer('gems').notNull(), /** Altbestand aus der Zeit mit Erfahrungspunkten, wird nicht mehr gelesen */ xp: integer('xp').notNull(),
   stats: jsonb('stats').$type<Player['stats']>().notNull(),
   claimed: jsonb('claimed').$type<string[]>().notNull(),
   daily: jsonb('daily').$type<Player['daily']>().notNull(),

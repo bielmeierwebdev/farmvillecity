@@ -19,6 +19,8 @@ function fromOklch(L: number, C: number, h: number): RGB {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
   return [gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
 }
+/** Kräftige Farben: mehr Sättigung, etwas mehr Kontrast */
+export const vivid = (c: RGB): RGB => { const g = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return c.map((v) => Math.max(0, Math.min(255, Math.round((g + (v - g) * 1.32 - 128) * 1.06 + 131)))) as RGB; };
 const cache = new Map<string, RGB[]>();
 /** Sieben Stufen um die Grundfarbe (Stufe 4). Schatten wandern ins Violette, Lichter ins Gelbe. */
 export function ramp(hex: string): RGB[] {
@@ -30,7 +32,7 @@ export function ramp(hex: string): RGB[] {
     fromOklch(L * 0.42, C * 0.75, toward(-0.9, 0.3)), fromOklch(L * 0.6, C * 0.9, toward(-0.9, 0.2)), fromOklch(L * 0.74, C, toward(-0.9, 0.12)),
     fromOklch(L * 0.88, C * 1.04, toward(-0.9, 0.05)), fromOklch(L, C, h),
     fromOklch(L + (1 - L) * 0.28, C * 0.95, toward(1.75, 0.1)), fromOklch(L + (1 - L) * 0.52, C * 0.8, toward(1.75, 0.16)),
-  ];
+  ].map((c) => vivid(c as RGB));
   cache.set(hex, r);
   return r;
 }
@@ -57,14 +59,18 @@ export function finish(w: number, h: number, mat: Uint8Array, lvl: Uint8Array, d
 /** Farbfächer der Avatar-Schichten. */
 export const SLOTS = ['', 'skin', 'hair', 'eye', 'white', 'mouth', 'blush', 'top', 'top2', 'bottom', 'shoes', 'sole', 'hat', 'hat2', 'acc', 'acc2', 'wood', 'metal', 'tool', 'leaf'] as const;
 export type Slot = (typeof SLOTS)[number];
-export const AVATAR_FRAME = { w: 72, h: 88, ox: 36, oy: 74, depthRange: 2.4 };
+/** Kleine Figur in der Welt. Das Blatt hat acht Zeilen, Richtung 1 kommt auf uns zu, dann im Uhrzeigersinn. */
+export const AVATAR_FRAME = { w: 48, h: 52, ox: 24, oy: 45, depthRange: 2.4 };
+export const AVATAR_ROWS = 8;
+/** Brustbild für Gespräche und Profil. Spalte 1 blinzelt. */
+export const PORTRAIT = { w: 64, h: 64, ox: 32, oy: 107, cols: 2, scale: 60, depthRange: 2.4 };
 export const ANIMS = { idle: [0, 4], walk: [4, 8], hoe: [12, 6], water: [18, 4], harvest: [22, 4], wave: [26, 4], sit: [30, 1], use: [31, 2], fish: [33, 4], hammer: [37, 4] } as const satisfies Record<string, readonly [number, number]>;
 export type AnimName = keyof typeof ANIMS;
 export const FRAMES_PER_DIR = 41;
 
 /** Setzt Avatar-Schichten (R = Farbfach, G = Stufe, B = Tiefe) per Tiefenvergleich zusammen und färbt sie ein. */
-export function composeLayers(w: number, h: number, layers: ArrayLike<number>[], colors: Partial<Record<Slot, string>>, out: Uint8ClampedArray | Uint8Array) {
+export function composeLayers(w: number, h: number, layers: ArrayLike<number>[], colors: Partial<Record<Slot, string>>, out: Uint8ClampedArray | Uint8Array, /** Tiefensprung, ab dem eine Kante dunkel wird */ edge = 21) {
   const mat = new Uint8Array(w * h), lvl = new Uint8Array(w * h), depth = new Float32Array(w * h).fill(1e9);
   for (const L of layers) for (let i = 0, o = 0; i < mat.length; i++, o += 4) if (L[o + 3] && L[o + 2] < depth[i]) { mat[i] = L[o]; lvl[i] = L[o + 1]; depth[i] = L[o + 2]; }
-  finish(w, h, mat, lvl, depth, SLOTS.map((s) => (s ? ramp(colors[s] ?? '#ff00ff') : [])), 11, out);
+  finish(w, h, mat, lvl, depth, SLOTS.map((s) => (s ? ramp(colors[s] ?? '#ff00ff') : [])), edge, out);
 }

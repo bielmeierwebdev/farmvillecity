@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, areaBlocked, areaObjects, chopAt, chopDef, dayStart, DEFAULT_AVATAR, extraOf, footprint, key, litter, MAPS, mergePatch, NEW_LIFE, NEW_TOOLS, objectDef, objectDef as def, OCCS, PUBLIC_AREAS, REGROW, regrowIn, xpForLevel, type Action, type FarmState } from '../src/index';
+import { applyAction, areaBlocked, areaObjects, chopAt, chopDef, dayStart, DEFAULT_AVATAR, extraOf, footprint, key, litter, MAPS, mergePatch, NEW_LIFE, NEW_TOOLS, objectDef, objectDef as def, OCCS, PUBLIC_AREAS, REGROW, regrowIn, type Action, type FarmState } from '../src/index';
 
 const now = dayStart(50) + 1000; let n = 0;
-const base = (level = 5, tools = {}): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: { ...NEW_LIFE, tools: { ...NEW_TOOLS, ...tools } } }, objects: {}, plots: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} });
+const base = (level = 5, tools = {}): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: { ...NEW_LIFE, tools: { ...NEW_TOOLS, ...tools } } }, objects: {}, plots: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} });
 const run = (s: FarmState, a: Action, t = now) => mergePatch(s, applyAction(s, a, t, () => `n${n++}`));
 const of = (area: keyof typeof MAPS, kind: string) => Object.values(MAPS[area]).find((o) => o.kind === kind)!;
 
@@ -12,7 +12,6 @@ describe('Hacken überall', () => {
     const s = base(), o = of('forest', 'oak'), c = run(s, { type: 'chop', id: o.id, area: 'forest' }); expect(c.inventory.wood).toBeGreaterThanOrEqual(3); expect(c.player.stats.chop).toBe(1);
     const r = run(s, { type: 'chop', id: of('quarry', 'rock').id, area: 'quarry' }); expect(r.inventory.stone).toBeGreaterThanOrEqual(2);
     for (const k of ['log', 'mushrooms']) expect(() => run(s, { type: 'chop', id: of('forest', k).id, area: 'forest' })).toThrow('nichts mehr'); expect(() => run(s, { type: 'chop', id: o.id, area: 'lake' })).toThrow('nichts mehr');
-    expect(() => run(base(1), { type: 'chop', id: of('quarry', 'rock').id, area: 'quarry' })).toThrow('Stufe');
   });
   it('wächst nach drei Tagen nach, und der Spielstand bleibt klein', () => {
     const o = of('forest', 'pine'), a: Action = { type: 'chop', id: o.id, area: 'forest' }; let s = run(base(), a); expect(regrowIn(o.id, s.player.life.cut, now)).toBe(REGROW);

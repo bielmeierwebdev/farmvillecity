@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, inArray, max, ne, or, sql } from 'drizzle-orm';
-import { levelOf, MAX_FRIENDS, RuleError, type Me, type Message, type Person, type Profile, type Relation, type Social, type SocialAction, type Visits, type Whereabouts } from '@fl/shared';
+import { MAX_FRIENDS, RuleError, type Me, type Message, type Person, type Profile, type Relation, type Social, type SocialAction, type Visits, type Whereabouts } from '@fl/shared';
 import type { Db } from './db';
 import { blocks, friends, messages, photos, players, reports, requests } from './schema';
 
 type Presence = (id: string) => Whereabouts | null;
 const PENDING_MAX = 50;
-const card = { id: players.id, name: players.name, avatar: players.avatar, xp: players.xp };
-const person = ({ xp, ...p }: Pick<typeof players.$inferSelect, 'id' | 'name' | 'avatar' | 'xp'>): Person => ({ id: p.id, name: p.name, avatar: p.avatar, level: levelOf(xp) });
+const card = { id: players.id, name: players.name, avatar: players.avatar };
+const person = (p: Pick<typeof players.$inferSelect, 'id' | 'name' | 'avatar'>): Person => ({ id: p.id, name: p.name, avatar: p.avatar });
 
 /** Freunde, Anfragen, Sperren, private Nachrichten und Profile. */
 export class SocialBook {

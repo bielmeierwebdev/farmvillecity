@@ -3,14 +3,14 @@ import type { GoodId } from './goods';
 /** Grundriss des Hauses: ein Raster aus drei mal zwei Zimmern. Zwischen den Zimmern liegt je eine Kachel für die Wand. */
 export const ROOM_IDS = ['living', 'kitchen', 'bedroom', 'study', 'garden', 'studio'] as const;
 export type RoomId = (typeof ROOM_IDS)[number];
-export interface RoomDef { name: string; text: string; x: number; y: number; w: number; h: number; coins: number; level: number; /** nötige Ausbaustufe des Hauses */ house: number; items: Partial<Record<GoodId, number>> }
+export interface RoomDef { name: string; text: string; x: number; y: number; w: number; h: number; coins: number; /** nötige Ausbaustufe des Hauses */ house: number; items: Partial<Record<GoodId, number>> }
 export const ROOMS: Record<RoomId, RoomDef> = {
-  living: { name: 'Stube', text: 'Hier fängt alles an.', x: 12, y: 12, w: 7, h: 6, coins: 0, level: 1, house: 0, items: {} },
-  kitchen: { name: 'Küche', text: 'Ein heller Anbau rechts neben der Stube.', x: 20, y: 12, w: 5, h: 6, coins: 180, level: 2, house: 0, items: { wood: 10 } },
-  bedroom: { name: 'Schlafzimmer', text: 'Ein ruhiges Zimmer hinter der Stube.', x: 12, y: 6, w: 7, h: 5, coins: 420, level: 3, house: 0, items: { wood: 18, stone: 8 } },
-  garden: { name: 'Wintergarten', text: 'Links neben der Stube, mit viel Platz für Pflanzen.', x: 6, y: 12, w: 5, h: 6, coins: 900, level: 5, house: 1, items: { wood: 25, stone: 20 } },
-  study: { name: 'Bibliothek', text: 'Hinter der Küche, zum Lesen und Tüfteln.', x: 20, y: 6, w: 5, h: 5, coins: 1400, level: 6, house: 1, items: { wood: 35, stone: 25 } },
-  studio: { name: 'Atelier', text: 'Hinter dem Wintergarten, zum Malen und Musizieren.', x: 6, y: 6, w: 5, h: 5, coins: 2600, level: 10, house: 2, items: { wood: 50, stone: 40, ore: 6 } },
+  living: { name: 'Stube', text: 'Hier fängt alles an.', x: 12, y: 12, w: 7, h: 6, coins: 0, house: 0, items: {} },
+  kitchen: { name: 'Küche', text: 'Ein heller Anbau rechts neben der Stube.', x: 20, y: 12, w: 5, h: 6, coins: 180, house: 0, items: { wood: 10 } },
+  bedroom: { name: 'Schlafzimmer', text: 'Ein ruhiges Zimmer hinter der Stube.', x: 12, y: 6, w: 7, h: 5, coins: 420, house: 0, items: { wood: 18, stone: 8 } },
+  garden: { name: 'Wintergarten', text: 'Links neben der Stube, mit viel Platz für Pflanzen.', x: 6, y: 12, w: 5, h: 6, coins: 900, house: 1, items: { wood: 25, stone: 20 } },
+  study: { name: 'Bibliothek', text: 'Hinter der Küche, zum Lesen und Tüfteln.', x: 20, y: 6, w: 5, h: 5, coins: 1400, house: 1, items: { wood: 35, stone: 25 } },
+  studio: { name: 'Atelier', text: 'Hinter dem Wintergarten, zum Malen und Musizieren.', x: 6, y: 6, w: 5, h: 5, coins: 2600, house: 2, items: { wood: 50, stone: 40, ore: 6 } },
 };
 /** Durchgänge zwischen zwei Zimmern. */
 const DOORS: [number, number, RoomId, RoomId][] = [[11, 14, 'garden', 'living'], [19, 14, 'living', 'kitchen'], [11, 8, 'studio', 'bedroom'], [19, 8, 'bedroom', 'study'], [8, 11, 'studio', 'garden'], [15, 11, 'bedroom', 'living'], [22, 11, 'study', 'kitchen']];
@@ -57,14 +57,14 @@ export function houseTile(x: number, y: number, mask: number): 'floor' | 'road' 
 export const wallFor = (x: number, y: number, side: number, mask: number) => !!roomAt(x, y) && planOf(mask).walls.some((w) => w.x === x && w.y === y && w.side === side && !w.low);
 
 /** Tapeten und Böden. Einmal gekauft, lassen sie sich in jedem Zimmer verwenden. */
-export interface StyleDef { name: string; price: number; level: number }
+export interface StyleDef { name: string; price: number }
 export const WALLS = {
-  cream: { name: 'Kalkputz', price: 0, level: 1 }, rose: { name: 'Rosenstreifen', price: 60, level: 1 }, sky: { name: 'Himmelblau getäfelt', price: 90, level: 2 }, sage: { name: 'Salbeiblüten', price: 120, level: 2 },
-  timber: { name: 'Holzpaneele', price: 160, level: 3 }, sun: { name: 'Sonnengelbe Punkte', price: 160, level: 3 }, brick: { name: 'Ziegelwand', price: 220, level: 4 }, night: { name: 'Sternennacht', price: 320, level: 6 },
+  cream: { name: 'Kalkputz', price: 0 }, rose: { name: 'Rosenstreifen', price: 60 }, sky: { name: 'Himmelblau getäfelt', price: 90 }, sage: { name: 'Salbeiblüten', price: 120 },
+  timber: { name: 'Holzpaneele', price: 160 }, sun: { name: 'Sonnengelbe Punkte', price: 160 }, brick: { name: 'Ziegelwand', price: 220 }, night: { name: 'Sternennacht', price: 320 },
 } as const satisfies Record<string, StyleDef>;
 export const FLOORS = {
-  oak: { name: 'Eichendielen', price: 0, level: 1 }, walnut: { name: 'Nussbaumdielen', price: 70, level: 1 }, checker: { name: 'Küchenfliesen', price: 100, level: 2 }, terracotta: { name: 'Terrakotta', price: 120, level: 2 },
-  parquet: { name: 'Fischgrätparkett', price: 180, level: 3 }, moss: { name: 'Moosgrüner Teppich', price: 160, level: 3 }, flagstone: { name: 'Steinplatten', price: 220, level: 4 }, plum: { name: 'Pflaumenteppich', price: 260, level: 6 },
+  oak: { name: 'Eichendielen', price: 0 }, walnut: { name: 'Nussbaumdielen', price: 70 }, checker: { name: 'Küchenfliesen', price: 100 }, terracotta: { name: 'Terrakotta', price: 120 },
+  parquet: { name: 'Fischgrätparkett', price: 180 }, moss: { name: 'Moosgrüner Teppich', price: 160 }, flagstone: { name: 'Steinplatten', price: 220 }, plum: { name: 'Pflaumenteppich', price: 260 },
 } as const satisfies Record<string, StyleDef>;
 export type WallId = keyof typeof WALLS;
 export type FloorId = keyof typeof FLOORS;

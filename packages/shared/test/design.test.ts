@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ActionSchema, applyAction, areaCells, boxKey, dayStart, DEFAULT_AVATAR, key, lineCells, mergePatch, NEW_LIFE, NO_DESIGN, OBJECT_KINDS, objectDef, occupancy, pickArea, planCells, shift, starterFarm, storeRoom, stored, terrainAt, undoDesign, xpForLevel, type Design, type FarmState, type ObjectKind } from '../src/index';
+import { ActionSchema, applyAction, areaCells, boxKey, dayStart, DEFAULT_AVATAR, key, lineCells, mergePatch, NEW_LIFE, NO_DESIGN, OBJECT_KINDS, objectDef, occupancy, pickArea, planCells, shift, starterFarm, storeRoom, stored, terrainAt, undoDesign, type Design, type FarmState, type ObjectKind } from '../src/index';
 
 const now = dayStart(700); let n = 0; const id = () => `n${n++}`;
 function fresh(coins = 1000): FarmState {
   const objects = Object.fromEntries(starterFarm(now).objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, xp: xpForLevel(6), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 }
 /** Freies Rechteck auf der Startfarm. */
 const spot = (s: FarmState, w: number, h: number) => { const occ = occupancy(s.objects); for (let y = 3; y < 29; y++) for (let x = 3; x < 29; x++) if (areaCells({ x, y }, { x: x + w - 1, y: y + h - 1 }, false).every((c) => !occ.has(key(c.x, c.y)) && !s.plots[key(c.x, c.y)] && terrainAt(c.x, c.y) === 'grass')) return { x, y }; throw new Error('kein Platz'); };

@@ -1,20 +1,22 @@
 import { useState } from 'react';
-import { AREAS, GAME_TITLE, NameSchema } from '@fl/shared';
+import { GAME_TITLE, NameSchema } from '@fl/shared';
 import { GameView } from '../game/GameView';
 import { act, createFarm } from '../net/session';
 import { get, set, useStore } from '../store';
 import { Recovery, SignIn } from './Account';
-import { BoatWindow } from './Boat';
+import { BoatWindow, LiftWindow } from './Boat';
 import { AvatarEditor, randomAvatar } from './AvatarEditor';
 import { Btn, Icon, Window } from './bits';
 import { PlayerCard } from './Friends';
 import { FestStall } from './Goals';
 import { Glasshouse } from './Story';
 import { GnomeWindow } from './Gnomes';
+import { SpiritTalk } from './Spirits';
 import { RoomsWindow } from './House';
 import { Hud } from './Hud';
 import { Barter } from './Market';
 import { Phone } from './Phone';
+import { FeastPot, ParcelNews } from './Feast';
 import { SceneView } from './Scene';
 import { Talk } from './Talk';
 import { Night } from './Sleep';
@@ -54,7 +56,7 @@ function Create() {
   );
 }
 function Play() {
-  const panel = useStore((s) => s.panel), online = useStore((s) => s.online), level = useStore((s) => s.levelUp), phone = useStore((s) => s.phone), talk = useStore((s) => s.talk), scene = useStore((s) => s.scene), card = useStore((s) => s.card), barter = useStore((s) => s.barter);
+  const panel = useStore((s) => s.panel), online = useStore((s) => s.online), phone = useStore((s) => s.phone), talk = useStore((s) => s.talk), scene = useStore((s) => s.scene), card = useStore((s) => s.card), barter = useStore((s) => s.barter);
   const close = () => set({ panel: null });
   return (
     <>
@@ -71,14 +73,17 @@ function Play() {
       {panel === 'fest' && <FestStall onClose={close} />}
       {panel === 'boat' && <BoatWindow onClose={close} />}
       {panel === 'story' && <Glasshouse onClose={close} />}
+      {panel === 'spirit' && <SpiritTalk onClose={close} />}
       {panel === 'gnome' && <GnomeWindow onClose={close} />}
+      {panel === 'lift' && <LiftWindow onClose={close} />}
       {panel === 'smithy' && <Smithy onClose={close} />}
+      {panel === 'pot' && <FeastPot onClose={close} />}
       {panel === 'rooms' && <RoomsWindow onClose={close} />}
       <Phone />
+      <ParcelNews />
       <Night />
       {card && <PlayerCard key={card} id={card} />}
       {barter && <Barter key={`${barter.id}${barter.kind}`} {...barter} />}
-      {level && !scene && <LevelUp level={level} />}
       <Recovery />
       <Toasts />
       {!online && <div className="offline panel">Verbindung unterbrochen. Ich verbinde neu …</div>}
@@ -88,9 +93,6 @@ function Play() {
 function Wardrobe({ onClose }: { onClose: () => void }) {
   const [a, setA] = useState(() => get().state!.player.avatar), [busy, setBusy] = useState(false);
   return <Window title="Kleiderschrank" icon="wardrobe" onClose={onClose} wide><AvatarEditor value={a} onChange={setA} /><div className="row end"><Btn onClick={onClose}>Abbrechen</Btn><Btn color="green" disabled={busy} onClick={async () => { setBusy(true); const ok = await act({ type: 'avatar', avatar: a }); setBusy(false); if (ok) onClose(); }}>Anziehen</Btn></div></Window>;
-}
-function LevelUp({ level }: { level: number }) {
-  return <div className="backdrop" onClick={() => set({ levelUp: null })}><div className="panel notice levelup" role="dialog" aria-label="Neue Stufe"><Icon n="xp" s={72} /><h2>Stufe {level}!</h2><p>Du bekommst einen Sonnentaler und darfst vier Felder mehr anlegen.</p>{Object.values(AREAS).filter((a) => a.level === level && level > 1).map((a) => <p key={a.name}><b>Neues Gebiet: {a.name}.</b> {a.text}</p>)}<p className="reward"><Icon n="gem" /> +1</p><Btn color="green" onClick={() => set({ levelUp: null })}>Weiter</Btn></div></div>;
 }
 function Tip() { const h = useStore((s) => s.hover); return h ? <div className="tip" style={{ left: h.x, top: h.y }}><b>{h.title}</b>{h.text && <span>{h.text}</span>}</div> : null; }
 function Toasts() { const t = useStore((s) => s.toasts); return <div className="toasts" aria-live="polite">{t.map((e) => <div key={e.id} className={`toast ${e.bad ? 'bad' : ''}`}>{e.icon && <Icon n={e.icon} />}{e.text}</div>)}</div>; }

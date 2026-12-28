@@ -1,17 +1,20 @@
 import { finish, ramp, type RGB } from '@fl/shared/pixel';
 import type { Shape } from './sdf';
 
-export const S = 45.2548; // Pixel je Kachel entlang der Bildachsen
+/** Zeichenpixel je Kachel entlang der Bildachsen: Eine Raute ist 32 x 16 Pixel groß. Im Spiel wird alles doppelt so groß gezeigt. */
+export const S = 22.6274;
 const Q = Math.SQRT1_2, C30 = Math.sqrt(3) / 2;
-const R = [Q, -Q, 0], U = [-0.5 * Q, -0.5 * Q, C30], D = [-C30 * Q, -C30 * Q, -0.5];
+interface Cam { R: number[]; U: number[]; D: number[] }
+const ISO: Cam = { R: [Q, -Q, 0], U: [-0.5 * Q, -0.5 * Q, C30], D: [-C30 * Q, -C30 * Q, -0.5] };
+/** Blick fast von vorn, für Figuren und Tiere: sonst sieht man vor allem Haare. */
+const flat = (e: number): Cam => ({ R: [1, 0, 0], U: [0, -Math.sin(e), Math.cos(e)], D: [0, -Math.cos(e), -Math.sin(e)] });
 const LL = Math.hypot(-0.32, 0.52, 1), L = [-0.32 / LL, 0.52 / LL, 1 / LL];
-export const VIEW = D;
-export const project = (x: number, y: number, z: number, s = S): [number, number] => [(x * R[0] + y * R[1]) * s, -(x * U[0] + y * U[1] + z * U[2]) * s];
-export const depthOf = (x: number, y: number, z: number) => x * D[0] + y * D[1] + z * D[2];
+const cast = ({ R, U }: Cam, x: number, y: number, z: number, s: number): [number, number] => [(x * R[0] + y * R[1]) * s, -(x * U[0] + y * U[1] + z * U[2]) * s];
+export const project = (x: number, y: number, z: number, s = S) => cast(ISO, x, y, z, s);
 
 /** Oberflächenmuster: verschiebt die Helligkeitsstufe und kann über `T.m` das Material wechseln. */
 export type Tex = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number;
-export const T = { m: 0 };
+export const T = { m: 0, /** Helligkeit aus dem Licht, bevor das Muster wirkt */ lv: 0 };
 interface Prim { s: Shape; m: number; tex?: Tex }
 
 export class Model {
@@ -34,9 +37,10 @@ export class Model {
   }
 }
 export interface Buffer { w: number; h: number; ox: number; oy: number; mat: Uint8Array; lvl: Uint8Array; depth: Float32Array; shadow?: Uint8Array }
-export interface Opts { w?: number; h?: number; ox?: number; oy?: number; rot?: number; scale?: number; shadow?: boolean; ao?: boolean }
+export interface Opts { w?: number; h?: number; ox?: number; oy?: number; rot?: number; scale?: number; shadow?: boolean; ao?: boolean; /** Flacher Blick von vorn, Winkel in Bogenmaß */ flat?: number }
 
 export function render(model: Model, o: Opts = {}): Buffer {
+  const cam = o.flat === undefined ? ISO : flat(o.flat), { R, U, D } = cam, project = (x: number, y: number, z: number, k: number) => cast(cam, x, y, z, k), depthOf = (x: number, y: number, z: number) => x * D[0] + y * D[1] + z * D[2];
   const s = o.scale ?? S, a = o.rot ?? 0, ca = Math.cos(a), sa = Math.sin(a);
   const P = model.prims, n = P.length, ao = o.ao ?? true, wantShadow = (o.shadow ?? true) && !model.noShadow;
   const cx = new Float64Array(n), cy = new Float64Array(n), cz = new Float64Array(n), cr = new Float64Array(n);
@@ -89,7 +93,7 @@ export function render(model: Model, o: Opts = {}): Buffer {
       const a1 = Math.min(scene(x + nx * 0.1, y + ny * 0.1, z + nz * 0.1, 0.1), z + nz * 0.1), a2 = Math.min(scene(x + nx * 0.25, y + ny * 0.25, z + nz * 0.25, 0.25), z + nz * 0.25);
       lv -= Math.max(0, 0.1 - a1) * 5 * model.aoScale + Math.max(0, 0.25 - a2) * 2.4 * model.aoScale;
     }
-    T.m = P[k].m;
+    T.m = P[k].m; T.lv = lv;
     if (P[k].tex) lv += P[k].tex!(x, y, z, nx, ny, nz);
     buf.mat[i] = T.m; buf.lvl[i] = Math.max(1, Math.min(6, Math.round(lv))); buf.depth[i] = t;
   }
@@ -104,9 +108,9 @@ export function trim(s: Sprite): Sprite {
   for (let y = 0; y < h; y++) px.set(s.px.subarray(((y + y0) * s.w + x0) * 4, ((y + y0) * s.w + x0 + w) * 4), y * w * 4);
   return { w, h, ox: s.ox - x0, oy: s.oy - y0, px };
 }
-export function paint(model: Model, b: Buffer, edge = 0.12): Sprite {
+export function paint(model: Model, b: Buffer, edge = 0.12, /** einzelne Bildpunkte in fester Farbe, etwa das Gesicht */ over?: Map<number, readonly number[]>): Sprite {
   const ramps: RGB[][] = model.mats.map((m) => (m ? ramp(m) : [])), px = new Uint8Array(b.w * b.h * 4);
-  finish(b.w, b.h, b.mat, b.lvl, b.depth, ramps, edge, px);
+  finish(b.w, b.h, b.mat, b.lvl, b.depth, ramps, edge, px); over?.forEach((c, k) => px.set([c[0], c[1], c[2], 255], k * 4));
   return trim({ w: b.w, h: b.h, ox: b.ox, oy: b.oy, px });
 }
 export function paintShadow(b: Buffer): Sprite {
@@ -124,4 +128,11 @@ export function icon(model: Model, size = 24): Sprite {
   const px = new Uint8Array(size * size * 4);
   finish(size, size, b.mat, b.lvl, b.depth, model.mats.map((m) => (m ? ramp(m) : [])), 0.25, px);
   return { w: size, h: size, ox: 0, oy: 0, px };
+}
+
+/** Verdoppelt jedes Pixel. Für Wiese und Meer, die als ganzes Bild geladen werden. */
+export function twice(s: Sprite): Sprite {
+  const w = s.w * 2, h = s.h * 2, a = new Uint32Array(s.px.buffer.slice(s.px.byteOffset, s.px.byteOffset + s.px.byteLength)), b = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b[y * w + x] = a[(y >> 1) * s.w + (x >> 1)];
+  return { w, h, ox: s.ox * 2, oy: s.oy * 2, px: new Uint8Array(b.buffer) };
 }

@@ -7,11 +7,11 @@ import { reachCells } from './tools';
 /** Sprenger gießen jeden Morgen von selbst. Oskar baut sie in der Schmiede. */
 export const SPRINKLER_KINDS = ['sprinkler', 'sprinkler_steel', 'sprinkler_gold'] as const;
 export type SprinklerKind = (typeof SPRINKLER_KINDS)[number];
-export interface SprinklerDef { does: string; coins: number; level: number; items: Partial<Record<ItemId, number>>; /** Seitenlänge der Fläche. 0 heißt: nur die vier Seiten */ size: number }
+export interface SprinklerDef { does: string; coins: number; items: Partial<Record<ItemId, number>>; /** Seitenlänge der Fläche. 0 heißt: nur die vier Seiten */ size: number }
 export const SPRINKLERS: Record<SprinklerKind, SprinklerDef> = {
-  sprinkler: { does: 'Gießt jeden Morgen die 4 Felder daneben.', coins: 150, level: 3, items: { wood: 4, stone: 8 }, size: 0 },
-  sprinkler_steel: { does: 'Gießt jeden Morgen die 8 Felder ringsum.', coins: 500, level: 6, items: { stone: 15, ore: 3 }, size: 3 },
-  sprinkler_gold: { does: 'Gießt jeden Morgen die 24 Felder ringsum.', coins: 1500, level: 9, items: { stone: 30, ore: 8 }, size: 5 },
+  sprinkler: { does: 'Gießt jeden Morgen die 4 Felder daneben.', coins: 150, items: { wood: 4, stone: 8 }, size: 0 },
+  sprinkler_steel: { does: 'Gießt jeden Morgen die 8 Felder ringsum.', coins: 500, items: { stone: 15, ore: 3 }, size: 3 },
+  sprinkler_gold: { does: 'Gießt jeden Morgen die 24 Felder ringsum.', coins: 1500, items: { stone: 30, ore: 8 }, size: 5 },
 };
 export const isSprinkler = (k: ObjectKind): k is SprinklerKind => k in SPRINKLERS;
 /** Kacheln, die ein Sprenger erreicht, ohne seine eigene */

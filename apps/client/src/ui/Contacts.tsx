@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AREAS, FRIEND_HEARTS, KEEPSAKES, loveOf, mateOf, nextScene, PART_HEARTS, sceneDef, sceneNow, weddingReady, whyNotPropose, type FarmState, BOND_NAMES, itemName, dayStart, favorDef, favorOf, gameTime, HEARTS, heartsOf, levelOf, met, nextBirthday, NPC_IDS, npcAt, NPCS, outAgain, SEASON_NAMES, VOICES, type Memory, type NpcId } from '@fl/shared';
+import { AREAS, FRIEND_HEARTS, KEEPSAKES, loveOf, mateOf, nextScene, PART_HEARTS, sceneDef, sceneNow, weddingReady, whyNotPropose, type FarmState, BOND_NAMES, itemName, dayStart, favorDef, favorOf, gameTime, HEARTS, heartsOf, met, nextBirthday, NPC_IDS, npcAt, NPCS, outAgain, SEASON_NAMES, VOICES, type Memory, type NpcId } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
@@ -22,9 +22,9 @@ function Folk() {
   if (open) return <Person id={open} back={() => setOpen(null)} />;
   return (
     <ul className="people">{NPC_IDS.map((id) => {
-      const n = NPCS[id], b = s.bonds[id], wed = mateOf(s.player) === id, p = npcAt(id, t, s.objects, wed), sc = nextScene(s, id), f = favorOf(id, b, levelOf(s.player.xp), s.inventory);
-      if (!met(b)) return <li key={id}><button type="button" disabled><i className="mug unknown"><AvatarView avatar={n.look} crop="head" scale={2} /></i><span><b>Noch unbekannt</b><small>Lebt im Dorf. Geh hin und sag Hallo.</small></span></button></li>;
-      return <li key={id}><button type="button" onClick={() => { sfx('click'); setOpen(id); }}><i className="mug"><AvatarView avatar={n.look} crop="head" scale={2} /></i><span><b>{n.name}</b><Hearts n={heartsOf(b!.points)} /><small>{p.moving ? 'Ist unterwegs' : p.text[0].toUpperCase() + p.text.slice(1)}</small></span>{sc && <Icon n="heart" alt="Besonderer Moment" />}{(f?.state === 'offer' || f?.state === 'ready') && <Icon n={f.state === 'ready' ? 'favor_ready' : 'favor'} alt={f.state === 'ready' ? 'Auftrag abgeben' : 'Neuer Auftrag'} />}</button></li>;
+      const n = NPCS[id], b = s.bonds[id], wed = mateOf(s.player) === id, p = npcAt(id, t, s.objects, wed), sc = nextScene(s, id), f = favorOf(id, b, s.inventory);
+      if (!met(b)) return <li key={id}><button type="button" disabled><i className="mug unknown"><AvatarView avatar={n.look} crop="head" /></i><span><b>Noch unbekannt</b><small>Lebt im Dorf. Geh hin und sag Hallo.</small></span></button></li>;
+      return <li key={id}><button type="button" onClick={() => { sfx('click'); setOpen(id); }}><i className="mug"><AvatarView avatar={n.look} crop="head" /></i><span><b>{n.name}</b><Hearts n={heartsOf(b!.points)} /><small>{p.moving ? 'Ist unterwegs' : p.text[0].toUpperCase() + p.text.slice(1)}</small></span>{sc && <Icon n="heart" alt="Besonderer Moment" />}{(f?.state === 'offer' || f?.state === 'ready') && <Icon n={f.state === 'ready' ? 'favor_ready' : 'favor'} alt={f.state === 'ready' ? 'Auftrag abgeben' : 'Neuer Auftrag'} />}</button></li>;
     })}</ul>
   );
 }
@@ -52,7 +52,7 @@ function Person({ id, back }: { id: NpcId; back: () => void }) {
   const mem = Object.values(b.memories).sort((x, y) => y.at - x.at), gifts = mem.filter((m) => m.kind === 'gift' && m.value !== 'neutral');
   return (
     <>
-      <div className="person"><i className="mug"><AvatarView avatar={n.look} crop="head" scale={2} /></i><div><h3>{n.name}</h3><small>{n.job}</small><Hearts n={h} /></div></div>
+      <div className="person"><i className="mug"><AvatarView avatar={n.look} crop="head" /></i><div><h3>{n.name}</h3><small>{n.job}</small><Hearts n={h} /></div></div>
       <p>{n.about}</p>
       <b>{BOND_NAMES[h]}</b>{top !== undefined && h >= FRIEND_HEARTS && loveOf(s.player)?.npc !== id ? <small>Mehr Herzen gibt es nur als Paar.</small> : top !== undefined && <><Bar v={b.points - base} max={top - base} color="#e8708a" label="Freundschaft" /><small>Noch {top - b.points} Punkte bis „{BOND_NAMES[h + 1]}“</small></>}
       <Romance id={id} s={s} t={t} hearts={h} />

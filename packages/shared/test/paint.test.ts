@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ActionSchema, applyAction, coatsOf, dayStart, DEFAULT_AVATAR, fenceRun, key, lookSig, mergePatch, NEW_LIFE, NO_DESIGN, OBJECT_KINDS, PAINTS, starterFarm, swapsOf, undoDesign, xpForLevel, type Action, type Design, type FarmState, type ObjectKind } from '../src/index';
+import { ActionSchema, applyAction, coatsOf, dayStart, DEFAULT_AVATAR, fenceRun, key, lookSig, mergePatch, NEW_LIFE, NO_DESIGN, OBJECT_KINDS, PAINTS, starterFarm, swapsOf, undoDesign, type Action, type Design, type FarmState, type ObjectKind } from '../src/index';
 import { ramp } from '../src/pixel';
 
 const now = dayStart(3); let n = 0;
 const farm = (): FarmState => {
   const f = starterFarm(now), objects = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 9000, gems: 0, xp: xpForLevel(8), stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 90, stone: 90 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 9000, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 90, stone: 90 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 };
 const run = (s: FarmState, a: Action) => mergePatch(s, applyAction(s, a, now, () => `n${n++}`));
 const build = (s: FarmState, d: Partial<Design>) => run(s, { type: 'design', ...NO_DESIGN, ...d });

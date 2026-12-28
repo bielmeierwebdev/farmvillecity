@@ -8,7 +8,7 @@ export const VILLAGE_NAME = 'Sonnental';
 function build(): Record<string, FarmObject> {
   const { out, put, row } = layout('village', 'v');
   put('townhall', 15, 5); put('bakery', 6, 5); put('post', 4, 13); put('smithy', 21, 11); put('cottage', 5, 20); put('fisher_hut', 14, 20); put('vet', 23, 5); put('glasshouse', 26, 11);
-  put('fountain', 14, 14); put('bread_stand', 6, 10); put('anvil', 23, 16); put('forge', 25, 15); put('board', 19, 11);
+  put('fountain', 14, 14); put('bread_stand', 6, 10); put('anvil', 23, 16); put('forge', 25, 15); put('board', 19, 11); put('kettle', 16, 17);
   for (let x = 20; x <= 22; x++) put('jetty', x, 24);
   put('bench', 11, 12); put('bench', 16, 12); put('bench', 11, 15, 1);
   put('lantern', 10, 11); put('lantern', 18, 17); put('lantern', 10, 18); put('lantern', 12, 8); put('lantern', 19, 22); put('lantern', 9, 13); put('lantern', 20, 16);

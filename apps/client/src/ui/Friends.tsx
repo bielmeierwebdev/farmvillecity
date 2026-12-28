@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { itemName, lettersFor, unopened, type Letter, areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, levelOf, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
+import { itemName, lettersFor, unopened, type Letter, areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act as play, ask, done, groupAct, openThread, write } from '../net/session';
@@ -10,7 +10,7 @@ import { RatingBox } from './Goals';
 import { Crest } from './Group';
 
 const PLACE = { home: 'Auf der eigenen Farm', visit: 'Zu Besuch auf einer Farm', ...Object.fromEntries(([...PUBLIC_AREAS, 'sea'] as const).map((a) => [a, `Unterwegs: ${areaName(a)}`])) } as Record<Whereabouts, string>;
-export const Mug = ({ p, on }: { p: Person; on?: boolean }) => <i className="mug"><AvatarView avatar={p.avatar} crop="head" scale={2} />{on && <u className="live" title="Online" />}</i>;
+export const Mug = ({ p, on }: { p: Person; on?: boolean }) => <i className="mug"><AvatarView avatar={p.avatar} crop="head" />{on && <u className="live" title="Online" />}</i>;
 const act = (type: SocialAction['type'], id: string) => done('social:act', { type, id });
 const status = (f: Friend, t: number) => (f.online ? (f.place ? PLACE[f.place] : 'Online') : `Zuletzt da ${ago(realTime(t) - f.seenAt)}`);
 
@@ -24,8 +24,8 @@ export function Friends() {
     <>
       <form className="find" onSubmit={(e) => { e.preventDefault(); void find(); }}><input value={q} maxLength={16} placeholder="Name oder Code" aria-label="Spieler suchen" onChange={(e) => { setQ(e.target.value); if (!e.target.value) setHits(null); }} /><button type="submit" className="btn green">Suchen</button></form>
       <p><small>Dein Code: <b className="mycode">{s.me.code}</b></small></p>
-      {hits && <><h3>Gefunden</h3>{hits.length ? <ul className="people">{hits.map((p) => row(p, `Stufe ${p.level}`, undefined))}</ul> : <p className="empty">Niemand heißt so. Frag nach dem Code, der ist eindeutig.</p>}</>}
-      {s.incoming.length > 0 && <><h3>Anfragen</h3><ul className="people">{s.incoming.map((p) => row(p, `Stufe ${p.level}`, undefined, <div className="row"><Btn color="green" onClick={() => void act('accept', p.id)}>Annehmen</Btn><Btn onClick={() => void act('decline', p.id)}>Ablehnen</Btn></div>))}</ul></>}
+      {hits && <><h3>Gefunden</h3>{hits.length ? <ul className="people">{hits.map((p) => row(p, 'spielt in Sonnental', undefined))}</ul> : <p className="empty">Niemand heißt so. Frag nach dem Code, der ist eindeutig.</p>}</>}
+      {s.incoming.length > 0 && <><h3>Anfragen</h3><ul className="people">{s.incoming.map((p) => row(p, 'möchte befreundet sein', undefined, <div className="row"><Btn color="green" onClick={() => void act('accept', p.id)}>Annehmen</Btn><Btn onClick={() => void act('decline', p.id)}>Ablehnen</Btn></div>))}</ul></>}
       <h3>Freunde</h3>{s.friends.length ? <ul className="people">{s.friends.map((f) => row(f, status(f, t), f.online))}</ul> : <p className="empty">Noch keine. Tippe im Dorf jemanden an oder suche nach einem Namen.</p>}
       {s.outgoing.length > 0 && <><h3>Gesendet</h3><ul className="people">{s.outgoing.map((p) => row(p, 'Wartet auf Antwort', undefined))}</ul></>}
     </>
@@ -40,7 +40,7 @@ export function PlayerCard({ id }: { id: string }) {
   const run = async (type: SocialAction['type'], ok?: string) => { setBusy(true); if (await act(type, id) && ok) toast(ok, { icon: 'friends' }); setBusy(false); setSure(null); }, g = gameTime(p.since), r = p.relation;
   return (
     <Window title={p.name} icon={r === 'friend' ? 'friends' : 'profile'} onClose={close}>
-      <div className="me"><div className="platform"><AvatarView avatar={p.avatar} scale={2} /></div><div>{p.title && <em className="title">{p.title}</em>}<b>Stufe {p.level}</b><small>{p.online ? 'Gerade online' : friend ? status(friend, Date.now()) : 'Nicht online'}</small><small>Dabei seit dem {g.day}. {SEASON_NAMES[g.season]}, Jahr {g.year}</small>
+      <div className="me"><div className="platform"><AvatarView avatar={p.avatar} scale={3} /></div><div>{p.title && <em className="title">{p.title}</em>}<small>{p.online ? 'Gerade online' : friend ? status(friend, Date.now()) : 'Nicht online'}</small><small>Dabei seit dem {g.day}. {SEASON_NAMES[g.season]}, Jahr {g.year}</small>
         {p.group && <small className="row tight"><Crest g={p.group} />{p.group.name}</small>}
         {r === 'friend' && <small className="heartline"><Icon n="heart" />Ihr seid befreundet</small>}</div></div>
       <div className="row deeds">
@@ -72,13 +72,13 @@ export function Messages() {
   if (!s) return <p>Deine Nachrichten werden geladen …</p>;
   const f = s.friends.find((e) => e.id === thread);
   if (f) return <Thread f={f} />;
-  const list = [...s.friends].sort((a, b) => b.lastAt - a.lastAt), level = levelOf(st.player.xp);
-  const npcs = NPC_IDS.flatMap((id) => { const v = met(st.bonds[id]) ? favorOf(id, st.bonds[id], level, st.inventory) : null; return v && (v.state === 'offer' || v.state === 'ready') ? [{ id, ready: v.state === 'ready', title: v.def.title }] : []; });
+  const list = [...s.friends].sort((a, b) => b.lastAt - a.lastAt);
+  const npcs = NPC_IDS.flatMap((id) => { const v = met(st.bonds[id]) ? favorOf(id, st.bonds[id], st.inventory) : null; return v && (v.state === 'offer' || v.state === 'ready') ? [{ id, ready: v.state === 'ready', title: v.def.title }] : []; });
   return (
     <>
       <Post />
       {list.length > 0 && <h3>Mitspieler</h3>}{list.length ? <ul className="people">{list.map((e) => <li key={e.id}><button type="button" onClick={() => { sfx('click'); void openThread(e.id); }}><Mug p={e} on={e.online} /><span><b>{e.name}</b><small>{e.lastAt ? ago(realTime(t) - e.lastAt) : 'Noch nichts geschrieben'}</small></span>{e.unread > 0 && <i className="badge">{e.unread}</i>}</button></li>)}</ul> : null}
-      {npcs.length > 0 && <><h3>Das Dorf braucht dich</h3><ul className="people">{npcs.map((n) => <li key={n.id}><button type="button" onClick={() => { set({ phone: null }); emit('visit', n.id); }}><i className="mug"><AvatarView avatar={NPCS[n.id].look} crop="head" scale={2} /></i><span><b>{NPCS[n.id].name}</b><small>{n.ready ? `„${n.title}“: Du hast alles beisammen. Kommst du vorbei?` : `„${n.title}“: Kannst du mir helfen?`}</small></span></button></li>)}</ul></>}
+      {npcs.length > 0 && <><h3>Das Dorf braucht dich</h3><ul className="people">{npcs.map((n) => <li key={n.id}><button type="button" onClick={() => { set({ phone: null }); emit('visit', n.id); }}><i className="mug"><AvatarView avatar={NPCS[n.id].look} crop="head" /></i><span><b>{NPCS[n.id].name}</b><small>{n.ready ? `„${n.title}“: Du hast alles beisammen. Kommst du vorbei?` : `„${n.title}“: Kannst du mir helfen?`}</small></span></button></li>)}</ul></>}
     </>
   );
 }
@@ -100,8 +100,8 @@ function Post() {
   const s = useStore((e) => e.state!), t = useNow(10_000), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), list = lettersFor(s, t), read = (id: string) => s.player.life.mail.includes(id), all = [...list.filter((l) => !read(l.id)), ...list.filter((l) => read(l.id))], l = list.find((e) => e.id === open);
   const gifts = (e: Letter) => <span className="reward">{!!e.coins && <><Icon n="coin" alt="Münzen" />{e.coins}</>}{!!e.gems && <><Icon n="gem" alt="Sonnentaler" />{e.gems}</>}{Object.entries(e.items ?? {}).map(([i, n]) => <span key={i} title={itemName(i)}><Icon n={i} alt={itemName(i)} />{n}</span>)}</span>;
   const show = async (e: Letter) => { sfx('click'); if (read(e.id)) { setOpen(e.id); return; } setBusy(true); if (await play({ type: 'letter', id: e.id })) { sfx(e.items || e.coins || e.gems ? 'coin' : 'heart'); setOpen(e.id); } setBusy(false); };
-  if (l) return <article className="letter"><header><i className="mug"><AvatarView avatar={NPCS[l.from].look} crop="head" scale={2} /></i><div><b>{l.title}</b><small>von {NPCS[l.from].name}</small></div></header><p>{l.text}</p>{(l.items || l.coins || l.gems) && <p>Beigelegt: {gifts(l)}</p>}<Btn onClick={() => setOpen(null)}>Zurück</Btn></article>;
-  return <><h3>Deine Post</h3><ul className="people">{all.map((e) => <li key={e.id} className={read(e.id) ? 'read' : ''}><button type="button" disabled={busy} onClick={() => void show(e)}><i className="mug"><AvatarView avatar={NPCS[e.from].look} crop="head" scale={2} /></i><span><b>{e.title}</b><small>{NPCS[e.from].name}{read(e.id) ? '' : ' hat dir geschrieben'}</small></span>{!read(e.id) && <i className="badge">!</i>}</button></li>)}</ul></>;
+  if (l) return <article className="letter"><header><i className="mug"><AvatarView avatar={NPCS[l.from].look} crop="head" /></i><div><b>{l.title}</b><small>von {NPCS[l.from].name}</small></div></header><p>{l.text}</p>{(l.items || l.coins || l.gems) && <p>Beigelegt: {gifts(l)}</p>}<Btn onClick={() => setOpen(null)}>Zurück</Btn></article>;
+  return <><h3>Deine Post</h3><ul className="people">{all.map((e) => <li key={e.id} className={read(e.id) ? 'read' : ''}><button type="button" disabled={busy} onClick={() => void show(e)}><i className="mug"><AvatarView avatar={NPCS[e.from].look} crop="head" /></i><span><b>{e.title}</b><small>{NPCS[e.from].name}{read(e.id) ? '' : ' hat dir geschrieben'}</small></span>{!read(e.id) && <i className="badge">!</i>}</button></li>)}</ul></>;
 }
 export const useAsks = () => useStore((s) => s.social?.incoming.length ?? 0);
 export const showMessages = () => { if (!get().social?.friends.some((f) => f.id === get().thread && f.unread)) set({ thread: null }); set({ phone: 'messages' }); };

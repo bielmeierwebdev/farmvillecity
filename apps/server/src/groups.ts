@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
-import { GROUP_ASKS, GROUP_LEVEL, GROUP_MAX, GROUP_PRICE, groupClaim, groupGoal, groupPoints, levelOf, RuleError, type ChatLine, type GroupAction, type GroupCard, type GroupHome, type GroupInput, type GroupTag, type Patch, type Role } from '@fl/shared';
+import { GROUP_ASKS, GROUP_MAX, GROUP_PRICE, groupClaim, groupGoal, groupPoints, RuleError, type ChatLine, type GroupAction, type GroupCard, type GroupHome, type GroupInput, type GroupTag, type Patch, type Role } from '@fl/shared';
 import type { Game } from './game';
 import { blocks, groupAsks, groupLines, groupMembers, groups, players } from './schema';
 
@@ -9,7 +9,7 @@ type Tx = Parameters<Parameters<Game['db']['transaction']>[0]>[0];
 export type Touched = Map<string, string | undefined>;
 const KEEP = 100, GONE = 'Diese Gruppe gibt es nicht mehr.', RANK: Record<Role, number> = { lead: 0, helper: 1, member: 2 };
 const need = (ok: unknown, msg: string): void => { if (!ok) throw new RuleError(msg); };
-const person = { id: players.id, name: players.name, avatar: players.avatar, xp: players.xp };
+const person = { id: players.id, name: players.name, avatar: players.avatar };
 
 export class GroupBook {
   constructor(private game: Game, private online: (id: string) => boolean) {}
@@ -35,9 +35,9 @@ export class GroupBook {
       this.game.db.select({ a: blocks.playerId, b: blocks.otherId }).from(blocks).where(sql`${blocks.playerId} = ${me} or ${blocks.otherId} = ${me}`),
     ]);
     const wall = new Set(walls.flatMap((w) => [w.a, w.b])); wall.delete(me);
-    const people = rows.map((r) => ({ id: r.id, name: r.name, avatar: r.avatar, level: levelOf(r.xp), role: r.role, online: !wall.has(r.id) && this.online(r.id), seenAt: wall.has(r.id) ? 0 : r.seenAt, points: groupPoints(r.life, now), at: r.at }))
+    const people = rows.map((r) => ({ id: r.id, name: r.name, avatar: r.avatar, role: r.role, online: !wall.has(r.id) && this.online(r.id), seenAt: wall.has(r.id) ? 0 : r.seenAt, points: groupPoints(r.life, now), at: r.at }))
       .sort((a, b) => RANK[a.role] - RANK[b.role] || a.at - b.at).map(({ at: _, ...p }) => p);
-    return { mine: { ...card, role: mine.role, people, asks: asks.map((a) => ({ id: a.id, name: a.name, avatar: a.avatar, level: levelOf(a.xp) })), goal: groupGoal(people.length), points: people.reduce((n, p) => n + p.points, 0) }, invites: [], asked: [] };
+    return { mine: { ...card, role: mine.role, people, asks: asks.map((a) => ({ id: a.id, name: a.name, avatar: a.avatar })), goal: groupGoal(people.length), points: people.reduce((n, p) => n + p.points, 0) }, invites: [], asked: [] };
   }
   /** Sucht nach dem Namen. Ohne Suchwort kommen Gruppen mit freien Plätzen, die belebtesten zuerst. */
   async find(q: string): Promise<GroupCard[]> {
@@ -55,7 +55,7 @@ export class GroupBook {
   found(me: string, input: GroupInput, now: number): Promise<Patch> {
     return this.db.transaction(async (tx) => {
       const s = await this.game.read(tx, me, true), player = { ...s.player };
-      need(levelOf(player.xp) >= GROUP_LEVEL, `Eine Gruppe gründen kannst du ab Stufe ${GROUP_LEVEL}.`); need(player.coins >= GROUP_PRICE, 'Dafür reichen deine Münzen nicht.');
+      need(player.coins >= GROUP_PRICE, 'Dafür reichen deine Münzen nicht.');
       const id = randomUUID(), [g] = await tx.insert(groups).values({ id, key: input.name.toLowerCase(), ...input, createdAt: now }).onConflictDoNothing().returning(); need(g, 'Diesen Namen trägt schon eine andere Gruppe.');
       await this.add(tx, id, me, 'lead', now);
       player.coins -= GROUP_PRICE; await this.game.write(tx, me, { player });

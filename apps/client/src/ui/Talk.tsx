@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HEARTS, LOVE, loveOf, mateOf, nextScene, sceneNow, weddingOpen, whyNotCourt, whyNotPropose, chapterDone, storyOf, storyReady, checkPrice, moodOf, dayIndexOf, ITEM_IDS, AREAS, itemName, favorDef, favorOf, fill, greeting, heartsOf, isBirthday, levelOf, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type ItemId, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
+import { DANCES, feastAt, feastPart, HEARTS, LOVE, loveOf, mateOf, nextScene, sceneNow, weddingOpen, whyNotCourt, whyNotPropose, chapterDone, storyOf, storyReady, checkPrice, moodOf, dayIndexOf, ITEM_IDS, AREAS, itemName, favorDef, favorOf, fill, greeting, heartsOf, isBirthday, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type ItemId, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { send } from '../net/session';
 import { get, now, set, useStore } from '../store';
 import { AvatarView, Btn, Icon } from './bits';
 import { heartNews } from './Scene';
+import { DanceGame } from './Feast';
 
 export const Hearts = ({ n }: { n: number }) => <span className="hearts many" role="img" aria-label={`${n} von ${HEARTS.length} Herzen`}>{HEARTS.map((_, i) => i + 1).map((i) => <Icon key={i} n={i <= n ? 'heart' : 'heart_empty'} />)}</span>;
 type Say = Line & { note?: boolean };
@@ -16,7 +17,7 @@ let chatCount = 0;
 /** Gespräch mit einer Person aus dem Dorf. Alle Folgen entscheidet der Server. */
 export function Talk({ id }: { id: NpcId }) {
   const def = NPCS[id], voice = VOICES[id], state = useStore((s) => s.state!), bond = state.bonds[id] ?? NO_BOND, me = state.player.name;
-  const [queue, setQueue] = useState<Say[]>([]), [shown, setShown] = useState(0), [mode, setMode] = useState<Mode>('menu'), [busy, setBusy] = useState(true), begun = useRef(false);
+  const [queue, setQueue] = useState<Say[]>([]), [shown, setShown] = useState(0), [mode, setMode] = useState<Mode>('menu'), [busy, setBusy] = useState(true), begun = useRef(false), [dancing, setDancing] = useState(false);
   const line = queue[0], typing = !!line && shown < line.text.length, last = queue.length === 1, choosing = !!line && !typing && last && !busy;
   const close = useCallback(() => set({ talk: null }), []);
   const say = useCallback((lines: Say[], next: Mode = 'menu') => { setQueue(lines); setShown(calm ? 999 : 0); setMode(next); if (lines[0] && !lines[0].note) emit('npcMood', { npc: id, face: lines[0].face, ms: 5000 }); }, [id]);
@@ -52,7 +53,7 @@ export function Talk({ id }: { id: NpcId }) {
     if (!rest[0].note) emit('npcMood', { npc: id, face: rest[0].face, ms: 5000 });
   }, [line, busy, typing, mode, last, queue, id, close]);
 
-  const today = dayIndexOf(now()), level = levelOf(state.player.xp), favor = favorOf(id, bond, level, state.inventory), goods = ITEM_IDS.filter((c) => state.inventory[c] > 0);
+  const today = dayIndexOf(now()), favor = favorOf(id, bond, state.inventory), goods = ITEM_IDS.filter((c) => state.inventory[c] > 0);
   const herd = Object.values(state.animals), due = herd.filter((a) => a.well <= now()), price = checkPrice(due.length, heartsOf(bond.points));
   /** Emmas Befund, gelesen aus dem echten Zustand der Tiere. */
   const health = (): Say[] => {
@@ -64,13 +65,16 @@ export function Talk({ id }: { id: NpcId }) {
     if (well.length && well.length === l.length) out.push({ face: 'smile', text: 'Meine Untersuchung wirkt noch. Ums Striegeln musst du dich gerade nicht kümmern.' });
     return out;
   };
-  const v = storyOf(state.player), tale = v?.open && v.step.npc === id ? v : null, able = !!tale && storyReady(tale.step, state);
+  const v = storyOf(state.player), tale = v?.step.npc === id ? v : null, able = !!tale && storyReady(tale.step, state);
   /** Ein Schritt der Geschichte ist geschafft. Danach erzählt die Person weiter. */
   const tell = () => run(async () => {
     if (!tale) return; const p = await send({ type: 'story', step: tale.step.id, npc: id }); if (!p) { setMode('menu'); return; }
     const end = !!p.player && chapterDone(p.player, tale.chapter), r = tale.chapter.reward; happy(); sfx(end ? 'level' : 'heart');
     say([...tale.step.done.map((l) => fill(l, me)), ...(end ? [{ face: 'laugh' as const, note: true, text: `Kapitel ${tale.chapter.no} geschafft: ${tale.chapter.title}! Du bekommst ${r.coins} Münzen und ${r.gems} Sonnentaler, und das ganze Dorf hat dich ein Stück lieber.` }] : []), ...news(p)]);
   });
+  const fair = feastAt(now()), ball = fair?.def.kind === 'dance' && fair.def.area === get().area, step = feastPart(state.player, fair?.key ?? '');
+  /** Nach dem Tanz: Sterne, Lob und Freundschaft */
+  const bow = (stars: number) => { setDancing(false); void run(async () => { const p = await send({ type: 'feastDance', npc: id, stars }); if (!p) { setMode('menu'); return; } happy(); sfx(stars > 2 ? 'level' : 'heart'); say([{ face: 'laugh', text: [`Puh! Meine Zehen leben noch. Das üben wir, ${me}.`, `Das hat Spaß gemacht, ${me}!`, `Wie auf Wolken! Alle haben uns zugeschaut, ${me}.`][stars - 1] }, { face: 'laugh', note: true, text: `${stars} von 3 Sternen für euren Tanz.` }, ...news(p)]); }); };
   const run = async (f: () => Promise<void>) => { setBusy(true); await f(); setBusy(false); };
   const happy = () => emit('mood', { face: 'laugh', ms: 2500 });
   const give = (item: ItemId) => run(async () => {
@@ -94,6 +98,7 @@ export function Talk({ id }: { id: NpcId }) {
       out.push(['Wie geht es meinen Tieren?', () => say(health()), 'heart']);
       if (due.length) out.push([`Untersuche sie bitte (${price} Münzen)`, () => void run(async () => { const p = await send({ type: 'checkup', npc: 'emma' }); if (p) { happy(); sfx('heart'); say([{ face: 'smile', text: due.length > 1 ? 'Einmal alle der Reihe nach! Ohren, Hufe, Schnäbel ... wunderbar.' : `Dann schauen wir mal, ${due[0].name}. Ohren gut, Augen gut, Laune hervorragend.` }, { face: 'laugh', note: true, text: 'Rundum gesund! 48 Stunden lang bleiben die untersuchten Tiere gepflegt, ganz ohne Striegeln.' }]); } }), 'vet']);
     }
+    if (ball && !step.danced.includes(id) && step.danced.length < DANCES) out.push([`Tanzt du mit mir, ${def.name}?`, () => void run(async () => { if (await send({ type: 'feastDance', npc: id })) { happy(); setDancing(true); } }), 'feast']);
     if (id === 'oskar') out.push(['Werkzeuge verbessern', () => { close(); set({ panel: 'smithy' }); }, 'anvil']);
     if (!whyNotCourt(state, id)) out.push(['Den Blumenstrauß überreichen', () => say([{ face: 'surprised', note: true, text: `Du hältst ${def.name} den Strauß hin. Dein Herz klopft bis zum Hals.` }], 'court'), 'bouquet']);
     if (!whyNotPropose(state, id)) out.push(['Um die Hand anhalten', () => say([{ face: 'surprised', note: true, text: `Du gehst auf die Knie und öffnest das kleine Kästchen. ${def.name} hält den Atem an.` }], 'propose'), 'ring']);
@@ -102,13 +107,12 @@ export function Talk({ id }: { id: NpcId }) {
     out.push(['Etwas schenken', () => { if (bond.giftDay === today) say([fill(voice.gift.full, me)]); else setMode('gift'); }, 'gift'], ['Auf Wiedersehen', () => say([fill(voice.bye, me)], 'bye')]);
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, tale?.step.id, able, favor?.def.id, favor?.state, bond, state.inventory, state.animals, state.player.life.love, today]);
+  }, [mode, tale?.step.id, able, favor?.def.id, favor?.state, bond, state.inventory, state.animals, state.player.life.love, state.player.life.feast, ball, today]);
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (get().levelUp) return;
       if (e.key === 'Escape') { close(); return; }
-      if (e.repeat) return;
+      if (dancing || e.repeat) return;
       const n = Number(e.key);
       if (choosing && mode !== 'bye' && n >= 1 && n <= choices.length) { choices[n - 1][1](); return; }
       if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e') && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); next(); }
@@ -116,10 +120,11 @@ export function Talk({ id }: { id: NpcId }) {
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   });
   const small = innerWidth < 820;
+  if (dancing) return <DanceGame npc={id} onDone={bow} />;
   return (
     <div className="talk" onPointerDown={(e) => { if (e.target === e.currentTarget) next(); }}>
       <section className="panel talkbox" role="dialog" aria-label={`Gespräch mit ${def.name}`}>
-        <div className="portrait"><div className="frame"><AvatarView avatar={def.look} face={line?.face ?? def.look.face} crop="head" scale={small ? 3 : 5} /></div></div>
+        <div className="portrait"><div className="frame"><AvatarView avatar={def.look} face={line?.face ?? def.look.face} crop="head" scale={small ? 2 : 3} /></div></div>
         <div className="speech">
           <header><h2>{def.name}</h2><small>{mateOf(state.player) === id ? 'Mit dir verheiratet' : loveOf(state.player)?.npc === id ? (loveOf(state.player)!.stage === 'engaged' ? 'Mit dir verlobt' : 'Dein Lieblingsmensch') : def.job}</small><Hearts n={heartsOf(bond.points)} /></header>
           <p className={`said ${line?.note ? 'note' : ''}`} onClick={next}>{line?.note && <Icon n="heart" s={48} />}<span aria-live="polite" aria-label={line?.text}>{line?.text.slice(0, shown)}<span className="rest">{line?.text.slice(shown)}</span></span></p>

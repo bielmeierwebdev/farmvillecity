@@ -4,7 +4,7 @@ import { Model, T, type Tex } from '../render';
 import { box, cap, cut, cyl, ell, h3, lumpy, rot, sph, torus, uni, type Shape } from '../sdf';
 import { boards, grain, leaves, planks, speckle, stones, stripes } from '../tex';
 import { sunHead } from './crops';
-import { bush, tree } from './nature';
+import { bush, crown } from './nature';
 
 const WOOD = '#9a6a42', DARK = '#6f4a33', LIGHT = '#c99a66', CREAM = '#fdf3df', STONE = '#a9a39a', IRON = '#5a5566', GREEN = '#5f9a4c', GOLD = '#f2c14e', RED = '#d9544a', BLUE = '#5b8bc9', PINK = '#f29ac0', SNOW = '#f4f8fc', MOSS = '#7cae52';
 const BUNT = [RED, GOLD, BLUE, '#7dbb4e', PINK, '#f0953c'];
@@ -35,19 +35,13 @@ export function berrybush(season: Season, empty: boolean): Model {
   for (let i = 0; i < 18; i++) { const a = h3(i, 1, 4) * 3.2 - 0.8, z = 0.1 + h3(i, 2, 2) * 0.36, r = 0.36 - Math.max(0, z - 0.25) * 0.55; m.add(i % 3 ? '#4a5fc4' : '#7a4fb0', undefined, sph(Math.cos(a) * r, Math.sin(a) * r, z, 0.045)); }
   return m;
 }
-const CROWN = { cherry: { spring: '#f7b9cf', summer: '#5fa84e', autumn: '#d0683c', winter: '#8c7a6a' }, apple: { spring: '#fbe0e4', summer: '#7ab84c', autumn: '#c2a63c', winter: '#8c7a6a' }, plum: { spring: '#efe6f6', summer: '#4f9560', autumn: '#a8763f', winter: '#8c7a6a' } } as const;
-const FRUIT = { cherry: ['#d92f45', '#ff8f94', 24, 0.055], apple: ['#e0453f', '#ffd27a', 13, 0.088], plum: ['#6b4bb0', '#b9a2ea', 17, 0.07] } as const;
-const BOUGH = [[0, 0, 1.38, 0.5], [0.36, 0.1, 1.16, 0.36], [-0.36, 0.14, 1.2, 0.36], [0.06, 0.38, 1.08, 0.33], [0.05, -0.32, 1.22, 0.36]];
-/** Obstbaum: blüht im Frühling, trägt je nach Sorte und ruht im Winter. */
+const CROWN = { cherry: { spring: '#ff9fc6', summer: '#46a53c', autumn: '#e0602c', winter: '#dfe9f6' }, apple: { spring: '#ffc9dc', summer: '#6cc040', autumn: '#d8b030', winter: '#dfe9f6' }, plum: { spring: '#e6d2fa', summer: '#3f9a58', autumn: '#c08034', winter: '#dfe9f6' } } as const;
+const FRUIT = { cherry: ['#e02040', '#ffb0b8', 0.07, 2], apple: ['#f0382e', '#ffd27a', 0.095, 3], plum: ['#6b3fc0', '#c9b2f8', 0.08, 2] } as const;
+/** Obstbaum: blüht im Frühling, trägt je nach Sorte und ruht im Winter. Das Schild zeigt die Sorte. */
 export function fruitTree(kind: keyof typeof CROWN, season: Season, empty: boolean): Model {
-  const m = tree('apple', season, 0); if (season === 'winter') return m;
-  m.prims = m.prims.filter((p) => !['#fff0f4', '#e0453f'].includes(m.mats[p.m])); m.mats = m.mats.map((c) => (['#f4b6cc', '#6cae4b', '#c9a63c'].includes(c) ? CROWN[kind][season] : c));
-  const on = (i: number, k: number, r2 = 1.02): [number, number, number] => { const [x, y, z, r] = BOUGH[i % 5], a = h3(i, 7, k) * 2.4 - 0.4, e = h3(i, 8, k) * 1.15 - 0.4; return [x + Math.cos(a) * Math.cos(e) * r * r2, y + Math.sin(a) * Math.cos(e) * r * r2, z + Math.sin(e) * r * r2]; };
-  if (season === 'spring') for (let i = 0; i < 24; i++) m.add(i % 3 ? '#fffaf6' : '#f59ab8', undefined, sph(...on(i, 2), 0.045));
-  const [c, shine, n, r] = FRUIT[kind];
-  if (!empty) for (let i = 0; i < n; i++) { const [x, y, z] = on(i, 5, 1.05); m.add(c, undefined, sph(x, y, z, r)); if (r > 0.06 || i % 2) m.add(shine, undefined, sph(x + r * 0.35, y + r * 0.45, z + r * 0.6, r * 0.36)); }
-  // Fallobst zeigt auch von Weitem, was hier wächst
-  if (!empty) for (const [x, y] of [[0.34, 0.2], [0.12, 0.42]]) m.add(c, undefined, sph(x, y, r * 0.8, r)); m.add('#7a5238', undefined, box(-0.24, 0.28, 0.24, 0.02, 0.02, 0.24)); m.add(CREAM, undefined, box(-0.22, 0.3, 0.42, 0.13, 0.02, 0.09, 0.015)); m.add(c, undefined, sph(-0.21, 0.32, 0.42, 0.055));
+  const [c, shine, r, n] = FRUIT[kind], full = !empty && season !== 'winter', m = crown(CROWN[kind][season], 0.86, full ? { dots: [c, r, n], shine } : season === 'spring' ? { dots: ['#fffaf6', 0.06, 3] } : {});
+  if (full) for (const [x, y] of [[0.46, 0.12], [0.16, 0.46]]) m.add(c, undefined, sph(x, y, r * 0.8, r));
+  m.add('#7a5238', undefined, box(-0.34, 0.32, 0.16, 0.025, 0.02, 0.16)); m.add(CREAM, undefined, box(-0.34, 0.35, 0.34, 0.15, 0.02, 0.12, 0.015)); m.add(c, undefined, sph(-0.34, 0.38, 0.34, 0.075));
   return m;
 }
 /** Bienenkasten mit zwei Zargen. Voll fließt der Honig, und die Bienen schwirren. */

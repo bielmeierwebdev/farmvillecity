@@ -1,4 +1,4 @@
-import { CROP_IDS, CROPS, seedId } from './crops';
+import { CROP_IDS, seedId } from './crops';
 import type { ItemId } from './goods';
 import { FAVORS, favorDef, type FavorDef } from './favors';
 import { NPC_IDS, NPCS, type NpcId } from './npcs';
@@ -21,8 +21,8 @@ export function tasteOf(id: NpcId, item: ItemId): Taste { const n = NPCS[id]; re
 
 export interface Reward { coins?: number; gems?: number; items?: Record<string, number> }
 /** Dankeschön beim Erreichen eines Herzens. Saatgut richtet sich nach deiner Stufe. */
-export function heartReward(hearts: number, level: number): Reward {
-  const best = CROP_IDS.filter((c) => CROPS[c].level <= level).at(-1)!;
+export function heartReward(hearts: number, reach: number): Reward {
+  const best = CROP_IDS[Math.min(reach, CROP_IDS.length) - 1];
   return [{}, { items: { [seedId(best)]: 5 } }, { coins: 80 }, { gems: 2 }, { coins: 250, items: { [seedId(best)]: 10 } }, { gems: 6 }, { coins: 400 }, { gems: 4, items: { [seedId(best)]: 10 } }, { coins: 700, gems: 4 }, { gems: 8 }, { coins: 1500, gems: 10 }][hearts] ?? {};
 }
 export function remember(b: Bond, kind: MemoryKind, ref: string, now: number, value = ''): Bond {
@@ -33,11 +33,11 @@ export const met = (b?: Bond) => !!b?.memories['met:first'];
 
 export interface FavorView { def: FavorDef; state: 'offer' | 'active' | 'ready' | 'locked' }
 /** Der Auftrag, um den es bei jemandem gerade geht. */
-export function favorOf(id: NpcId, bond: Bond | undefined, level: number, inventory: Record<string, number>): FavorView | null {
+export function favorOf(id: NpcId, bond: Bond | undefined, inventory: Record<string, number>): FavorView | null {
   const b = bond ?? NO_BOND;
   if (b.favor) { const def = favorDef(b.favor)!; return { def, state: def.items && hasItems(def, inventory) ? 'ready' : 'active' }; }
   const def = FAVORS.find((f) => f.npc === id && !b.done.includes(f.id));
-  return def ? { def, state: heartsOf(b.points) >= def.hearts && level >= def.level ? 'offer' : 'locked' } : null;
+  return def ? { def, state: heartsOf(b.points) >= def.hearts ? 'offer' : 'locked' } : null;
 }
 export const hasItems = (f: FavorDef, inv: Record<string, number>) => Object.entries(f.items ?? {}).every(([i, n]) => (inv[i] ?? 0) >= n!);
 export const activeFavors = (bonds: Bonds): FavorDef[] => NPC_IDS.flatMap((id) => { const f = bonds[id]?.favor; return f ? [favorDef(f)!] : []; });

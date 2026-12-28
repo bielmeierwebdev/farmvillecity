@@ -139,8 +139,8 @@ export class Game {
     const q = tx.select().from(players).where(eq(players.id, id)), [row] = await (lock ? q.for('update') : q);
     if (!row) throw new RuleError('Dieses Konto gibt es nicht mehr.');
     // Nur Spielwerte weitergeben. Anmeldedaten bleiben in accounts.ts.
-    const { name, avatar, coins, gems, xp, stats, claimed, daily, playSeconds, createdAt, store, life } = row;
-    return { id, name, avatar, coins, gems, xp, stats, claimed, daily, playSeconds, createdAt, store, life: { ...NEW_LIFE, ...life, home: { ...NEW_HOME, ...life.home } } };
+    const { name, avatar, coins, gems, stats, claimed, daily, playSeconds, createdAt, store, life } = row;
+    return { id, name, avatar, coins, gems, stats, claimed, daily, playSeconds, createdAt, store, life: { ...NEW_LIFE, ...life, home: { ...NEW_HOME, ...life.home } } };
   }
   /** Nur innerhalb einer Transaktion. Mit `lock` wird die Spielerzeile gesperrt. */
   async read(tx: Tx, id: string, lock = false): Promise<FarmState> {
@@ -161,8 +161,8 @@ export class Game {
   }
   async write(tx: Tx, id: string, p: Patch) {
     if (p.player) {
-      const { name, avatar, coins, gems, xp, stats, claimed, daily, store, life } = p.player;
-      await tx.update(players).set({ name, avatar, coins, gems, xp, stats, claimed, daily, store, life }).where(eq(players.id, id));
+      const { name, avatar, coins, gems, stats, claimed, daily, store, life } = p.player;
+      await tx.update(players).set({ name, avatar, coins, gems, stats, claimed, daily, store, life }).where(eq(players.id, id));
     }
     for (const [k, v] of Object.entries(p.plots ?? {})) {
       const [x, y] = k.split(',').map(Number);

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AREAS, applyAction, arrival, boxKey, canFurnish, comfortOf, CURIO_COINS, CURIO_IDS, CURIOS, curiosIn, dayStart, DEFAULT_AVATAR, doorOf, findPath, FLOORS, homeMask, HOUSE_EXIT, HOUSE_IN, houseOcc, isBlocked, key, layerOf, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, objectDef, OBJECT_KINDS, OCCS, planOf, playOf, PLAY_MS, PLAY_XP, PLAYS, PLAYS_PER_HOUR,
-  realDay, ROOM_IDS, ROOMS, roomMask, RuleError, seatOn, SEATS, starterFarm, STARTER_HOME, stored, terrainAt, WALLS, wallFor, xpForLevel, type Action, type FarmState, type ObjectKind, type RoomId, type SharedArea,
+  AREAS, applyAction, arrival, boxKey, canFurnish, comfortOf, CURIO_COINS, CURIO_IDS, CURIOS, curiosIn, dayStart, DEFAULT_AVATAR, doorOf, findPath, FLOORS, homeMask, HOUSE_EXIT, HOUSE_IN, houseOcc, isBlocked, key, layerOf, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, objectDef, OBJECT_KINDS, OCCS, planOf, playOf, PLAY_MS, PLAYS, PLAYS_PER_HOUR,
+  realDay, ROOM_IDS, ROOMS, roomMask, RuleError, seatOn, SEATS, starterFarm, STARTER_HOME, stored, terrainAt, WALLS, wallFor, type Action, type FarmState, type ObjectKind, type RoomId, type SharedArea,
 } from '../src';
 
 const T = dayStart(3) + 1000; let n = 0;
 function fresh(level = 1, coins = 10_000): FarmState {
   const f = starterFarm(T);
   return {
-    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins, gems: 20, xp: xpForLevel(level), stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: { ...NEW_LIFE, home: { ...NEW_LIFE.home, ready: true } }, createdAt: T },
+    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins, gems: 20, stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: { ...NEW_LIFE, home: { ...NEW_LIFE.home, ready: true } }, createdAt: T },
     plots: {}, objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory: { wood: 500, stone: 500, ore: 50 }, bonds: {}, animals: {}, jobs: {}, furniture: Object.fromEntries(STARTER_HOME.map((o, i) => [`f${i}`, { ...o, id: `f${i}` }])),
   };
 }
@@ -48,22 +48,22 @@ describe('Einrichten', () => {
   it('weist unmögliche Plätze und Käufe ab', () => {
     const s = fresh(), no = (a: Action, st = s) => expect(() => run(st, a)).toThrow(RuleError);
     no({ type: 'furnish', kind: 'chair', x: 15, y: 17, rot: 0 }); no({ type: 'furnish', kind: 'chair', x: 15, y: 18, rot: 0 }); no({ type: 'furnish', kind: 'chair', x: 12, y: 12, rot: 0 }); no({ type: 'furnish', kind: 'chair', x: 30, y: 30, rot: 0 }); no({ type: 'furnish', kind: 'chair', x: 21, y: 13, rot: 0 });
-    no({ type: 'furnish', kind: 'window', x: 14, y: 14, rot: 0 }); no({ type: 'furnish', kind: 'window', x: 13, y: 12, rot: 0 }); no({ type: 'furnish', kind: 'oak', x: 14, y: 16, rot: 0 }); no({ type: 'furnish', kind: 'piano', x: 13, y: 16, rot: 0 }); no({ type: 'furnish', kind: 'chair', x: 14, y: 16, rot: 0 }, fresh(1, 5)); no({ type: 'place', kind: 'chair', x: 14, y: 16, rot: 0 });
+    no({ type: 'furnish', kind: 'window', x: 14, y: 14, rot: 0 }); no({ type: 'furnish', kind: 'window', x: 13, y: 12, rot: 0 }); no({ type: 'furnish', kind: 'oak', x: 14, y: 16, rot: 0 }); no({ type: 'furnish', kind: 'piano', x: 13, y: 16, rot: 0 }, fresh(1, 5)); no({ type: 'furnish', kind: 'chair', x: 14, y: 16, rot: 0 }, fresh(1, 5)); no({ type: 'place', kind: 'chair', x: 14, y: 16, rot: 0 });
     no({ type: 'arrange', id: 'x', x: 14, y: 16, rot: 0 }); no({ type: 'toggle', id: find(s, 'bed').id }); no({ type: 'rest', id: find(s, 'chair').id });
     // Teppich unter Möbeln geht, zwei Teppiche übereinander nicht
     expect(run(s, { type: 'furnish', kind: 'rug_long', x: 12, y: 13, rot: 0 }).player.coins).toBe(9960); no({ type: 'furnish', kind: 'rug_long', x: 13, y: 14, rot: 0 });
   });
   it('Lampen schalten, Ausschlafen zählt einmal am Tag', () => {
     let s = fresh(); const l = find(s, 'floor_lamp'), b = find(s, 'bed'); expect(l.on).toBe(true); s = run(s, { type: 'toggle', id: l.id }); expect(s.furniture[l.id].on).toBe(false);
-    const xp = s.player.xp; s = run(s, { type: 'rest', id: b.id }); const one = s.player.xp; expect(one).toBeGreaterThan(xp); s = run(s, { type: 'rest', id: b.id }); expect(s.player.xp).toBe(one); expect(run(s, { type: 'rest', id: b.id }, T + 86_400_000).player.xp).toBeGreaterThan(one);
+    const c = s.player.coins; s = run(s, { type: 'rest', id: b.id }); const one = s.player.coins; expect(one).toBeGreaterThan(c); s = run(s, { type: 'rest', id: b.id }); expect(s.player.coins).toBe(one); expect(run(s, { type: 'rest', id: b.id }, T + 86_400_000).player.coins).toBeGreaterThan(one);
   });
   it('Tapeten kauft man einmal und nutzt sie in jedem Zimmer', () => {
     let s = run(fresh(3), { type: 'wallpaper', room: 'living', style: 'rose' }); expect(s.player.coins).toBe(10_000 - WALLS.rose.price); s = run(s, { type: 'addRoom', room: 'bedroom' }); const c = s.player.coins;
     s = run(s, { type: 'wallpaper', room: 'bedroom', style: 'rose' }); expect(s.player.coins).toBe(c); s = run(s, { type: 'flooring', room: 'living', style: 'walnut' }); expect(s.player.coins).toBe(c - FLOORS.walnut.price); expect(s.player.life.home.look.living).toEqual({ wall: 'rose', floor: 'walnut' });
-    expect(() => run(s, { type: 'wallpaper', room: 'study', style: 'cream' })).toThrow(RuleError); expect(() => run(s, { type: 'wallpaper', room: 'living', style: 'night' })).toThrow(RuleError);
+    expect(() => run(s, { type: 'wallpaper', room: 'study', style: 'cream' })).toThrow(RuleError);
   });
-  it('Zimmer verlangen Stufe, Haus, Nachbarzimmer und Baustoffe. Wandschmuck im Weg wird eingelagert', () => {
-    expect(() => run(fresh(1), { type: 'addRoom', room: 'kitchen' })).toThrow('Stufe'); expect(() => run(fresh(9), { type: 'addRoom', room: 'garden' })).toThrow('Veranda'); expect(() => run({ ...fresh(5), inventory: {} }, { type: 'addRoom', room: 'kitchen' })).toThrow(RuleError);
+  it('Zimmer verlangen Haus, Nachbarzimmer und Baustoffe. Wandschmuck im Weg wird eingelagert', () => {
+    expect(() => run(fresh(9), { type: 'addRoom', room: 'garden' })).toThrow('Veranda'); expect(() => run({ ...fresh(5), inventory: {} }, { type: 'addRoom', room: 'kitchen' })).toThrow(RuleError);
     let s = fresh(12); s.objects = Object.fromEntries(Object.entries(s.objects).map(([k, o]) => [k, o.kind === 'house' ? { ...o, kind: 'house3' as const } : o])); expect(() => run(s, { type: 'addRoom', room: 'study' })).toThrow('zuerst'); expect(() => run(s, { type: 'addRoom', room: 'studio' })).toThrow('zuerst');
     const before = Object.keys(s.furniture).length; s = run(s, { type: 'addRoom', room: 'bedroom' }); expect(s.inventory[boxKey('window')]).toBe(1); expect(s.inventory[boxKey('picture_farm')]).toBe(1); expect(Object.keys(s.furniture)).toHaveLength(before - 2); expect(() => run(s, { type: 'addRoom', room: 'bedroom' })).toThrow('schon');
     for (const r of ['kitchen', 'garden', 'study', 'studio'] as const) s = run(s, { type: 'addRoom', room: r }); expect(s.player.life.home.rooms).toHaveLength(ROOM_IDS.length - 1);
@@ -78,14 +78,14 @@ describe('Einrichten', () => {
 describe('Ausprobieren', () => {
   const at = (id: string, kind: ObjectKind, area: 'farm' | SharedArea = 'forest'): Action => ({ type: 'play', id, kind, area });
   it('bringt je Stelle nur ab und zu etwas, geht aber immer', () => {
-    let s = run(fresh(), at('a', 'campfire')); const xp = s.player.xp; expect(xp).toBe(PLAY_XP); s = run(s, at('a', 'campfire'), T + 1000); expect(s.player.xp).toBe(xp); expect(applyAction(s, at('a', 'campfire'), T + 2000, () => 'x').played).toMatchObject({ kind: 'campfire' }); s = run(s, at('b', 'tent'), T + 3000); expect(s.player.xp).toBe(xp + PLAY_XP); expect(run(s, at('a', 'campfire'), T + PLAY_MS + 1000).player.xp).toBe(xp + 2 * PLAY_XP);
+    let s = run(fresh(), at('a', 'campfire')); expect(s.player.stats.play).toBe(1); s = run(s, at('a', 'campfire'), T + 1000); expect(s.player.stats.play).toBe(1); expect(applyAction(s, at('a', 'campfire'), T + 2000, () => 'x').played).toMatchObject({ kind: 'campfire' }); s = run(s, at('b', 'tent'), T + 3000); expect(s.player.stats.play).toBe(2); expect(run(s, at('a', 'campfire'), T + PLAY_MS + 1000).player.stats.play).toBe(3);
     for (let i = 0; i < 60; i++) s = run(s, at(`x${i}`, 'rock'), T + 5000 + i); expect(s.player.stats.play).toBeLessThanOrEqual(PLAYS_PER_HOUR); expect(Object.keys(s.player.life.played).length).toBeLessThanOrEqual(PLAYS_PER_HOUR);
   });
   it('der Brunnen kostet eine Münze', () => { const s = run(fresh(1, 1), at('w', 'well', 'village')); expect(s.player.life.played).toHaveProperty('village:w'); expect(() => run({ ...s, player: { ...s.player, coins: 0 } }, at('w', 'well', 'village'))).toThrow('Münze'); expect(() => run(fresh(), at('h', 'house', 'farm'))).toThrow(RuleError); });
   it('füllt mit der Zeit jede Sammlung und belohnt sie einmal', () => {
-    let s = fresh(), sets = 0, twice = 0, ups = 0, now = T; const g0 = s.player.gems;
-    for (let i = 0; i < 6000 && Object.keys(s.player.life.curios).length < CURIO_IDS.length; i++) { now += 3 * 60_000 + 7; const a = CURIOS[CURIO_IDS[i % CURIO_IDS.length]].area, p = applyAction(s, at(`i${i}`, 'rock', a as SharedArea), now, () => 'x'); if (p.played?.set) sets++; if (p.levelUp) ups++; if (p.played?.curio && !p.played.first) { twice++; expect(p.gains!.some((g) => g.coins === CURIO_COINS)).toBe(true); } s = mergePatch(s, p); }
-    expect(Object.keys(s.player.life.curios)).toHaveLength(CURIO_IDS.length); expect(sets).toBe(8); expect(s.player.gems).toBe(g0 + 16 + ups); expect(twice).toBeGreaterThan(0);
+    let s = fresh(), sets = 0, twice = 0, now = T; const g0 = s.player.gems;
+    for (let i = 0; i < 6000 && Object.keys(s.player.life.curios).length < CURIO_IDS.length; i++) { now += 3 * 60_000 + 7; const a = CURIOS[CURIO_IDS[i % CURIO_IDS.length]].area, p = applyAction(s, at(`i${i}`, 'rock', a as SharedArea), now, () => 'x'); if (p.played?.set) sets++; if (p.played?.curio && !p.played.first) { twice++; expect(p.gains!.some((g) => g.coins === CURIO_COINS)).toBe(true); } s = mergePatch(s, p); }
+    expect(Object.keys(s.player.life.curios)).toHaveLength(CURIO_IDS.length); expect(sets).toBe(8); expect(s.player.gems).toBe(g0 + 16); expect(twice).toBeGreaterThan(0);
   });
   it('an jedem Ort gibt es etwas zu tun und zu finden', () => { for (const a of Object.keys(AREAS) as SharedArea[]) { const l = Object.values(MAPS[a]).filter((o) => playOf(o.kind)); expect(l.length, a).toBeGreaterThan(0); if (a !== 'sea') expect(curiosIn(a).length, a).toBeGreaterThan(1); for (const o of l) { let near = false; for (let i = -3; i < 9; i++) for (let j = -3; j < 9; j++) near ||= !isBlocked(OCCS[a], o.x + i, o.y + j, a); expect(near, `${a} ${o.kind}`).toBe(true); } } for (const d of Object.values(PLAYS)) expect(d!.lines.length).toBeGreaterThan(1); });
 });

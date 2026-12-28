@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AREAS, areaBlocked, GATHER, nodeDef, CARE_MS, CHECK_PRICE, moodOf, settle, WELL_MS, type Animal, applyAction, canTalk, CROPS, isCrop, RECIPES, ANIMALS, type ItemId, DAY_MS, dayStart, DEFAULT_AVATAR, FAVORS, findPath, EXITS, gate, greeting, heartsOf, isPartyDay, legsOf, MAP_SIZE, mergePatch, NPC_IDS, NPC_SPEED, npcAt, NPCS, openTopic, PLACES, realDay, NEW_LIFE,
-  RuleError, starterFarm, VILLAGE, villageBlocked, VOICES, weatherOf, type Action, type Bond, type FarmState, type Memory, type NpcId, type SharedArea } from '../src';
+  areaBlocked, GATHER, nodeDef, CARE_MS, CHECK_PRICE, moodOf, settle, WELL_MS, type Animal, applyAction, canTalk, isCrop, RECIPES, ANIMALS, type ItemId, DAY_MS, dayStart, DEFAULT_AVATAR, FAVORS, findPath, EXITS, gate, greeting, heartsOf, isFeastDay, legsOf, MAP_SIZE, mergePatch, NPC_IDS, NPC_SPEED, npcAt, NPCS, openTopic, PLACES, realDay, NEW_LIFE,
+  RuleError, starterFarm, VILLAGE, villageBlocked, VOICES, type Action, type Bond, type FarmState, type Memory, type NpcId, type SharedArea } from '../src';
 
 const T = dayStart(0), H = DAY_MS / 24, f = starterFarm(T);
 const farm = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
 const at = (day: number, hour: number) => dayStart(day) + hour * H;
 function fresh(): FarmState {
-  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 100, gems: 0, xp: 0, stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: T }, plots: {}, objects: farm, inventory: { wheat: 40, carrot: 20 }, furniture: {}, bonds: {}, animals: {}, jobs: {} };
+  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 100, gems: 0, stats: {}, claimed: [], daily: { day: realDay(T), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: NEW_LIFE, createdAt: T }, plots: {}, objects: farm, inventory: { wheat: 40, carrot: 20 }, furniture: {}, bonds: {}, animals: {}, jobs: {} };
 }
 const run = (s: FarmState, a: Action, now: number) => mergePatch(s, applyAction(s, a, now, () => 'x'));
 /** Zeitpunkt an einem Tag, zu dem jemand draußen steht. */
@@ -69,11 +69,6 @@ describe('Tagesabläufe', () => {
     const walled = { ...farm }; for (let x = 3; x < 29; x++) walled[`w${x}`] = { id: `w${x}`, kind: 'rock', x, y: 27, rot: 0 };
     expect(npcAt('finn', at(0, 8.9), walled)).toMatchObject({ area: 'farm', moving: false });
   });
-  it('am Festtag treffen sich alle am Brunnen, bei Regen fällt es aus', () => {
-    const d = days.find(isPartyDay)!, wet = days.find((e) => e % 7 === 6 && weatherOf(e) === 'rain');
-    for (const id of NPC_IDS) { const p = npcAt(id, at(d, 19), farm); expect(p.text).toContain('Dorfabend'); expect(Math.hypot(p.x - 15, p.y - 15)).toBeLessThan(4); }
-    if (wet !== undefined) expect(isPartyDay(wet)).toBe(false);
-  });
   it('schläft nachts und ist dann nicht ansprechbar', () => {
     for (const id of NPC_IDS) { expect(canTalk(id, at(1, 1), farm)).toBe(false); expect(() => run(fresh(), { type: 'talk', npc: id }, at(1, 1))).toThrow(RuleError); }
   });
@@ -128,8 +123,8 @@ describe('Freundschaft', () => {
     for (const v of FAVORS) {
       expect(!!v.items !== !!v.visit, v.id).toBe(true); expect(v.visit ? v.answer : v.thanks, v.id).toBeTruthy();
       for (const c of Object.keys(v.items ?? {}) as ItemId[]) {
-        const from = isCrop(c) ? [CROPS[c].level] : [...Object.values(RECIPES).filter((r) => r.makes === c), ...Object.values(ANIMALS).filter((a) => a.product === c), ...[...GATHER.values()].filter((g) => nodeDef(g.kind).item === c).map((g) => AREAS[g.area])].map((e) => e.level);
-        expect(from.length, c).toBeGreaterThan(0); expect(Math.min(...from), v.id).toBeLessThanOrEqual(v.level);
+        const from = isCrop(c) ? [c] : [...Object.values(RECIPES).filter((r) => r.makes === c), ...Object.values(ANIMALS).filter((a) => a.product === c), ...[...GATHER.values()].filter((g) => nodeDef(g.kind).item === c)];
+        expect(from.length, c).toBeGreaterThan(0);
       }
     }
     for (const id of NPC_IDS) {
@@ -146,7 +141,7 @@ describe('Freundschaft', () => {
 describe('Tierärztin Emma', () => {
   const beast = (id: string, t: number): Animal => ({ id, home: 'h', kind: 'cow', name: id, food: 0, care: 0, progress: 0, at: t, well: 0 });
   it('kommt vormittags auf die Farm, am liebsten zum Stall', () => {
-    const d = Array.from({ length: 30 }, (_, i) => i).find((e) => !isPartyDay(e))!, stable = { ...farm, h: { id: 'h', kind: 'shed' as const, x: 14, y: 20, rot: 0 } };
+    const d = Array.from({ length: 30 }, (_, i) => i).find((e) => !isFeastDay(e))!, stable = { ...farm, h: { id: 'h', kind: 'shed' as const, x: 14, y: 20, rot: 0 } };
     expect(npcAt('emma', at(d, 11), farm)).toMatchObject({ area: 'farm', moving: false });
     const p = npcAt('emma', at(d, 11), stable); expect(p.area).toBe('farm'); expect(Math.hypot(p.x - 15.5, p.y - 23.5)).toBeLessThan(3);
   });

@@ -1,23 +1,23 @@
 import type Phaser from 'phaser';
 import type { Avatar as Look, Face } from '@fl/shared';
-import { ANIMS, AVATAR_FRAME as F, FRAMES_PER_DIR, type AnimName } from '@fl/shared/pixel';
+import { ANIMS, AVATAR_FRAME as F, AVATAR_ROWS, FRAMES_PER_DIR, type AnimName } from '@fl/shared/pixel';
 import { composeAvatar, NO_TONES, type Tones } from './assets';
-import { DEPTH, isoX, isoY } from './iso';
+import { ART, DEPTH, isoX, isoY } from './iso';
 
 const SPEED: Record<AnimName, number> = { idle: 320, walk: 75, hoe: 85, water: 120, harvest: 95, wave: 130, sit: 1000, use: 120, fish: 420, hammer: 170 };
 let serial = 0;
 /** Figur in der Welt: die eigene und die der Dorfbewohner. */
 export class AvatarSprite {
   x = 0; y = 0; dir = 1;
-  /** Verschiebung in der Tiefensortierung, z. B. auf einer Bank */ bias = 0; lift = 0; /** Nur den Oberkörper zeigen, etwa unter der Bettdecke */ half = false;
+  /** Verschiebung in der Tiefensortierung, z. B. auf einer Bank */ bias = 0; lift = 0; /** Hüpfer beim Tanzen, der Schatten bleibt am Boden */ hop = 0; /** Nur den Oberkörper zeigen, etwa unter der Bettdecke */ half = false;
   /** Dehnt Dauerbewegungen, damit Arbeit ruhig aussieht */ tempo = 1; private shown = true; private base: Face | null = null;
   private anim: AnimName = 'idle'; private t = 0; private once: (() => void) | null = null; private tex = '';
   private look: Look | null = null; private tones: Tones = NO_TONES; private faces = new Map<Face, string>(); private mood: Face = 'neutral'; private moodLeft = 0; private retired: string[] = [];
   readonly sprite: Phaser.GameObjects.Image; private shadow: Phaser.GameObjects.Image; private label: Phaser.GameObjects.Text;
   /** `lean` behält nur die gerade gezeigte Mimik im Speicher. Für Mitspieler, davon kann es viele geben. */
   constructor(private scene: Phaser.Scene, name: string, private lean = false) {
-    this.sprite = scene.add.image(0, 0, '__DEFAULT').setOrigin(F.ox / F.w, F.oy / F.h).setVisible(false);
-    this.shadow = scene.add.image(0, 0, 'blob').setDepth(DEPTH.shadow + 1);
+    this.sprite = scene.add.image(0, 0, '__DEFAULT').setOrigin(F.ox / F.w, F.oy / F.h).setScale(ART).setVisible(false);
+    this.shadow = scene.add.image(0, 0, 'blob').setScale(1.3).setDepth(DEPTH.shadow + 1);
     this.label = scene.add.text(0, 0, name, { fontFamily: '"Jersey 10"', fontSize: '40px', color: '#fffaf0', stroke: '#4a2c2a', strokeThickness: 8 }).setOrigin(0.5, 1).setDepth(DEPTH.ui).setScale(0.25);
   }
   /** Zieht die Figur um. Je Mimik entsteht bei Bedarf eine eigene Textur. */
@@ -40,11 +40,11 @@ export class AvatarSprite {
   private async show(face: Face) {
     const look = this.look!, faces = this.faces;
     if (!faces.has(face)) {
-      const canvas = await composeAvatar(look, 0, FRAMES_PER_DIR, 0, 8, face, this.tones);
+      const canvas = await composeAvatar(look, 0, FRAMES_PER_DIR, 0, AVATAR_ROWS, face, this.tones);
       if (this.gone || this.look !== look || !this.scene.sys.isActive()) return;
       if (!faces.has(face)) {
         const key = `avatar:${++serial}`, t = this.scene.textures.addCanvas(key, canvas)!;
-        for (let d = 0; d < 8; d++) for (let c = 0; c < FRAMES_PER_DIR; c++) t.add(d * FRAMES_PER_DIR + c, 0, c * F.w, d * F.h, F.w, F.h);
+        for (let d = 0; d < AVATAR_ROWS; d++) for (let c = 0; c < FRAMES_PER_DIR; c++) t.add(d * FRAMES_PER_DIR + c, 0, c * F.w, d * F.h, F.w, F.h);
         faces.set(face, key);
       }
     }
@@ -71,9 +71,9 @@ export class AvatarSprite {
     if (this.anim === 'idle') i = i % 14 === 13 ? 3 : [0, 1, 2, 1][i % 4]; // selten blinzeln
     if (this.tex) this.sprite.setFrame(this.dir * FRAMES_PER_DIR + start + (i % n));
     const sx = Math.round(isoX(this.x, this.y)), sy = Math.round(isoY(this.x, this.y));
-    if (this.half !== this.sprite.isCropped) { if (this.half) this.sprite.setCrop(0, 0, F.w, F.oy - 21); else this.sprite.setCrop(); }
-    this.sprite.setPosition(sx, sy - this.lift).setDepth(this.x + this.y + this.bias);
-    this.shadow.setPosition(sx + 2, sy - 1).setVisible(this.shown && !this.lift);
-    this.label.setPosition(sx, sy - 72 - this.lift);
+    if (this.half !== this.sprite.isCropped) { if (this.half) this.sprite.setCrop(0, 0, F.w, F.oy - 13); else this.sprite.setCrop(); }
+    this.sprite.setPosition(sx, sy - this.lift - this.hop).setDepth(this.x + this.y + this.bias);
+    this.shadow.setPosition(sx, sy).setVisible(this.shown && !this.lift);
+    this.label.setPosition(sx, sy - 76 - this.lift);
   }
 }

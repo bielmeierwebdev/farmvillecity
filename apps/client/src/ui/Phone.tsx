@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import { activeFavors, activeQuests, CROPS, isPartyDay, met, nextBirthday, NPC_IDS, NPCS, AREAS, areaName, nextFest, PUBLIC_AREAS, rateFarm, weekEnd, type Area, type FriendSpot, DAY_MS, DAYS_PER_SEASON, dayStart, gameTime, isRipe, ANIMALS, itemName, moodOf, recipe, levelOf, MAX_PHOTOS, ripeAt, SEASON_NAMES, SEASONS, seasonOf, type Season, STORY_QUESTS, WEATHER_NAMES, weatherOf, xpForLevel, type StatKey } from '@fl/shared';
+import { activeFavors, activeQuests, CROPS, arrived, feastHours, feastsOf, nextFeast, met, nextBirthday, NPC_IDS, NPCS, AREAS, areaName, nextFest, PUBLIC_AREAS, rateFarm, weekEnd, type Area, type FriendSpot, DAY_MS, DAYS_PER_SEASON, dayIndexOf, dayStart, gameTime, isRipe, ANIMALS, itemName, moodOf, recipe, MAX_PHOTOS, ripeAt, SEASON_NAMES, SEASONS, seasonOf, type Season, STORY_QUESTS, WEATHER_NAMES, weatherOf, type StatKey } from '@fl/shared';
 import { emit } from '../bus';
 import { loadAtlas } from '../game/assets';
 import { sfx } from '../game/sfx';
 import { deletePhoto, loadPhotos, peek, savePhoto, sharePhoto } from '../net/session';
 import { get, set, toast, useStore, type AppId } from '../store';
-import { AvatarView, Bar, Btn, Icon, useNow } from './bits';
+import { AvatarView, Btn, Icon, useNow } from './bits';
 import { duration, num, two } from './format';
 import { Contacts } from './Contacts';
 import { CuriosApp } from './House';
 import { GnomeBook } from './Gnomes';
+import { SpiritBook } from './Spirits';
 import { EstateApp, FestApp, readyTrophies, Stars, TitlePick, TrophyApp } from './Goals';
 import { FavorRow, MoodButtons, QuestRow } from './Hud';
 import { Messages, showMessages, useAsks, useUnread } from './Friends';
 import { StoryBook } from './Story';
+import { FeastList } from './Feast';
+import { VersandApp } from './Versand';
 import { useGroupAsks } from './Group';
 import { MarketApp, useOffers } from './Market';
 import { FRIEND, MiniMap, npcColor, PEER } from './MiniMap';
 
-const APPS: [Exclude<AppId, 'home'>, string, string, string][] = [['map', 'map', 'Karte', '#bfe3a0'], ['tasks', 'tasks', 'Aufgaben', '#ffd9a0'], ['contacts', 'contacts', 'Kontakte', '#cdeac0'], ['messages', 'messages', 'Nachrichten', '#c9ecf5'], ['market', 'market', 'Marktplatz', '#ffe0a6'], ['calendar', 'calendar', 'Kalender', '#ffc4bd'], ['fest', 'fest', 'Feste', '#f9c6da'], ['trophies', 'trophy', 'Erfolge', '#ffeeb0'], ['estate', 'build', 'Ausbau', '#e6cfae'], ['curios', 'curios', 'Fundstücke', '#d6ecd9'], ['gnomes', 'gnome', 'Wichtelbuch', '#f7d3cf'], ['camera', 'camera', 'Kamera', '#cfe6f7'], ['album', 'album', 'Album', '#d9cdf2'], ['profile', 'profile', 'Profil', '#fbe6a0']];
+const APPS: [Exclude<AppId, 'home'>, string, string, string][] = [['map', 'map', 'Karte', '#bfe3a0'], ['tasks', 'tasks', 'Aufgaben', '#ffd9a0'], ['calendar', 'calendar', 'Kalender', '#ffc4bd'], ['fest', 'feast', 'Feste', '#f9c6da'], ['market', 'market', 'Marktplatz', '#ffe0a6'], ['trophies', 'trophy', 'Erfolge', '#ffeeb0'], ['estate', 'build', 'Ausbau', '#e6cfae'], ['curios', 'curios', 'Fundstücke', '#d6ecd9'], ['gnomes', 'gnome', 'Wichtel', '#f7d3cf'], ['spirits', 'spirit', 'Wesen', '#d9ccf5'], ['album', 'album', 'Album', '#d9cdf2'], ['profile', 'profile', 'Profil', '#fbe6a0'], ['contacts', 'contacts', 'Kontakte', '#cdeac0'], ['messages', 'messages', 'Nachrichten', '#c9ecf5'], ['shop', 'parcel', 'Talversand', '#ffcf9a'], ['camera', 'camera', 'Kamera', '#cfe6f7']];
+/** Immer unten griffbereit */
+const DOCK: AppId[] = ['contacts', 'messages', 'shop', 'camera'];
 
 export function Phone() {
   const app = useStore((s) => s.phone), t = useNow(1000), g = gameTime(t);
@@ -32,9 +37,9 @@ export function Phone() {
         <div className={`display ${app === 'home' ? 'wall' : ''}`}>
           <div className="status"><span>{two(g.hour)}:{two(g.minute)}</span><i className="cam" /><span className="signal"><i /><i /><i /><i /></span></div>
           {app === 'home' && <Wallpaper season={g.season} night={g.hour >= 20 || g.hour < 6} />}
-          {app === 'home' ? <Home /> : <><h2 className="apptitle" style={{ background: meta![3] }}><Icon n={meta![1]} />{meta![2]}</h2><div className="app" key={app}>{app === 'map' ? <MapApp /> : app === 'tasks' ? <Tasks /> : app === 'calendar' ? <Calendar /> : app === 'album' ? <Album /> : app === 'contacts' ? <Contacts /> : app === 'messages' ? <Messages /> : app === 'market' ? <MarketApp /> : app === 'trophies' ? <TrophyApp /> : app === 'fest' ? <FestApp /> : app === 'estate' ? <EstateApp /> : app === 'curios' ? <CuriosApp /> : app === 'gnomes' ? <GnomeBook /> : <Profile />}</div></>}
+          {app === 'home' ? <Home /> : <><header className="apptitle" style={{ background: meta![3] }}><button type="button" aria-label="Zum Startbildschirm" onClick={() => { sfx('phone'); set({ phone: 'home' }); }}><Icon n="back" /></button><h2>{meta![2]}</h2><Icon n={meta![1]} /></header><div className="app" key={app}>{app === 'shop' ? <VersandApp /> : app === 'spirits' ? <SpiritBook /> : app === 'map' ? <MapApp /> : app === 'tasks' ? <Tasks /> : app === 'calendar' ? <Calendar /> : app === 'album' ? <Album /> : app === 'contacts' ? <Contacts /> : app === 'messages' ? <Messages /> : app === 'market' ? <MarketApp /> : app === 'trophies' ? <TrophyApp /> : app === 'fest' ? <FestApp /> : app === 'estate' ? <EstateApp /> : app === 'curios' ? <CuriosApp /> : app === 'gnomes' ? <GnomeBook /> : <Profile />}</div></>}
+          <button type="button" className="homebtn" aria-label={app === 'home' ? 'Smartphone einstecken' : 'Zum Startbildschirm'} onClick={() => { sfx('phone'); set({ phone: app === 'home' ? null : 'home' }); }}><i /></button>
         </div>
-        <button type="button" className="homebtn" aria-label={app === 'home' ? 'Smartphone einstecken' : 'Zum Startbildschirm'} onClick={() => { sfx('phone'); set({ phone: app === 'home' ? null : 'home' }); }} />
       </section>
     </div>
   );
@@ -61,25 +66,31 @@ function Wallpaper({ season, night }: { season: Season; night: boolean }) {
 }
 function Home() {
   const t = useNow(1000), g = gameTime(t), w = weatherOf(g.dayIndex), st = useStore((s) => s.state!), open = activeQuests(st.player, t).filter((q) => q.done && !q.claimed), feast = open.filter((q) => q.kind === 'fest').length, ready = open.length - feast, cups = readyTrophies(st), unread = useUnread(), asks = useAsks(), calls = useGroupAsks(), offers = useOffers(), badge = (id: AppId) => (id === 'tasks' ? ready : id === 'fest' ? feast : id === 'trophies' ? cups : id === 'messages' ? unread : id === 'contacts' ? asks + calls : id === 'market' ? offers : 0);
+  const e = nextFeast(t), days = e.day - g.dayIndex, parcels = st.player.life.orders, here = arrived(parcels, t).length, count = (id: AppId) => (id === 'shop' ? here : badge(id));
+  const tile = ([id, icon, name, bg]: (typeof APPS)[number]) => <button key={id} type="button" onClick={() => { sfx('phone'); if (id === 'messages') showMessages(); else set({ phone: id }); }}><i style={{ background: bg }}><Icon n={icon} s={48} />{count(id) > 0 && <u className="badge">{count(id)}</u>}</i><span>{name}</span></button>;
   return (
     <div className="home">
-      <div className="bigclock"><b>{two(g.hour)}:{two(g.minute)}</b><span>{g.day}. {SEASON_NAMES[g.season]}</span><span className="wx"><Icon n={w} />{WEATHER_NAMES[w]}</span></div>
-      <div className="apps">{APPS.filter(([id]) => id !== 'curios' && id !== 'gnomes').map(([id, icon, name, bg]) => <button key={id} type="button" onClick={() => { sfx('phone'); if (id === 'messages') showMessages(); else set({ phone: id }); }}><i style={{ background: bg }}><Icon n={icon} s={48} />{badge(id) > 0 && <u className="badge">{badge(id)}</u>}</i><span>{name}</span></button>)}</div>
+      <div className="widgets">
+        <button type="button" className="widget time" onClick={() => { sfx('phone'); set({ phone: 'calendar' }); }}><span><b>{two(g.hour)}:{two(g.minute)}</b><small>{g.day}. {SEASON_NAMES[g.season]}</small></span><span className="wx"><Icon n={w} s={48} /><small>{WEATHER_NAMES[w]}</small></span></button>
+        <button type="button" className="widget" onClick={() => { sfx('phone'); set({ phone: 'fest' }); }}><Icon n="feast" s={48} /><span><b>{e.def.name}</b><small>{t >= e.start ? `Jetzt, ${AREAS[e.def.area].name}` : `${days === 0 ? 'Heute' : days === 1 ? 'Morgen' : `In ${days} Tagen`}, ${feastHours(e.def)}`}</small></span></button>
+        {parcels.length > 0 && <button type="button" className="widget" onClick={() => { sfx('phone'); set({ phone: 'shop' }); }}><Icon n="parcel" s={48} /><span><b>{here ? 'Dein Paket ist da' : 'Paket unterwegs'}</b><small>{here ? 'Es steht vor deiner Haustür' : `Noch ${duration(Math.min(...parcels.map((o) => o.at)) - t)}`}</small></span></button>}
+      </div>
+      <div className="apps">{APPS.filter(([id]) => !DOCK.includes(id)).map(tile)}</div>
+      <div className="apps dock">{APPS.filter(([id]) => DOCK.includes(id)).map(tile)}</div>
     </div>
   );
 }
 function MapApp() {
   const visit = useStore((s) => s.visit), host = visit && !visit.house ? visit : null, my = useStore((s) => s.state!.player.id), [pals, setPals] = useState<FriendSpot[]>([]);
   useEffect(() => { const load = () => void peek('social:where').then((r) => { if (r) setPals(r); }); load(); const i = setInterval(load, 3000); return () => clearInterval(i); }, []);
-  const here = useStore((s) => s.area), [area, setArea] = useState<Exclude<Area, 'house'>>(here === 'house' ? 'farm' : here), bonds = useStore((s) => s.state!.bonds), tab = (a: Exclude<Area, 'house'>, l: string) => <button key={a} type="button" className={area === a ? 'on' : ''} onClick={() => { sfx('click'); setArea(a); }}>{l}</button>;
+  const here = useStore((s) => s.area), [area, setArea] = useState<Exclude<Area, 'house' | 'mine'>>(here === 'house' ? 'farm' : here === 'mine' ? 'quarry' : here), bonds = useStore((s) => s.state!.bonds), tab = (a: Exclude<Area, 'house' | 'mine'>, l: string) => <button key={a} type="button" className={area === a ? 'on' : ''} onClick={() => { sfx('click'); setArea(a); }}>{l}</button>;
   const farm: [string, string][] = [['#ff7a6a', 'Du'], ['#d4694a', 'Haus'], ['#a63f35', 'Scheune'], ['#f29a8a', 'Hofladen'], ['#a06e48', 'Acker'], ['#f6c945', 'Reif'], ['#c96f9a', 'Hofgebäude'], ['#5fb4d6', 'Teich'], ['#4f8a45', 'Wald']];
   const village: [string, string][] = [['#4f8f86', 'Rathaus'], ['#e08a4a', 'Bäckerei'], ['#5d6478', 'Schmiede'], ['#4f7fb5', 'Poststelle'], ['#a583c8', 'Claras Haus'], ['#8a7a66', 'Fischerhütte'], ['#6fbfa0', 'Tierarztpraxis']], folk = NPC_IDS.filter((n) => met(bonds[n])).map((n): [string, string] => [npcColor(n), NPCS[n].name]);
   const lands: Partial<Record<Area, [string, string][]>> = { forest: [['#ffd76a', 'Hier gibt es etwas'], ['#f0743a', 'Lagerfeuer'], ['#6fa58c', 'Zelt']], lake: [['#ffd76a', 'Hier gibt es etwas'], ['#b98a5c', 'Steg'], ['#c9604a', 'Ruderboot']], orchard: [['#e8485c', 'Kirschen'], ['#ff9a4a', 'Äpfel'], ['#7a58c4', 'Pflaumen'], ['#ffd76a', 'Honig und mehr'], ['#8a5f42', 'Alte Obstpresse']], quarry: [['#ffd76a', 'Stein und Erz'], ['#5a5060', 'Alter Stollen'], ['#8f8a90', 'Felswand']], fair: [['#e8708a', 'Feststand'], ['#f6c945', 'Festplatz'], ['#a8404e', 'Bühne']], beach: [['#ffd76a', 'Muscheln und Treibholz'], ['#3f7f94', 'Kutter „Möwe“'], ['#b98a5c', 'Steg'], ['#5b8bc9', 'Strandkorb']], sea: [['#c9965f', 'Deck'], ['#d9544a', 'Steuerhaus']] };
-  const level = levelOf(useStore((s) => s.state!.player.xp)), need = area === 'farm' ? 1 : AREAS[area].level;
   const spots = pals.filter((f) => (area !== 'farm' ? f.area === area : f.area === 'farm' && f.farm === (host?.id ?? my))), away = pals.filter((f) => !spots.includes(f));
   return <><div className="tabs">{tab('farm', host ? `Farm von ${host.name}` : 'Farm')}{PUBLIC_AREAS.map((a) => tab(a, AREAS[a].name))}{here === 'sea' && tab('sea', AREAS.sea.name)}</div><div className="mapbox"><MiniMap scale={2} area={area} spots={spots} walk={area === here ? () => set({ phone: null }) : undefined} /></div>
     {area !== 'farm' && <p>{AREAS[area].text}</p>}
-    {level < need ? <p className="empty"><Icon n="lock" /> Öffnet sich ab Stufe {need}.</p> : area === here ? <p>Tippe auf die Karte und du läufst hin.</p> : <Btn color="green" onClick={() => { set({ phone: null }); emit('travel', { to: area === 'farm' ? 'home' : area }); }}><Icon n={area === 'farm' ? 'home' : AREAS[area].icon} />{area === 'farm' ? 'Zur Farm reisen' : 'Dorthin reisen'}</Btn>}
+    {area === here ? <p>Tippe auf die Karte und du läufst hin.</p> : <Btn color="green" onClick={() => { set({ phone: null }); emit('travel', { to: area === 'farm' ? 'home' : area }); }}><Icon n={area === 'farm' ? 'home' : AREAS[area].icon} />{area === 'farm' ? 'Zur Farm reisen' : 'Dorthin reisen'}</Btn>}
     <ul className="legend">{[...(area === 'farm' ? farm : lands[area] ?? village), ...folk, ...spots.map((f): [string, string] => [FRIEND, f.name]), [PEER, 'Mitspieler'] as [string, string]].map(([c, l]) => <li key={l}><i style={{ background: c }} />{l}</li>)}</ul>
     {away.length > 0 && <><h3>Freunde unterwegs</h3><ul className="lines">{away.map((f) => <li key={f.id}><b>{f.name}</b><span>{f.area === 'house' ? (f.farm === f.id ? 'Im eigenen Haus' : f.farm === my ? 'In deinem Haus' : 'Zu Besuch in einem Haus') : f.area !== 'farm' ? areaName(f.area) : f.farm === f.id ? 'Auf der eigenen Farm' : f.farm === my ? 'Auf deiner Farm' : 'Zu Besuch auf einer Farm'}</span></li>)}</ul></>}</>;
 }
@@ -94,16 +105,17 @@ function Calendar() {
   const groups = ripe.reduce<{ c: typeof ripe[0]['c']; at: number; n: number }[]>((l, r) => { const e = l.find((x) => x.c === r.c && Math.abs(x.at - r.at) < 60_000); if (e) e.n++; else l.push({ ...r, n: 1 }); return l; }, []);
   const animals = useStore((s) => s.state!.animals), jobs = useStore((s) => s.state!.jobs), farmyard = [...Object.values(animals).map((a) => { const m = moodOf(a, t); return { id: a.id, icon: ANIMALS[a.kind].product as string, text: a.name, at: m.ready ? t : m.readyAt }; }), ...Object.values(jobs).map((j) => ({ id: j.id, icon: recipe(j.recipe).makes as string, text: itemName(recipe(j.recipe).makes), at: j.end as number | null }))].sort((a, b) => (a.at ?? 1e15) - (b.at ?? 1e15));
   const bonds = useStore((s) => s.state!.bonds), known = NPC_IDS.filter((n) => met(bonds[n])), day = (d: number) => { const e = gameTime(dayStart(d)); return `${e.day}. ${SEASON_NAMES[e.season]}`; };
-  let party = g.dayIndex; while (!isPartyDay(party)) party++;
-  const feast = nextFest(t), feastDay = (d: number) => d >= gameTime(feast.start).dayIndex && d <= gameTime(feast.end - 1).dayIndex;
-  const dates = [{ d: Math.max(g.dayIndex, gameTime(feast.start).dayIndex), icon: 'fest', text: `${feast.def.name}, bis zum ${gameTime(feast.end - 1).day}. ${SEASON_NAMES[feast.season]}` }, { d: party, icon: 'village', text: 'Dorfabend am Brunnen, ab 17:30 Uhr' }, ...known.map((n) => ({ d: nextBirthday(n, t), icon: 'gift', text: `Geburtstag von ${NPCS[n].name}` }))].sort((a, b) => a.d - b.d);
+  const season = nextFest(t), feastDay = (d: number) => d >= gameTime(season.start).dayIndex && d <= gameTime(season.end - 1).dayIndex;
+  const dates = [...feastsOf(t).filter((e) => e.end > t).map((e) => ({ d: e.day, icon: 'feast', text: `${e.def.name}, ${feastHours(e.def)}` })), { d: Math.max(g.dayIndex, gameTime(season.start).dayIndex), icon: 'fest', text: `${season.def.name}, bis zum ${gameTime(season.end - 1).day}. ${SEASON_NAMES[season.season]}` }, ...known.map((n) => ({ d: nextBirthday(n, t), icon: 'gift', text: `Geburtstag von ${NPCS[n].name}` }))].sort((a, b) => a.d - b.d);
   return (
     <>
       <h3>{SEASON_NAMES[g.season]}, Jahr {g.year}</h3>
       <div className="days">{Array.from({ length: DAYS_PER_SEASON }, (_, i) => { const d = first + i, near = d >= g.dayIndex && d < g.dayIndex + 4, date = dates.find((e) => e.d === d); return <div key={i} className={`${d === g.dayIndex ? 'today' : d < g.dayIndex ? 'past' : ''} ${feastDay(d) ? 'feast' : ''}`} title={date?.text ?? (near ? WEATHER_NAMES[weatherOf(d)] : undefined)}>{date ? <Icon n={date.icon} alt={date.text} /> : near ? <Icon n={weatherOf(d)} alt={WEATHER_NAMES[weatherOf(d)]} /> : null}<span>{i + 1}</span></div>; })}</div>
       <p>Ein Tag dauert {DAY_MS / 60_000} Minuten. {SEASON_NAMES[next]} beginnt in {duration(dayStart(first + DAYS_PER_SEASON) - t).replace(/\.$/, '')}.</p>
+      <h3>Stadtfeste</h3>
+      <FeastList />
       <h3>Termine</h3>
-      <ul className="lines">{dates.map((e) => <li key={e.text}><Icon n={e.icon} /><b>{e.text}</b><span>{e.d === g.dayIndex ? 'Heute' : day(e.d)}</span></li>)}</ul>
+      <ul className="lines">{dates.filter((e) => e.icon !== 'feast').map((e) => <li key={e.text}><Icon n={e.icon} /><b>{e.text}</b><span>{e.d === g.dayIndex ? 'Heute' : day(e.d)}</span></li>)}</ul>
       <h3>Wetter</h3>
       <ul className="lines">{[0, 1, 2, 3].map((i) => { const d = g.dayIndex + i, w = weatherOf(d); return <li key={i}><Icon n={w} /><b>{i ? `${gameTime(dayStart(d)).day}. ${SEASON_NAMES[seasonOf(d)]}` : 'Heute'}</b><span>{WEATHER_NAMES[w]}{w === 'rain' ? ', gießt alle Felder' : ''}</span></li>; })}</ul>
       <h3>Erntezeiten</h3>
@@ -115,13 +127,12 @@ function Calendar() {
 }
 const STATS: [StatKey, string][] = [['plant', 'Pflanzen gesät'], ['water', 'Felder gegossen'], ['harvest', 'Pflanzen geerntet'], ['sell', 'Waren verkauft'], ['earned', 'Münzen verdient'], ['till', 'Felder angelegt'], ['place', 'Dekorationen aufgestellt'], ['photo', 'Fotos gemacht'], ['meet', 'Leute kennengelernt'], ['gift', 'Geschenke gemacht'], ['favor', 'Aufträge erledigt'], ['help', 'Bei Freunden gegossen'], ['animal', 'Tiere aufgenommen'], ['collect', 'Bei Tieren eingesammelt'], ['craft', 'Waren hergestellt'], ['trade', 'Handel abgeschlossen'], ['gather', 'Gesammelt und abgebaut'], ['fish', 'Fische gefangen'], ['fest', 'Festaufgaben geschafft'], ['play', 'Dinge ausprobiert'], ['furnish', 'Möbel aufgestellt']];
 function Profile() {
-  const p = useStore((s) => s.state!.player), photos = useStore((s) => s.photos), l = levelOf(p.xp), a = xpForLevel(l), b = xpForLevel(l + 1), start = useRef(Date.now()), t = useNow(10_000);
+  const p = useStore((s) => s.state!.player), photos = useStore((s) => s.photos), start = useRef(Date.now()), t = useNow(10_000);
   useEffect(() => { if (!get().photos) void loadPhotos(); }, []);
-  void t;
   const rating = rateFarm(useStore((s) => s.state!)), min = Math.floor((p.playSeconds * 1000 + Date.now() - start.current) / 60_000);
   return (
     <>
-      <div className="me"><div className="platform"><AvatarView avatar={p.avatar} scale={2} /></div><div><h3>{p.name}</h3>{p.life.title && <em className="title">{p.life.title}</em>}<b>Stufe {l}</b><Bar v={p.xp - a} max={b - a} label="Erfahrung" /><small>Noch {num(b - p.xp)} EP bis Stufe {l + 1}</small><Btn onClick={() => set({ phone: null, panel: 'wardrobe' })}>Umziehen</Btn></div></div>
+      <div className="me"><div className="platform"><AvatarView avatar={p.avatar} scale={3} /></div><div><h3>{p.name}</h3>{p.life.title && <em className="title">{p.life.title}</em>}<small>Seit {Math.max(1, dayIndexOf(t) - dayIndexOf(p.createdAt) + 1)} Tagen in Sonnental</small><Btn onClick={() => set({ phone: null, panel: 'wardrobe' })}>Umziehen</Btn></div></div>
       <button type="button" className="rating tap" onClick={() => { sfx('click'); set({ phone: 'estate' }); }}><Stars n={rating.stars} /><b>Farmbewertung: {num(rating.points)} Punkte</b></button>
       <TitlePick />
       <ul className="lines stats">{STATS.map(([k, n]) => <li key={k}><b>{n}</b><span>{num(p.stats[k] ?? 0)}</span></li>)}<li><b>Spielzeit</b><span>{min < 60 ? `${min} Min.` : `${Math.floor(min / 60)} Std. ${min % 60} Min.`}</span></li></ul>

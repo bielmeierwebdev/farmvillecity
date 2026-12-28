@@ -1,4 +1,5 @@
 import { landSize, SIZE, SOUTH_X } from './config';
+import { caveTile } from './cave';
 import { houseTile } from './rooms';
 import { footprint, isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
 import type { Pt } from './path';
@@ -9,7 +10,7 @@ export const PUBLIC_AREAS = ['village', 'forest', 'lake', 'orchard', 'quarry', '
 export type PublicArea = (typeof PUBLIC_AREAS)[number];
 /** Aufs offene Meer kommt man nur mit einer bezahlten Bootsfahrt, siehe boat.ts. */
 export type SharedArea = PublicArea | 'sea';
-export type Area = 'farm' | 'house' | SharedArea;
+export type Area = 'farm' | 'house' | /** Alter Stollen, jeder gräbt für sich */ 'mine' | SharedArea;
 /** Verschiebung des Dorfsees gegenüber dem Farmteich. Beide haben dieselbe Uferform. */
 export const LAKE_DY = 2;
 export const BORDER = 3;
@@ -26,7 +27,7 @@ export const EXITS: Record<Area, Exit[]> = {
   quarry: [{ side: 's', at: 10, to: 'forest' }],
   fair: [{ side: 'n', at: 13, to: 'village' }],
   beach: [{ side: 'w', at: 7, to: 'lake' }],
-  sea: [], house: [],
+  sea: [], house: [], mine: [],
 };
 const upright = (e: Exit) => e.side === 'n' || e.side === 's', low = (e: Exit) => e.side === 'n' || e.side === 'w';
 /** Eckpunkte eines Übergangs: Randkachel, erste Kachel im Inneren und Ankunftspunkt. */
@@ -54,10 +55,12 @@ export const shoreY = (x: number) => 18.7 + wave(x, 1, 0.6) * 1.1 + wave(x, 3, 1
 export const duneY = (x: number) => 10.4 + wave(x, 1, 2.4) * 0.8 + wave(x, 2, 0) * 0.4;
 /** Begehbares Deck des Kutters auf See, Ankunft an Bord und Anleger am Strand. */
 export const DECK = { x: 12, y: 15, w: 7, h: 3 }, ABOARD = { x: 16.5, y: 16.5 }, PIER = { x: 16.5, y: 26.5 };
+/** Vor dem Stolleneingang im Steinbruch */ export const PITHEAD = { x: 14.5, y: 5.5 };
 
 /** `land` ist die Zahl der Farmerweiterungen im Osten, im Haus die Maske der gebauten Zimmer. */
 export function terrainAt(x: number, y: number, area: Area = 'farm', land = 0): Terrain {
   if (area === 'house') return houseTile(x, y, land);
+  if (area === 'mine') return caveTile(x, y, land);
   if (area === 'sea') return x >= DECK.x && y >= DECK.y && x < DECK.x + DECK.w && y < DECK.y + DECK.h ? 'deck' : 'water';
   if (exitAt(x, y, area)) return 'road';
   if (area === 'beach' && y + 0.5 > shoreY(x + 0.5)) return 'water';
@@ -119,11 +122,26 @@ export function connections(occ: Occupancy, o: Pick<FarmObject, 'kind' | 'x' | '
 
 /** Die Kachel vor der Haustür. */
 export function doorOf(objects: Record<string, FarmObject>): Pt { const h = Object.values(objects).find((o) => objectDef(o.kind).use === 'house'); return h ? { x: h.x + 2, y: h.y + 4 } : { x: 13, y: 10 }; }
-/** Neue Farm: nur Haus und Verkaufsstand. Die übrige Ausstattung liegt im Lager, jede Person stellt sie hin, wo sie mag. */
+/** Gehört zum kleinen Teich, mit dem jede Farm beginnt */
+export const isPond = (o: Pick<FarmObject, 'kind' | 'x' | 'y'>) => ['water', 'lily', 'reeds'].includes(o.kind) && (pondAt(o.x, o.y) || pondAt(o.x + POND_WEST, o.y));
+/** Auf neuen Farmen liegt der Teich links vom Weg, weil rechts das Feld ist. */
+const POND_WEST = 16;
+/** Liegt der Teich noch da, wo früher alle Farmen ihn hatten? */
+export const isOldPond = (o: Pick<FarmObject, 'kind' | 'x' | 'y'>) => isPond(o) && !pondAt(o.x + POND_WEST, o.y);
+/** Das große Feld vor dem Haus: Erde zum Freiräumen und Bepflanzen, mit unregelmäßigem Rand. */
+export const FIELD = { x: 16, y: 9, w: 25, h: 20 };
+export const inField = (x: number, y: number) => x >= FIELD.x && y >= FIELD.y && x < FIELD.x + FIELD.w && y < FIELD.y + FIELD.h && !(y === FIELD.y && (x < 19 || (x > 24 && x < 28) || x > 38)) && !(x === FIELD.x && (y < 13 || (y > 17 && y < 20) || y > 27)) && !(y === FIELD.y + 1 && x < 17);
+export const fieldCells = (): Pt[] => { const l: Pt[] = []; for (let x = FIELD.x; x < FIELD.x + FIELD.w; x++) for (let y = FIELD.y; y < FIELD.y + FIELD.h; y++) if (inField(x, y) && terrainAt(x, y) === 'grass') l.push({ x, y }); return l; };
+/** Hier darf die Hacke ran: Wiese oder Ackerboden */
+export const tillable = (occ: Occupancy, x: number, y: number) => { const k = key(x, y), g = occ.ground.get(k); return terrainAt(x, y, 'farm', occ.land) === 'grass' && !occ.has(k) && (!g || g.kind === 'soil_earth'); };
+/** Der Teich, mit dem jede Farm beginnt */
+export const pondStart = () => starterFarm(0).objects.filter(isPond).map((o) => ({ ...o, x: o.x - POND_WEST }));
+/** Neue Farm: nur Haus, Verkaufsstand, der kleine Teich und das große Feld. Die übrige Ausstattung liegt im Lager, jede Person stellt sie hin, wo sie mag. */
 export function newFarm(now: number): ReturnType<typeof starterFarm> {
-  const { objects, inventory } = starterFarm(now), kit: Record<string, number> = { ...inventory }, stays = (k: ObjectKind) => k === 'house' || k === 'stall';
-  for (const { kind } of objects) if (!stays(kind)) kit[`home_${kind}`] = (kit[`home_${kind}`] ?? 0) + 1;
-  return { plots: [], objects: objects.filter((o) => stays(o.kind)), inventory: kit, wild: 1 };
+  const field = fieldCells().map(({ x, y }) => ({ kind: 'soil_earth' as const, x, y, rot: 0 }));
+  const { objects, inventory } = starterFarm(now), kit: Record<string, number> = { ...inventory }, stays = (o: Pick<FarmObject, 'kind' | 'x' | 'y'>) => o.kind === 'house' || o.kind === 'stall' || isPond(o), own = objects.filter((o) => stays(o) && !isPond(o));
+  for (const o of objects) if (!stays(o)) kit[`home_${o.kind}`] = (kit[`home_${o.kind}`] ?? 0) + 1;
+  return { plots: [], objects: [...own, ...pondStart(), ...field], inventory: kit, wild: 1 };
 }
 /** Eingerichtete Farm von früher. Daraus stammt die Ausstattung im Lager neuer Farmen. */
 export function starterFarm(now: number): { plots: Plot[]; objects: Omit<FarmObject, 'id'>[]; inventory: Record<string, number>; /** Schon verwilderte Landstücke, siehe `overgrow` */ wild: number } {

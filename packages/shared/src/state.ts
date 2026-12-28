@@ -11,12 +11,18 @@ import type { Trip } from './boat';
 import { NEW_HOME, type Home } from './rooms';
 import type { CurioId, Played } from './plays';
 import type { Gnomes } from './gnomes';
+import type { SpiritBonds } from './spirits';
+import type { Order } from './orders';
 import type { Love } from './romance';
+import { NEW_MINE, type MineLife } from './mine';
 import { NEW_TOOLS, type Tools } from './tools';
 
 export interface Plot { x: number; y: number; crop: CropId | null; /** wirksame Wachstumszeit bis `at` */ progress: number; at: number; wetUntil: number; /** Ein Sprenger gießt hier jeden Morgen */ spray?: boolean }
-export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Gesuche im Dorf erfüllt oder bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest' | /** Dinge ausprobiert */ 'play' | /** Möbel aufgestellt */ 'furnish' | /** Wildwuchs weggeräumt */ 'clear' | /** Werkzeuge verbessert */ 'tool' | /** Bäume gefällt und Findlinge zerschlagen */ 'chop' | /** Sprenger bauen lassen */ 'spray';
+export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Gesuche im Dorf erfüllt oder bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest' | /** Dinge ausprobiert */ 'play' | /** Möbel aufgestellt */ 'furnish' | /** Wildwuchs weggeräumt */ 'clear' | /** Werkzeuge verbessert */ 'tool' | /** Bäume gefällt und Findlinge zerschlagen */ 'chop' | /** Sprenger bauen lassen */ 'spray' | /** In der Mine abgebaut */ 'dig' | /** Stadtfeste mitgefeiert */ 'feast';
 export type Counters = Partial<Record<StatKey, number>>;
+/** Was man bei einem Fest schon gemacht hat. */
+export interface FeastPart { key: string; got: number[]; /** Zum Tanz aufgefordert */ ask: { npc: NpcId; at: number } | null; danced: NpcId[]; /** Zutat und Sterne */ brought: { item: string; stars: number } | null; fish: number }
+export const NEW_FEAST: FeastPart = { key: '', got: [], ask: null, danced: [], brought: null, fish: 0 };
 /** Langzeitstand: Sammelstellen, Angel, Wochenaufgaben, Erfolge und Feste. */
 export interface Life {
   /** Sammelstelle und wann sie zuletzt geleert wurde */ gathered: Record<string, number>; cast: Cast | null; /** gefangene Arten */ fish: Partial<Record<FishId, number>>; /** Fänge in der laufenden Stunde */ haul: { hour: number; n: number };
@@ -25,25 +31,27 @@ export interface Life {
   /** Zimmer, Tapeten und Böden */ home: Home; /** Fundstücke der Sammlung */ curios: Partial<Record<CurioId, number>>; /** wann eine Stelle zuletzt etwas gebracht hat */ played: Record<string, number>; /** wie oft in der laufenden Stunde */ luck: { hour: number; n: number };
   /** Geschichte: geschaffte Schritte je Kapitel */ story: Record<string, number>; /** geöffnete Briefe */ mail: string[]; /** Spieltag des letzten Korbs aus dem Glashaus */ basket: number; /** Handel mit den Bewohnern am laufenden Spieltag */ stall: { day: number; bought: NpcId[]; filled: NpcId[] };
   /** Gefundene Wichtel und der Spieltag, an dem sie zuletzt geholfen haben (-1: noch nie) */ gnomes: Gnomes;
-  /** Stufe je Werkzeug */ tools: Tools; /** wie viele Landstücke schon verwildert sind */ wild: number; /** in den Gebieten Gehacktes und Aufgesammeltes mit dem Tag */ cut: Record<string, number>;
+  /** Freundschaft mit den geheimnisvollen Wesen */ spirits: SpiritBonds;
+  /** Stufe je Werkzeug */ tools: Tools; /** wie viele Landstücke schon verwildert sind */ wild: number; /** Spieltag, an dem auf der Farm zuletzt etwas nachgewachsen ist (-1: noch nie) */ grown: number; /** Spieltag, an dem die Farm zuletzt ganz neu angelegt wurde */ fresh: number; /** in den Gebieten Gehacktes und Aufgesammeltes mit dem Tag */ cut: Record<string, number>;
+  /** Alter Stollen */ mine: MineLife;
   /** Paar, Verlobung oder Ehe */ love: Love | null;
+  /** Stadtfest, bei dem man zuletzt mitgemacht hat */ feast: FeastPart; /** Bestellungen beim Talversand */ orders: Order[];
   marks: number; fest: { key: string; counts: Counters; claimed: string[]; given: number };
 }
-export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, story: {}, mail: [], basket: -1, stall: { day: -1, bought: [], filled: [] }, gnomes: {}, tools: NEW_TOOLS, wild: 0, cut: {}, love: null, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
+export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, story: {}, mail: [], basket: -1, stall: { day: -1, bought: [], filled: [] }, gnomes: {}, spirits: {}, tools: NEW_TOOLS, wild: 0, grown: -1, fresh: -1, cut: {}, mine: NEW_MINE, love: null, feast: NEW_FEAST, orders: [], marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
 export interface Player {
-  id: string; name: string; avatar: Avatar; coins: number; gems: number; xp: number;
+  id: string; name: string; avatar: Avatar; coins: number; gems: number;
   stats: Counters; claimed: string[]; daily: { day: number; counts: Counters; claimed: string[] };
   playSeconds: number; createdAt: number; /** Ausbaustufen des Lagers */ store: number; life: Life;
 }
 export interface FarmState { player: Player; plots: Record<string, Plot>; objects: Record<string, FarmObject>; inventory: Record<string, number>; animals: Record<string, Animal>; /** Aufträge in den Betrieben */ jobs: Record<string, Job>; /** Beziehungen zu den Bewohnern */ bonds: Bonds; /** Möbel im Haus */ furniture: Record<string, FarmObject> }
 export interface PhotoMeta { id: string; at: number; data: string; /** im Profil für Freunde sichtbar */ shared: boolean }
-export interface Gain { x?: number; y?: number; item?: string; qty?: number; coins?: number; gems?: number; xp?: number; marks?: number; /** Freundschaft: Person und Punkte */ npc?: NpcId; points?: number }
+export interface Gain { x?: number; y?: number; item?: string; qty?: number; coins?: number; gems?: number; marks?: number; /** Freundschaft: Person und Punkte */ npc?: NpcId; points?: number }
 /** Geänderte Teile. `null` bedeutet entfernt. */
 export interface Patch {
   player?: Player; plots?: Record<string, Plot | null>; objects?: Record<string, FarmObject | null>; inventory?: Record<string, number>; bonds?: Bonds; animals?: Record<string, Animal | null>; jobs?: Record<string, Job | null>; furniture?: Record<string, FarmObject | null>;
   /** Rückmeldung für Effekte in der Spielwelt */
   gains?: Gain[];
-  levelUp?: number;
   /** Neues Herz bei jemandem */ heartUp?: { npc: NpcId; hearts: number; reward: Reward };
   /** Botengänge, die gerade ihr Ziel erreicht haben */ arrived?: string[];
   /** Ergebnis beim Einholen der Angel */ caught?: { fish: FishId | null; why: 'ok' | 'early' | 'late' | 'full'; first?: boolean };

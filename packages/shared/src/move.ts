@@ -1,6 +1,7 @@
-import { ABOARD, EXITS, PIER, exitTo, gate, isBlocked, SPAWN, type Area, type Occupancy } from './map';
+import { ABOARD, EXITS, PIER, PITHEAD, exitTo, gate, isBlocked, SPAWN, type Area, type Occupancy } from './map';
 import { objectDef } from './objects';
 import { HOUSE_IN } from './rooms';
+import { mineStart } from './mine';
 import { SEATS } from './house';
 import type { Pt } from './path';
 import type { Move } from './social';
@@ -19,6 +20,8 @@ export function arrival(occ: Occupancy, area: Area, door: Pt | null = null, from
   if (door) return isBlocked(occ, Math.floor(door.x), Math.floor(door.y), area) ? mid(freeNear(occ, area, door.x, door.y), SPAWN) : door;
   if (area === 'house') return isBlocked(occ, Math.floor(HOUSE_IN.x), Math.floor(HOUSE_IN.y), area) ? mid(freeNear(occ, area, HOUSE_IN.x, HOUSE_IN.y), HOUSE_IN) : { ...HOUSE_IN };
   if (area === 'sea') return { ...ABOARD };
+  if (area === 'mine') return mineStart(occ.land);
+  if (area === 'quarry' && from === 'mine') return { ...PITHEAD };
   if (area === 'beach' && from === 'sea') return { ...PIER };
   const { inner, arrive } = gate((from && exitTo(area, from)) ?? EXITS[area][0]);
   return isBlocked(occ, inner.x, inner.y, area) ? mid(freeNear(occ, area, inner.x, inner.y), { x: inner.x + 0.5, y: inner.y + 0.5 }) : arrive;

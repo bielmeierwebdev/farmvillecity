@@ -1,28 +1,28 @@
-import { maxPlots } from './config';
+import { BASE_PLOTS } from './config';
 import type { ItemId } from './goods';
 import { objectDef, type FarmObject, type ObjectKind } from './objects';
 import type { FarmState } from './state';
 
 /** Bauvorhaben: Grundstück nach Osten erweitern und das Haus ausbauen. */
-export interface PlanStep { title: string; text: string; coins: number; level: number; items: Partial<Record<ItemId, number>> }
+export interface PlanStep { title: string; text: string; coins: number; items: Partial<Record<ItemId, number>> }
 export const LAND_PLAN: PlanStep[] = [
-  { title: 'Ostwiese', text: 'Der Wald weicht zurück: 156 Kacheln mehr Platz und 6 weitere Felder.', coins: 500, level: 3, items: { wood: 12 } },
-  { title: 'Hügelweide', text: 'Noch einmal 156 Kacheln und 6 weitere Felder.', coins: 2200, level: 7, items: { wood: 40, stone: 25 } },
-  { title: 'Weites Land', text: 'Bis zum Hügelkamm im Osten, mit 6 weiteren Feldern.', coins: 7000, level: 12, items: { wood: 90, stone: 60 } },
-  { title: 'Südhang', text: 'Jetzt geht es neben der Straße nach Süden: 180 Kacheln und 6 weitere Felder.', coins: 9000, level: 14, items: { wood: 110, stone: 80 } },
-  { title: 'Bachwiesen', text: 'Noch einmal 180 Kacheln, wie gemacht für einen eigenen Bach, und 6 weitere Felder.', coins: 12000, level: 16, items: { wood: 130, stone: 100 } },
-  { title: 'Sonnenaue', text: 'Deine Farm in voller Größe, mit 6 weiteren Feldern.', coins: 16000, level: 18, items: { wood: 150, stone: 120, ore: 20 } },
+  { title: 'Ostwiese', text: 'Der Wald weicht zurück: 156 Kacheln mehr Platz und 12 weitere Felder.', coins: 500, items: { wood: 12 } },
+  { title: 'Hügelweide', text: 'Noch einmal 156 Kacheln und 12 weitere Felder.', coins: 2200, items: { wood: 40, stone: 25 } },
+  { title: 'Weites Land', text: 'Bis zum Hügelkamm im Osten, mit 12 weiteren Feldern.', coins: 7000, items: { wood: 90, stone: 60 } },
+  { title: 'Südhang', text: 'Jetzt geht es neben der Straße nach Süden: deutlich mehr Platz und 12 weitere Felder.', coins: 9000, items: { wood: 110, stone: 80 } },
+  { title: 'Bachwiesen', text: 'Noch mehr Land, wie gemacht für einen eigenen Bach, und 12 weitere Felder.', coins: 12000, items: { wood: 130, stone: 100 } },
+  { title: 'Sonnenaue', text: 'Deine Farm in voller Größe, mit 12 weiteren Feldern.', coins: 16000, items: { wood: 150, stone: 120, ore: 20 } },
 ];
 export const HOUSE_PLAN: PlanStep[] = [
-  { title: 'Haus mit Veranda', text: 'Ein Anbau mit Veranda und 8 weitere Felder.', coins: 1200, level: 5, items: { wood: 30, stone: 20 } },
-  { title: 'Gutshaus', text: 'Ein Turm, zwei Giebel und 8 weitere Felder.', coins: 5000, level: 10, items: { wood: 80, stone: 60, ore: 15 } },
+  { title: 'Haus mit Veranda', text: 'Ein Anbau mit Veranda und 16 weitere Felder.', coins: 1200, items: { wood: 30, stone: 20 } },
+  { title: 'Gutshaus', text: 'Ein Turm, zwei Giebel und 16 weitere Felder.', coins: 5000, items: { wood: 80, stone: 60, ore: 15 } },
 ];
 export const HOUSES: ObjectKind[] = ['house', 'house2', 'house3'];
 export const isHouse = (k: ObjectKind) => HOUSES.includes(k);
 type Objects = Record<string, FarmObject>;
 export const landOf = (o: Objects) => Object.values(o).filter((e) => e.kind === 'marker').length;
 export const houseLevel = (o: Objects) => Math.max(0, ...Object.values(o).map((e) => HOUSES.indexOf(e.kind)));
-export const fieldLimit = (level: number, o: Objects) => maxPlots(level) + landOf(o) * 6 + houseLevel(o) * 8;
+export const fieldLimit = (o: Objects) => BASE_PLOTS + landOf(o) * 12 + houseLevel(o) * 16;
 
 /** Farmbewertung. Zählt nur Sichtbares, damit auch Besuch dasselbe Ergebnis sieht. */
 export interface Rating { points: number; stars: number; next: number | null; parts: [name: string, points: number][] }

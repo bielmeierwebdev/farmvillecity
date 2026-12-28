@@ -1,7 +1,5 @@
-import { AREAS } from './areas';
 import type { Face } from './avatar';
 import { heartsOf, type Bond } from './bonds';
-import { levelOf } from './config';
 import { o, type Option } from './lines';
 import type { SharedArea } from './map';
 import { NPC_IDS, type NpcId } from './npcs';
@@ -131,8 +129,8 @@ export const seenScene = (b: Bond | undefined, id: string) => !!b?.memories[`sce
 
 /** Nächste Szene, für die eure Freundschaft reicht, egal wie spät es ist. */
 export function nextScene(s: FarmState, npc: NpcId): Scene | null {
-  const b = s.bonds[npc], h = heartsOf(b?.points ?? 0), level = levelOf(s.player.xp), pair = s.player.life.love?.npc === npc;
-  return SCENES.find((e) => e.npc === npc && h >= e.hearts && !seenScene(b, e.id) && (e.hearts <= 8 || pair) && AREAS[e.area].level <= level) ?? null;
+  const b = s.bonds[npc], h = heartsOf(b?.points ?? 0), pair = s.player.life.love?.npc === npc;
+  return SCENES.find((e) => e.npc === npc && h >= e.hearts && !seenScene(b, e.id) && (e.hearts <= 8 || pair)) ?? null;
 }
 /** Läuft das Zeitfenster gerade? Wer rechtzeitig begonnen hat, darf zu Ende spielen. */
 const GRACE = DAY_MS / 12;

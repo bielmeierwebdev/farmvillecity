@@ -43,7 +43,7 @@ export const REASONS = [['insult', 'Beleidigung'], ['spam', 'Werbung oder Spam']
 export const ReportSchema = z.object({ id: uuid, reason: z.enum(REASONS.map((r) => r[0]) as [string, ...string[]]) });
 export const SearchSchema = z.string().max(40).transform(tidy).pipe(z.string().min(2, 'Gib mindestens 2 Zeichen ein.').max(16));
 export const IdSchema = uuid;
-export const GotoSchema = z.discriminatedUnion('to', [z.object({ to: z.literal('home'), back: z.boolean().optional(), door: z.boolean().optional() }), z.object({ /** Ohne `id` das eigene Haus */ to: z.literal('house'), id: uuid.optional(), back: z.boolean().optional() }), z.object({ to: z.enum([...PUBLIC_AREAS, 'sea']), back: z.boolean().optional() }), z.object({ to: z.literal('visit'), id: uuid, back: z.boolean().optional(), door: z.boolean().optional() })]);
+export const GotoSchema = z.discriminatedUnion('to', [z.object({ to: z.literal('home'), back: z.boolean().optional(), door: z.boolean().optional() }), z.object({ /** Ohne `id` das eigene Haus */ to: z.literal('house'), id: uuid.optional(), back: z.boolean().optional() }), z.object({ to: z.enum([...PUBLIC_AREAS, 'sea', 'mine']), back: z.boolean().optional() }), z.object({ to: z.literal('visit'), id: uuid, back: z.boolean().optional(), door: z.boolean().optional() })]);
 export type Goto = z.infer<typeof GotoSchema>;
 const coord = z.number().min(0).max(MAP_SIZE);
 export const MoveSchema = z.object({ x: coord, y: coord, dir: z.number().int().min(0).max(7), anim: z.enum(Object.keys(ANIMS) as [AnimName, ...AnimName[]]) });
@@ -53,14 +53,14 @@ export const MoodSchema = z.object({ face: z.enum(FACES.map((f) => f[0]) as [Fac
 export { AvatarSchema };
 
 /** Eine andere Person im selben Gebiet. */
-export interface Peer extends Move { id: string; name: string; avatar: Avatar; level: number }
+export interface Peer extends Move { id: string; name: string; avatar: Avatar }
 export interface Visit { id: string; name: string; objects: Record<string, FarmObject>; plots: Record<string, Plot>; animals: Record<string, Animal>; jobs: Record<string, Job>; /** gesetzt, wenn man drinnen im Haus ist */ house?: HouseView }
 export interface HouseView { furniture: Record<string, FarmObject>; home: Home }
 export interface Entered { area: Area; x: number; y: number; visit: Visit | null; peers: Peer[]; lines: ChatLine[] }
 export interface ChatLine { id: number; channel: 'here' | 'all' | 'group'; from: { id: string; name: string }; text: string; at: number }
 export interface Message { id: string; from: string; to: string; text: string; at: number }
-export type Whereabouts = 'home' | 'visit' | SharedArea;
-export interface Person { id: string; name: string; avatar: Avatar; level: number }
+export type Whereabouts = 'home' | 'visit' | 'mine' | SharedArea;
+export interface Person { id: string; name: string; avatar: Avatar }
 export interface Friend extends Person { online: boolean; /** nur mit Freigabe */ place: Whereabouts | null; seenAt: number; unread: number; lastAt: number; visits: boolean }
 export interface Me { id: string; code: string; email: string | null; visits: Visits; sharePos: boolean }
 export interface Social { me: Me; friends: Friend[]; incoming: Person[]; outgoing: Person[]; blocked: Person[] }

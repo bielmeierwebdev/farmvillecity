@@ -17,15 +17,19 @@ export function layout(area: Area, prefix: string) {
   };
   const row = (kind: ObjectKind, x0: number, x1: number, y0: number, y1 = y0) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(kind, x, y); };
   const all = (l: Spots) => { for (const [k, x, y] of l) put(k, x, y); };
+  /** Wiese mit hohem Gras zum Mähen */
+  const meadow = (x0: number, y0: number, x1: number, y1: number, density = 0.6) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (terrainAt(x, y, area) === 'grass' && hash(x, y, 91) < density) put('tallgrass', x, y); };
+  /** Steine oder Bäume dicht an dicht, aber nie Ecke an Ecke */
+  const grove = (x0: number, y0: number, x1: number, y1: number, density: number, kinds: ObjectKind[]) => scatter(density, 97, kinds, x0, x1, y0, y1);
   /** Streut Bewuchs auf freie Kacheln. Bäume stehen nie Ecke an Ecke, deshalb bleibt überall ein Weg. */
-  const scatter = (density: number, seed: number, kinds: ObjectKind[], from = 3, to = 28) => {
+  function scatter(density: number, seed: number, kinds: ObjectKind[], from = 3, to = 28, top = from, bottom = to) {
     const solid = new Set(used);
-    for (let x = from; x <= to; x++) for (let y = from; y <= to; y++) {
+    for (let x = from; x <= to; x++) for (let y = top; y <= bottom; y++) {
       if (hash(x, y, seed) > density || terrainAt(x, y, area) !== 'grass') continue;
       let free = true;
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const t = terrainAt(x + i, y + j, area); if (solid.has(key(x + i, y + j)) || t === 'water' || t === 'road') free = false; }
       if (free && put(kinds[Math.floor(hash(x, y, seed + 1) * kinds.length)], x, y)) solid.add(key(x, y));
     }
-  };
-  return { out, put, row, all, scatter };
+  }
+  return { out, put, row, all, scatter, meadow, grove };
 }

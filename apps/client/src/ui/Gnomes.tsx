@@ -22,7 +22,7 @@ export function GnomeWindow({ onClose }: { onClose: () => void }) {
     <Window title={g.fresh ? `Gefunden: ${d.name}!` : d.name} icon="gnome" onClose={onClose}>
       <div className="site gnome"><WorldSprite frame={`gnome.${g.id}.stand.1`} size={120} big /></div>
       {g.fresh ? <><p>„{d.hello}“</p><p><b>{d.name} zieht auf deine Farm.</b> {d.skill}, einmal an jedem Spieltag.</p>
-        <p className="reward"><span><Icon n="coin" alt="Münzen" />{GNOME_FIND.coins}</span><span><Icon n="gem" alt="Sonnentaler" />{GNOME_FIND.gems}</span><span><Icon n="xp" alt="Erfahrung" />{GNOME_FIND.xp}</span></p>
+        <p className="reward"><span><Icon n="coin" alt="Münzen" />{GNOME_FIND.coins}</span><span><Icon n="gem" alt="Sonnentaler" />{GNOME_FIND.gems}</span></p>
         {n === GNOME_IDS.length && <p><b>Das waren alle acht!</b> Dafür gibt es noch {GNOME_ALL.coins} Münzen und {GNOME_ALL.gems} Sonnentaler.</p>}
         <div className="row"><Btn color="green" onClick={onClose}>Willkommen, {d.name}!</Btn><Btn onClick={() => { onClose(); set({ phone: 'gnomes' }); }}>Zum Wichtelbuch</Btn></div></>
         : <><p>{d.text}</p><p><b>{d.skill}.</b></p><div className="row"><Ask id={g.id} /><Btn onClick={() => { onClose(); set({ phone: 'gnomes' }); }}>Wichtelbuch</Btn></div></>}

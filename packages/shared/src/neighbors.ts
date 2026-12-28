@@ -21,7 +21,7 @@ const SEEKS: Record<NpcId, [ItemId, number][]> = {
   finn: [['carrot', 1], ['mushroom', 1], ['strawberry', 3], ['wool', 4], ['jam', 4]], emma: [['wheat', 1], ['carrot', 1], ['milk', 3], ['wool', 4], ['tomato', 5]],
 };
 const SLEEPS_IN_WINTER: ItemId[] = ['berry', 'mushroom'];
-export const STALL_MARKUP = 1.6, WISH_BONUS = 1.4, WISH_POINTS = 4, WISH_XP = 6;
+export const STALL_MARKUP = 1.6, WISH_BONUS = 1.4, WISH_POINTS = 4;
 export interface Ware { npc: NpcId; item: ItemId; qty: number; price: number }
 const mix = (day: number, salt: number): NpcId[] => NPC_IDS.map((n, i) => ({ n, r: hash(day, i, salt) })).sort((a, b) => a.r - b.r).map((e) => e.n);
 /** Was die Bewohner an diesem Spieltag verkaufen. Jedes Angebot gibt es je Spielstand einmal. */
@@ -29,11 +29,11 @@ export function stallWares(day: number): Ware[] {
   return mix(day, 31).slice(0, 4).map((npc) => { const l = SELLS[npc], [item, qty] = l[Math.floor(hash(day, NPC_IDS.indexOf(npc), 32) * l.length)]; return { npc, item, qty, price: Math.ceil(itemDef(item).sellPrice * qty * STALL_MARKUP) }; });
 }
 /** Was die Bewohner an diesem Spieltag suchen. Sie fragen nur nach Dingen, die man schon haben kann, und zahlen mehr als der Hofladen. */
-export function wishesOf(day: number, level: number): Ware[] {
+export function wishesOf(day: number, reach: number): Ware[] {
   const winter = seasonOf(day) === 'winter';
   return mix(day, 33).slice(0, 3).map((npc) => {
-    const l = SEEKS[npc].filter(([i, n]) => level >= n && !(winter && SLEEPS_IN_WINTER.includes(i))), [item] = l[Math.floor(hash(day, NPC_IDS.indexOf(npc), 34) * l.length)], each = itemDef(item).sellPrice;
-    const qty = Math.max(1, Math.min(12, Math.round((36 + Math.min(level, 12) * 12) / each))); return { npc, item, qty, price: Math.ceil(each * qty * WISH_BONUS) };
+    const l = SEEKS[npc].filter(([i, n]) => reach >= n && !(winter && SLEEPS_IN_WINTER.includes(i))), [item] = l[Math.floor(hash(day, NPC_IDS.indexOf(npc), 34) * l.length)], each = itemDef(item).sellPrice;
+    const qty = Math.max(1, Math.min(12, Math.round((36 + reach * 12) / each))); return { npc, item, qty, price: Math.ceil(each * qty * WISH_BONUS) };
   });
 }
 

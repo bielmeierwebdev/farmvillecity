@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  CURIO_IDS, GNOME_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_EAST, LAND_PLAN, landOf, levelOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
+  CURIO_IDS, GNOME_IDS, SPIRIT_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_EAST, LAND_PLAN, landOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
   type FarmState, type Fest, type ItemId, type PlanStep, type Rating, type TrophyView,
 } from '@fl/shared';
 import { emit } from '../bus';
@@ -10,9 +10,10 @@ import { atHome, set, toast, useStore } from '../store';
 import { Bar, Btn, Icon, useNow, Window, WorldSprite } from './bits';
 import { duration, num } from './format';
 import { QuestRow } from './Hud';
+import { FeastList } from './Feast';
 
 export const Stars = ({ n, of = 5 }: { n: number; of?: number }) => <span className="stars" role="img" aria-label={`${n} von ${of} Sternen`}>{Array.from({ length: of }, (_, i) => <Icon key={i} n={i < n ? 'star' : 'star_empty'} />)}</span>;
-const Reward = ({ coins, gems, marks, xp }: { coins?: number; gems?: number; marks?: number; xp?: number }) => <span className="reward">{!!coins && <><Icon n="coin" alt="Münzen" />{num(coins)}</>}{!!gems && <><Icon n="gem" alt="Sonnentaler" />{gems}</>}{!!marks && <><Icon n="marks" alt="Festmarken" />{marks}</>}{!!xp && <><Icon n="xp" alt="Erfahrung" />{xp}</>}</span>;
+const Reward = ({ coins, gems, marks }: { coins?: number; gems?: number; marks?: number }) => <span className="reward">{!!coins && <><Icon n="coin" alt="Münzen" />{num(coins)}</>}{!!gems && <><Icon n="gem" alt="Sonnentaler" />{gems}</>}{!!marks && <><Icon n="marks" alt="Festmarken" />{marks}</>}</span>;
 
 // ---------- Erfolge ----------
 export const readyTrophies = (s: FarmState) => trophies(s).filter((t) => t.ready).length;
@@ -29,6 +30,7 @@ export function TrophyApp() {
             {t.goal !== null && <span className="foot"><Reward {...TIER_REWARD[t.got]} />{t.ready && <Btn color="green" disabled={busy} onClick={async () => { setBusy(true); if (await act({ type: 'trophy', trophy: t.def.id })) { sfx('level'); toast(`${t.def.name}: ${TIER_NAMES[t.got]} erreicht!`, { icon: `trophy${t.got + 1}` }); } setBusy(false); }}>Abholen</Btn>}</span>}</div>
         </li>))}</ul>
       <h3>Wichtel</h3><p>{Object.keys(s.player.life.gnomes).length} von {GNOME_IDS.length} gefunden. Irgendwo kichert es …</p><Btn onClick={() => set({ phone: 'gnomes' })}><Icon n="gnome" />Wichtelbuch öffnen</Btn>
+      <h3>Wesen des Tals</h3><p>{Object.keys(s.player.life.spirits).length} von {SPIRIT_IDS.length} getroffen. Manche zeigen sich nur nachts, im Nebel oder tief unter der Erde.</p><Btn onClick={() => set({ phone: 'spirits' })}><Icon n="spirit" />Buch der Wesen</Btn>
       <h3>Fundstücke</h3><p>{Object.keys(s.player.life.curios).length} von {CURIO_IDS.length} entdeckt. Klicke unterwegs auf alles, was dir auffällt.</p><Btn onClick={() => set({ phone: 'curios' })}><Icon n="curios" />Sammlung ansehen</Btn>
       <h3>Fischkunde</h3>
       <ul className="lines">{FISH_IDS.map((f) => { const n = s.player.life.fish[f] ?? 0; return <li key={f} className={n ? '' : 'unknown'}><Icon n={f} /><b>{n ? itemName(f) : 'Unbekannt'}<small>{FISH[f].hint}</small></b><span>{n ? `${n}x` : ''}</span></li>; })}</ul>
@@ -47,10 +49,10 @@ export function RatingBox({ r }: { r: Rating }) {
   return <><div className="rating"><Stars n={r.stars} /><b>{num(r.points)} Punkte</b>{r.next !== null && <small>Noch {num(r.next - r.points)} bis zum nächsten Stern</small>}</div><ul className="lines">{r.parts.map(([n, p]) => <li key={n}><b>{n}</b><span>{num(p)}</span></li>)}</ul></>;
 }
 export function EstateApp() {
-  const s = useStore((e) => e.state!), home = useStore(atHome), land = landOf(s.objects), house = houseLevel(s.objects), level = levelOf(s.player.xp);
+  const s = useStore((e) => e.state!), home = useStore(atHome), land = landOf(s.objects), house = houseLevel(s.objects);
   return (
     <>
-      <p>Felder: {Object.keys(s.plots).length} von {fieldLimit(level, s.objects)}. Holz findest du im Flüsterwald, Stein und Erz im Alten Steinbruch.</p>
+      <p>Felder: {Object.keys(s.plots).length} von {fieldLimit(s.objects)}. Holz findest du im Flüsterwald, Stein und Erz im Alten Steinbruch.</p>
       <h3>Haus</h3><div className="houses">{['house', 'house2', 'house3'].map((h, i) => <span key={h} className={i === house ? 'on' : i > house ? 'later' : ''}><WorldSprite frame={h} size={84} /></span>)}</div>
       <Plan s={s} what="house" step={HOUSE_PLAN[house]} home={home} done="Dein Haus ist voll ausgebaut." />
       <p>Zimmer, Möbel und Tapeten suchst du drinnen aus. Klicke dafür auf dein Haus.</p>
@@ -63,11 +65,11 @@ export function EstateApp() {
 function Plan({ s, what, step, home, done }: { s: FarmState; what: 'land' | 'house'; step?: PlanStep; home: boolean; done: string }) {
   const [busy, setBusy] = useState(false);
   if (!step) return <p className="empty">{done}</p>;
-  const level = levelOf(s.player.xp), needs: [string, string, number, number][] = [['coin', 'Münzen', s.player.coins, step.coins], ...(Object.entries(step.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])], ok = level >= step.level && needs.every(([, , a, b]) => a >= b);
+  const needs: [string, string, number, number][] = [['coin', 'Münzen', s.player.coins, step.coins], ...(Object.entries(step.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])], ok = needs.every(([, , a, b]) => a >= b);
   const build = async () => { setBusy(true); if (await act({ type: 'expand', what })) { sfx('level'); toast(`${step.title} ist fertig!`, { icon: 'build' }); } setBusy(false); };
   return (
     <div className="plan"><b>{step.title}</b><p>{step.text}</p>
-      <ul className="lines">{level < step.level && <li className="lack"><Icon n="lock" /><b>Stufe {step.level}</b><span>Du bist Stufe {level}</span></li>}{needs.map(([i, n, a, b]) => <li key={i} className={a < b ? 'lack' : ''}><Icon n={a < b ? i : 'check'} /><b>{n}</b><span>{num(Math.min(a, b))} von {num(b)}</span></li>)}</ul>
+      <ul className="lines">{needs.map(([i, n, a, b]) => <li key={i} className={a < b ? 'lack' : ''}><Icon n={a < b ? i : 'check'} /><b>{n}</b><span>{num(Math.min(a, b))} von {num(b)}</span></li>)}</ul>
       {home ? <Btn color="green" disabled={!ok || busy} onClick={() => void build()}><Icon n="build" />Bauen</Btn> : <Btn onClick={() => { set({ phone: null }); emit('travel', { to: 'home' }); }}><Icon n="home" />Zum Bauen nach Hause</Btn>}
     </div>
   );
@@ -96,6 +98,7 @@ export function FestApp() {
       <p className="purseline"><Icon n="marks" /><span>Du hast <b>{num(p.life.marks)}</b> Festmarken. Dafür bekommst du beim Dekorieren unter „Feste“ besonderen Schmuck.</span></p>
       {fest ? <><h3>Aufgaben</h3><ul>{tasks.map((q) => <QuestRow key={q.def.id} q={q} />)}</ul><h3>Dorfziel</h3><Goal /><p>Während des Festes liegen in allen Gebieten Fundstücke: {fest.def.find}. Jedes bringt eine Festmarke.</p></> : <p className="empty">Auf der Festwiese wird schon aufgebaut. Mit dem Fest kommen neue Aufgaben, Fundstücke und ein gemeinsames Dorfziel.</p>}
       {!there && <Btn color="green" onClick={() => { set({ phone: null }); emit('travel', { to: 'fair' }); }}><Icon n="fest" />Zur Festwiese</Btn>}
+      <h3>Stadtfeste</h3><p>An vier Tagen je Jahreszeit kommt das ganze Dorf zusammen. Mitmachen bringt Münzen, Festmarken und Freundschaft.</p><FeastList />
     </>
   );
 }

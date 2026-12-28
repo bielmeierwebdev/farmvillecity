@@ -124,7 +124,7 @@ describe('Ausbau', () => {
     const occ = occupancy(t.objects); expect(isBlocked(occ, 34, 12)).toBe(false); expect(isBlocked(occupancy(s.objects), 34, 12)).toBe(true);
     expect(findPath(MAP_SIZE, (x, y) => isBlocked(occ, x, y), () => 1, { x: 13, y: 11 }, [{ x: 33, y: 20 }])).not.toBeNull();
     const m = Object.values(t.objects).find((o) => o.kind === 'marker')!; expect(() => run(t, { type: 'remove', id: m.id })).toThrow(RuleError); expect(() => run(t, { type: 'move', id: m.id, x: 5, y: 26, rot: 0 })).toThrow(RuleError);
-    t = run(run(t, { type: 'expand', what: 'land' }), { type: 'expand', what: 'land' }); expect(terrainAt(46, 10, 'farm', 3)).toBe('grass'); expect(() => run(t, { type: 'expand', what: 'land' })).toThrow('voll ausgebaut');
+    t = run(run(t, { type: 'expand', what: 'land' }), { type: 'expand', what: 'land' }); expect(terrainAt(46, 10, 'farm', 3)).toBe('grass'); expect(() => run(t, { type: 'expand', what: 'land' })).toThrow('Stufe 14');
   });
   it('das Haus wächst in zwei Stufen und bringt Felder', () => {
     const s = fresh(10, { wood: 200, stone: 200, ore: 20 }), a = run(s, { type: 'expand', what: 'house' }), b = run(a, { type: 'expand', what: 'house' });

@@ -170,3 +170,70 @@ export function frame(size: number, rings: [string, string, string][], fill: str
   }
   return s;
 }
+
+// ---------- Gelände: Wasser, Böden und Brücken aus einzelnen Kacheln ----------
+/** Wasser liegt auf einem um eine halbe Kachel versetzten Raster. Jede Kachel mischt vier Nachbarn, so wird jedes Ufer von selbst rund. `mask`: 1 = hinten, 2 = rechts, 4 = vorne, 8 = links. `v` wählt eins von 2 x 2 Mustern, Bild 4 ist Eis. */
+export const RIM = 7;
+export function waterTile(mask: number, v: number, frame: number): Sprite {
+  const s = img(64, 32 + RIM, 32, 0), ice = frame > 3, wet = soft(ice ? '#b9dcec' : '#5fb4d6', 0.15), earth = ramp('#a9794f'), sand = soft('#dcbd8a', 0.3), rk = ramp('#aaa6a6');
+  const c = [1, 2, 4, 8].map((b) => (mask & b ? 1 : 0)), t = (frame / 4) * Math.PI * 2, X = ((v & 1) - (v >> 1)) * 32, Y = ((v & 1) + (v >> 1)) * 16;
+  const uv = (px: number, py: number) => { const sx = (px + 0.5 - 32) / 32, sy = (py + 0.5) / 16; return [(sy + sx) / 2, (sy - sx) / 2]; };
+  const inside = ([a, b]: number[]) => a >= 0 && b >= 0 && a < 1 && b < 1, lap = (a: number, n: number) => mod(a, n);
+  const f = (px: number, py: number) => {
+    const [a, b] = uv(px, py).map((e) => Math.max(0, Math.min(1, e))), base = (c[0] * (1 - a) + c[1] * a) * (1 - b) + (c[3] * (1 - a) + c[2] * a) * b, edge = Math.min(1, 5 * Math.min(a, 1 - a, b, 1 - b) + 0.35);
+    return base + (tileNoise(lap(px, 64), lap(py * 2, 64), 64, 64, 8, 41) - 0.5) * 0.16 * edge + (tileNoise(lap(px, 64), lap(py * 2, 64), 64, 64, 16, 42 + v) - 0.5) * 0.12 * (edge - 0.35);
+  };
+  for (let py = 0; py < s.h; py++) for (let px = 0; px < 64; px++) {
+    const q = uv(px, py), own = inside(q), e = f(px, py);
+    if (own && e <= 0.5) { if (e > 0.37) { const h = hash(px >> 1, py >> 1, 43 + v); set(s, px, py, h > 0.8 ? rk[h > 0.9 ? 5 : 3] : sand[e < 0.4 ? 3 : 4 + (hash(px, py) > 0.8 ? 1 : 0)]); } continue; }
+    const wall = [1, 2, 3, 4, 5, 6].find((k) => inside(uv(px, py - k)) && f(px, py - k) <= 0.5);
+    if (wall && e > 0.5) { set(s, px, py, wall > 5 ? wet[6] : earth[wall === 1 ? 4 : hash(px >> 1, py, v) > 0.6 ? 3 : 2]); continue; }
+    if (!own) continue;
+    const wx = lap(px + X, 128), wy = lap((py + Y) * 2, 128); let l = 4.7 - Math.min(1, (e - 0.5) * 2) * 0.55;
+    if (ice) { const n = Math.abs(tileNoise(wx, wy, 128, 128, 32, 44) - 0.5); l = n < 0.012 ? 6 : 4 + (tileNoise(wx, wy, 128, 128, 64, 45) > 0.55 ? 1 : 0); }
+    else {
+      const n = tileNoise(wx, lap(wy * 2, 256), 128, 256, 32, 46) * 0.7 + tileNoise(wx, lap(wy * 2, 256), 128, 256, 16, 47) * 0.3, d = Math.abs(n - 0.5 + 0.06 * Math.sin(t + tileNoise(wx, wy, 128, 128, 64, 48) * 6.28));
+      if (d < 0.018) l += 1.4; else if (n > 0.68) l += 0.5;
+      if (hash(wx >> 1, wy, frame) > 0.997) l = 6;
+    }
+    set(s, px, py, wet[Math.max(3, Math.min(6, Math.round(l)))]);
+  }
+  return s;
+}
+export type Soil = 'sand' | 'gravel' | 'slab' | 'deck' | 'lawn' | 'water';
+/** Bodenkachel mit Verbindungen wie bei Wegen. `lawn` und `water` sind nur Bilder für Katalog und Vorschau. */
+export function soil(kind: Soil, mask: number): Sprite {
+  const s = img(64, 32, 32, 0), hard = kind === 'slab' || kind === 'deck', c = soft({ sand: '#ecd5a3', gravel: '#c4bdb6', slab: '#c9c2b8', deck: '#c9965f', lawn: '#8fc95a', water: '#5fb4d6' }[kind], 0.3);
+  for (let py = 0; py < 32; py++) for (let px = 0; px < 64; px++) {
+    const sx = (px + 0.5 - 32) / 32, sy = (py + 0.5) / 16, u = (sy + sx) / 2, v = (sy - sx) / 2; if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+    const m = hard ? 0.03 : 0.07 + (noise(px * 0.23, py * 0.4, mask) - 0.5) * 0.12, E = [mask & 8 ? 9 : u - m, mask & 2 ? 9 : 1 - u - m, mask & 1 ? 9 : v - m, mask & 4 ? 9 : 1 - v - m]; let d = Math.min(...E);
+    if (!hard) for (const [a, b] of [[E[0], E[2]], [E[0], E[3]], [E[1], E[2]], [E[1], E[3]]]) if (a < 0.25 && b < 0.25) d = Math.min(d, 0.25 - Math.hypot(0.25 - a, 0.25 - b));
+    if (d < 0) continue;
+    const top = Math.min(E[0], E[2]), h = hash(px, py, 51), n = tileNoise(px, py * 2, 64, 64, 16, 52); let l = 4;
+    if (kind === 'sand') l = d < 0.04 ? 2.8 : h > 0.975 ? 6 : h < 0.02 ? 3 : 4 + (n - 0.5) * 0.9;
+    else if (kind === 'gravel') { const g = hash(px >> 1, py, 53); l = d < 0.04 ? 2.4 : g > 0.82 ? 5.4 : g < 0.2 ? 2.6 : g < 0.34 ? 3 : 4; }
+    else if (kind === 'slab') { const a = u * 2, b = v * 2, fa = a - Math.floor(a), fb = b - Math.floor(b), id = hash(Math.floor(a), Math.floor(b), 54); l = fa < 0.07 || fb < 0.07 ? 2 : fa < 0.14 || fb < 0.14 ? 5.4 : 4 + (id - 0.5) * 0.7 + (h > 0.97 ? -1 : 0); }
+    else if (kind === 'deck') { const b = v * 5, r = Math.floor(b), fb = b - r, seam = Math.abs(u - (r % 2 ? 0.3 : 0.75)) < 0.012; l = fb < 0.16 || seam ? 2 : 4 + (hash(r, 1, 55) - 0.5) * 1.6 + (fb < 0.34 ? 0.7 : 0) + (tileNoise(px, py * 2, 64, 64, 8, 56) > 0.7 ? -0.6 : 0); }
+    else if (kind === 'lawn') l = h > 0.93 ? 6 : h < 0.07 ? 3 : 4 + (n - 0.5) * 1.6; else l = Math.abs(n - 0.5) < 0.05 ? 6 : 4 + (n - 0.5);
+    if (hard && d < 0.03) l = 2; if (top < 0.05 && !hard) l = Math.min(l, 2.8);
+    set(s, px, py, c[Math.round(Math.max(2, Math.min(6, l)))]);
+  }
+  return s;
+}
+/** Holzbrücke. `mask` nennt offene Seiten, an den anderen steht ein Geländer. */
+export function bridge(mask: number): Sprite {
+  const UP = 12, s = img(64, 32 + UP + 8, 32, UP), w = soft('#c9965f', 0.2), dark = ramp('#8f5b3c'), along = (mask & 5 ? 1 : 0) >= (mask & 10 ? 1 : 0) && !((mask & 10) === 10 && (mask & 5) !== 5);
+  const at = (u: number, v: number, z: number) => [Math.round(32 + (u - v) * 32), Math.round(UP + (u + v) * 16 - z)], dot = (u: number, v: number, z: number, c: RGB) => { const [x, y] = at(u, v, z); set(s, Math.min(63, x), y, c); };
+  for (let py = 0; py < 32; py++) for (let px = 0; px < 64; px++) {
+    const sx = (px + 0.5 - 32) / 32, sy = (py + 0.5) / 16, u = (sy + sx) / 2, v = (sy - sx) / 2; if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+    const b = (along ? v : u) * 5, r = Math.floor(b), f = b - r; set(s, px, py + UP, w[Math.round(f < 0.17 ? 2 : 4 + (hash(r, 2, 57) - 0.5) * 1.5 + (f < 0.36 ? 0.8 : 0) + (hash(px >> 2, py, 58) > 0.93 ? -1 : 0))]);
+  }
+  // Balken an den vorderen Kanten, dann Geländer von hinten nach vorne
+  for (let i = 0; i <= 64; i++) { const t = i / 64; for (let z = 1; z < 6; z++) { if (!(mask & 4)) dot(t, 1, -z, dark[z > 4 ? 2 : 4]); if (!(mask & 2)) dot(1, t, -z, dark[z > 4 ? 1 : 3]); } }
+  const rail = (p: (t: number) => [number, number], h: number) => {
+    for (let i = 0; i <= 64; i++) { const [u, v] = p(i / 64); dot(u, v, h, w[6]); dot(u, v, h - 1, w[4]); dot(u, v, h - 2, dark[2]); }
+    for (const t of [0.06, 0.5, 0.94]) for (let z = 0; z <= h + 1; z++) { const [u, v] = p(t), [x, y] = at(u, v, z); for (const k of [-1, 0]) if (x + k >= 0 && x + k < 64) set(s, x + k, y, z > h ? w[6] : dark[k ? 4 : 3]); }
+  };
+  if (!(mask & 1)) rail((t) => [t, 0.02], 9); if (!(mask & 8)) rail((t) => [0.02, t], 9); if (!(mask & 4)) rail((t) => [t, 0.98], 4); if (!(mask & 2)) rail((t) => [0.98, t], 4);
+  return s;
+}

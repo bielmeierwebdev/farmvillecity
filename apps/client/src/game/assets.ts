@@ -5,7 +5,7 @@ export interface Atlas { size: [number, number]; frames: Record<string, [x: numb
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 let atlas: Promise<{ json: Atlas; img: HTMLImageElement; /** Bildblatt, auf dem dieses Bild liegt */ sheet: (frame: string) => HTMLImageElement }> | null = null;
 const read = (n: string) => Promise.all([fetch(`/assets/${n}.json`).then((r) => r.json() as Promise<Atlas>), img(`/assets/${n}.png`)]);
-export const loadAtlas = () => (atlas ??= Promise.all([read('world'), read('house')]).then(([[a, i], [b, j]]) => ({ json: { ...a, frames: { ...b.frames, ...a.frames } }, img: i, sheet: (f) => (a.frames[f] ? i : j) })));
+export const loadAtlas = () => (atlas ??= Promise.all([read('world'), read('house'), read('land')]).then((l) => ({ json: { ...l[0][0], frames: Object.assign({}, ...l.map(([a]) => a.frames)) }, img: l[0][1], sheet: (f) => (l.find(([a]) => a.frames[f]) ?? l[0])[1] })));
 
 const layers = new Map<string, Promise<ImageData>>();
 const layer = (n: string) => {

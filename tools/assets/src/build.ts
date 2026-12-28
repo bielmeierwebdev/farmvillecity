@@ -102,6 +102,16 @@ function houseSheet(): Part {
   for (const f of FLOOR_IDS) for (let i = 0; i < 4; i++) sprites[`floor.${f}.${i}`] = H.floor(f, i);
   return { sprites, meta };
 }
+/** Gelände: Wasserkacheln, Böden, Brücken und Uferpflanzen. */
+function landSheet(): Part {
+  const sprites: Record<string, Sprite> = {}, meta: Meta = {};
+  for (let m = 1; m < 16; m++) for (let v = 0; v < 4; v++) for (let f = 0; f < 5; f++) sprites[`w.${m}.${v}.${f}`] = G.waterTile(m, v, f);
+  for (const k of ['sand', 'gravel', 'slab', 'deck'] as const) for (let i = 0; i < 16; i++) sprites[`soil_${k}.${i}`] = G.soil(k, i);
+  sprites.lawn = G.soil('lawn', 0); sprites.water = G.soil('water', 0);
+  for (let i = 0; i < 16; i++) sprites[`bridge.${i}`] = G.bridge(i);
+  const m = N.lily(false, true); sprites['lily.winter'] = paint(m, render(m, { shadow: false }), 0.12);
+  return { sprites, meta };
+}
 /** Alle Teile laufen in eigenen Prozessen, zusammengesetzt wird hier. */
 async function world(only?: RegExp) {
   const N = only ? 1 : Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))), all: Part = { sprites: {}, meta: {} }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-assets-'));
@@ -147,6 +157,7 @@ const only = a.find((e) => e.startsWith('only:'));
 if (only) await world(new RegExp(only.slice(5)));
 if (!a.length || a.includes('world')) await world();
 if (!a.length || a.includes('house')) pack(houseSheet(), 'house');
+if (!a.length || a.includes('land')) pack(landSheet(), 'land');
 if (!a.length || a.includes('ui')) ui();
 if (!a.length) avatar(0, 1);
 const av = a.find((e) => e.startsWith('avatar:'));

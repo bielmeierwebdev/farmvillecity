@@ -103,9 +103,10 @@ export function reeds(): Model {
   }
   return m;
 }
-export function lily(flower: boolean): Model {
+export function lily(flower: boolean, cold = false): Model {
   const m = new Model(); m.noShadow = true;
-  m.add('#6fae5a', undefined, cut(cyl(0, 0, 0, 0.025, 0.2), rot(box(0.2, 0, 0, 0.16, 0.03, 0.1), 'z', 0.7)), cyl(0.3, -0.12, 0, 0.025, 0.11));
+  m.add(cold ? '#93a58c' : '#6fae5a', undefined, cut(cyl(0, 0, 0, 0.025, 0.2), rot(box(0.2, 0, 0, 0.16, 0.03, 0.1), 'z', 0.7)), cyl(0.3, -0.12, 0, 0.025, 0.11));
+  if (cold) m.add('#f4f8fc', undefined, cyl(-0.04, 0.03, 0.02, 0.03, 0.11), cyl(0.3, -0.12, 0.02, 0.025, 0.06));
   if (flower) { m.add('#f7b3cf', undefined, ...[0, 1, 2, 3, 4].map((i) => ell(Math.cos(i * 1.26) * 0.06, Math.sin(i * 1.26) * 0.06, 0.07, 0.045, 0.045, 0.06))); m.add('#f7d774', undefined, sph(0, 0, 0.12, 0.03)); }
   return m;
 }

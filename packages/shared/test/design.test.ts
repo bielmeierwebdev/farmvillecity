@@ -52,5 +52,5 @@ describe('Umbauen', () => {
     const s = fresh(), f = Object.values(s.objects).find((o) => o.kind === 'fence')!, r = run(s, { stow: [f.id] }).s; expect(stored(r.inventory)).toBe(0); expect(storeRoom(5)).toBeGreaterThan(0);
     const v = mergePatch(r, applyAction(r, { type: 'sellStored', kind: 'fence' }, now, id)); expect(v.player.coins).toBe(1002); expect(() => applyAction(v, { type: 'sellStored', kind: 'fence' }, now, id)).toThrow('nichts');
   });
-  it('das Schema begrenzt die Größe', () => { const add = Array.from({ length: 201 }, () => ({ kind: 'bush', x: 5, y: 5, rot: 0 })); expect(ActionSchema.safeParse({ type: 'design', ...NO_DESIGN, add }).success).toBe(false); expect(ActionSchema.safeParse({ type: 'design', ...NO_DESIGN, add: add.slice(1) }).success).toBe(true); });
+  it('das Schema begrenzt die Größe', () => { const add = Array.from({ length: 401 }, () => ({ kind: 'bush', x: 5, y: 5, rot: 0 })); expect(ActionSchema.safeParse({ type: 'design', ...NO_DESIGN, add }).success).toBe(false); expect(ActionSchema.safeParse({ type: 'design', ...NO_DESIGN, add: add.slice(1) }).success).toBe(true); });
 });

@@ -1,6 +1,6 @@
 import type { Season } from './time';
 
-export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard' | 'home';
+export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard' | 'home' | /** Bodenschicht: Wasser und Beläge, darauf darf etwas stehen */ 'ground' | /** Steht nur im Wasser */ 'wet';
 export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
@@ -51,6 +51,9 @@ export const OBJECTS = {
   dairy: d('Käserei', 'yard', 420, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), jam_kitchen: d('Marmeladenküche', 'yard', 380, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), loom: d('Webstube', 'yard', 560, { w: 3, h: 2, use: 'work', level: 5, max: 1 }),
   path_dirt: d('Erdweg', 'path', 2), path_stone: d('Steinweg', 'path', 5), path_brick: d('Ziegelweg', 'path', 6),
   fence: d('Holzzaun', 'fence', 4), gate: d('Gartentor', 'fence', 15, { solid: false }),
+  // Gelände. `lawn` ist nur der Pinsel, der Wasser und Beläge wieder wegnimmt.
+  lawn: d('Wiese', 'ground', 0, { solid: false }), water: d('Wasser', 'ground', 3), bridge: d('Holzbrücke', 'wet', 12, { solid: false }), lily: d('Seerose', 'wet', 10), reeds: d('Schilf', 'wet', 8),
+  soil_sand: d('Sand', 'ground', 2, { solid: false }), soil_gravel: d('Kies', 'ground', 2, { solid: false }), soil_slab: d('Steinplatten', 'ground', 5, { solid: false }), soil_deck: d('Holzdielen', 'ground', 5, { solid: false }),
   oak: d('Eiche', 'plant', 40), apple: d('Apfelbaum', 'plant', 55), birch: d('Birke', 'plant', 45), pine: d('Tanne', 'plant', 40),
   bush: d('Busch', 'plant', 12), hydrangea: d('Hortensie', 'plant', 25),
   flowers_red: d('Mohnblumen', 'plant', 8, { solid: false }), flowers_yellow: d('Narzissen', 'plant', 8, { solid: false }), flowers_blue: d('Kornblumen', 'plant', 8, { solid: false }),
@@ -83,4 +86,6 @@ export function footprint(kind: ObjectKind, rot: number): [number, number] {
   const o = objectDef(kind);
   return rot % 2 && (o.rots ?? 1) > 1 ? [o.h, o.w] : [o.w, o.h];
 }
+/** Liegt flach auf dem Boden und wird von der hinteren Ecke aus gezeichnet */
+export const isFlat = (k: ObjectKind) => k === 'bridge' || ['path', 'ground'].includes(objectDef(k).category);
 export const isPath = (k: ObjectKind) => objectDef(k).category === 'path';

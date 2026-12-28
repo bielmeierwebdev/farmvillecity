@@ -7,7 +7,7 @@ import { BRINGS, stallWares, WISH_POINTS, WISH_XP, wishesOf } from './neighbors'
 import { basketFor, chapterDone, CHAPTERS, storyOf, storyReady } from './story';
 import { keepMail, lettersFor } from './letters';
 import { VOICES } from './talk';
-import { hash, LAND_STEP, levelOf, MAP_SIZE, SIZE } from './config';
+import { hash, LAND_EAST, landSize, levelOf, MAP_SIZE, SOUTH_X } from './config';
 import { AREAS, GATHER, nodeDef, nodeState, seasonHint } from './areas';
 import { BOAT, TRIP_MS, tripAt } from './boat';
 import { castLine, FISH, LAG, REFLEX } from './fishing';
@@ -20,7 +20,7 @@ import { ANIMAL_IDS, ANIMALS, CARE_MS, checkPrice, FOOD_MS, WELL_MS, HAPPY, HOME
 import { FEED_PRICE, ITEM_IDS, itemDef, stored, storePrice, storeRoom, STORE_MAX, type ItemId } from './goods';
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
-import { canPlace, occupancy, PUBLIC_AREAS, terrainAt } from './map';
+import { canPlace, groundAt, isGround, occupancy, PUBLIC_AREAS, terrainAt } from './map';
 import { type ObjectKind, objectDef, OBJECT_KINDS, type FarmObject } from './objects';
 import { boxKey, canFurnish, comfortOf, homeMask, isFurniture, MAX_FURNITURE, misfits, restXp } from './house';
 import { FLOOR_IDS, FLOORS, lookOf, ROOM_IDS, ROOMS, WALL_IDS, WALLS } from './rooms';
@@ -31,6 +31,7 @@ import { activeQuests } from './quests';
 import { key, mergePatch, type FarmState, type Patch, type Player, type StatKey } from './state';
 import { dayIndexOf, gameTime, realDay, realWeek } from './time';
 
+const LAND = 'Den Boden änderst du mit dem Geländepinsel.';
 const c = z.number().int().min(0).max(MAP_SIZE - 1);
 const xy = { x: c, y: c };
 const rot = z.number().int().min(0).max(3);
@@ -167,7 +168,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
     if (def.marks) player.life = { ...player.life, marks: player.life.marks - def.marks };
     player.coins -= def.price ?? 0; player.gems -= def.gems ?? 0; countStat(player, 'place', 1, now);
   };
-  const outdoors = (kind: ObjectKind, n: number) => { const def = objectDef(kind); need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.'); need(!def.max || n < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`); };
+  const outdoors = (kind: ObjectKind, n: number) => { const def = objectDef(kind); need(kind !== 'lawn', 'Wiese wächst von selbst.'); need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.'); need(!def.max || n < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`); };
   const near = (n: NpcId) => need(canTalk(n, now, s.objects), `${NPCS[n].name} ist gerade nicht zu sprechen.`);
   const finish = (f: FavorDef) => {
     const b = bond(f.npc);
@@ -180,7 +181,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
   switch (a.type) {
     case 'till': {
       const occ = occupancy(s.objects), max = fieldLimit(level, s.objects);
-      need(terrainAt(a.x, a.y, 'farm', occ.land) === 'grass' && !occ.has(key(a.x, a.y)), 'Hier kannst du kein Feld anlegen.');
+      need(terrainAt(a.x, a.y, 'farm', occ.land) === 'grass' && !occ.has(key(a.x, a.y)) && !occ.ground.has(key(a.x, a.y)), 'Hier kannst du kein Feld anlegen.');
       need(!s.plots[key(a.x, a.y)], 'Hier ist schon ein Feld.');
       need(Object.keys(s.plots).length < max, `Du kannst zurzeit höchstens ${max} Felder bewirtschaften. Mehr gibt es mit der nächsten Stufe oder einem Ausbau.`);
       patch.plots[key(a.x, a.y)] = { x: a.x, y: a.y, crop: null, progress: 0, at: now, wetUntil: 0 };
@@ -277,14 +278,14 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
     case 'move': {
       const o = s.objects[a.id];
       need(o, 'Das steht hier nicht mehr.');
-      need(o.kind !== 'marker', 'Der Grenzstein bleibt, wo er ist.');
+      need(o.kind !== 'marker', 'Der Grenzstein bleibt, wo er ist.'); need(!isGround(o.kind), LAND);
       need(canPlace(s, o.kind, a.x, a.y, a.rot, o.id), 'Hier ist kein Platz.');
       patch.objects[o.id] = { ...o, x: a.x, y: a.y, rot: a.rot % (objectDef(o.kind).rots ?? 1) };
       break;
     }
     case 'remove': {
       const o = s.objects[a.id];
-      need(o, 'Das steht hier nicht mehr.');
+      need(o, 'Das steht hier nicht mehr.'); need(!isGround(o.kind), LAND);
       const def = objectDef(o.kind);
       need(def.category !== 'building', 'Gebäude kannst du verschieben, aber nicht abreißen.');
       need(!Object.values(s.animals).some((e) => e.home === o.id), 'Hier wohnen noch Tiere.');
@@ -465,7 +466,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
     }
     case 'cast': {
       need(met(s.bonds.ben), 'Ben leiht dir eine Angel. Lern ihn zuerst im Dorf kennen.');
-      need(terrainAt(a.x, a.y, a.area) === 'water', 'Hier beißt nichts.');
+      need((a.area === 'farm' ? groundAt(occupancy(s.objects), a.x, a.y) : terrainAt(a.x, a.y, a.area)) === 'water', 'Hier beißt nichts.');
       need(a.area !== 'sea' || tripAt(player.life, now), 'Deine Bootsfahrt ist vorbei.');
       need(room() >= 1, FULL);
       player.life = { ...player.life, cast: castLine(a.area, a.x, a.y, now, Math.floor(player.createdAt % 1e6) + (player.stats.fish ?? 0), player.life.haul.hour === hour(now) ? player.life.haul.n : 0) };
@@ -497,7 +498,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       need(player.coins >= plan.coins, 'Dafür reichen deine Münzen nicht.');
       for (const [i, q] of Object.entries(plan.items)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
       player.coins -= plan.coins;
-      if (land) { const nid = newId(); patch.objects[nid] = { id: nid, kind: 'marker', x: SIZE - 3 + LAND_STEP * (done + 1), y: 2, rot: 0 }; }
+      if (land) { const nid = newId(); patch.objects[nid] = { id: nid, kind: 'marker', ...(done < LAND_EAST ? { x: landSize(done + 1).w - 3, y: 2 } : { x: SOUTH_X - 1, y: landSize(done + 1).h - 4 }), rot: 0 }; }
       else { const h = Object.values(s.objects).find((o) => isHouse(o.kind)); need(h, 'Dein Haus steht nicht mehr.'); patch.objects[h.id] = { ...h, kind: HOUSES[done + 1] }; }
       player.xp += xp; patch.gains.push({ xp });
       break;

@@ -6,10 +6,14 @@ export const TILE_H = 32;
 export const TILE_Z = 39.19;
 /** Seitenlänge eines Gebiets in Kacheln. */
 export const SIZE = 32;
-/** So viele Kacheln kommen je Erweiterung im Osten der Farm dazu. */
-export const LAND_STEP = 6, LAND_MAX = 3;
+/** So viele Kacheln kommen je Erweiterung dazu: erst dreimal im Osten, dann dreimal im Süden neben der Straße. */
+export const LAND_STEP = 6, LAND_EAST = 3, LAND_SOUTH = 3;
+/** Ab dieser Spalte reicht das Land im Süden, links davon läuft die Straße ins Dorf. */
+export const SOUTH_X = 17;
 /** Größtes mögliches Gebiet: die voll ausgebaute Farm. */
-export const MAP_SIZE = SIZE + LAND_STEP * LAND_MAX;
+export const MAP_SIZE = SIZE + LAND_STEP * Math.max(LAND_EAST, LAND_SOUTH);
+/** Ausdehnung der Farm in Kacheln samt Waldrand, nach `land` Erweiterungen. */
+export const landSize = (land: number) => ({ w: SIZE + LAND_STEP * Math.min(land, LAND_EAST), h: SIZE + LAND_STEP * Math.max(0, land - LAND_EAST) });
 export const MAX_PHOTOS = 24;
 export const MAX_PHOTO_CHARS = 400_000;
 

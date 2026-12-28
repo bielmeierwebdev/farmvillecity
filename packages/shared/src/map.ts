@@ -1,4 +1,4 @@
-import { LAND_STEP, SIZE } from './config';
+import { landSize, SIZE, SOUTH_X } from './config';
 import { houseTile } from './rooms';
 import { footprint, isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
 import type { Pt } from './path';
@@ -61,46 +61,58 @@ export function terrainAt(x: number, y: number, area: Area = 'farm', land = 0): 
   if (area === 'sea') return x >= DECK.x && y >= DECK.y && x < DECK.x + DECK.w && y < DECK.y + DECK.h ? 'deck' : 'water';
   if (exitAt(x, y, area)) return 'road';
   if (area === 'beach' && y + 0.5 > shoreY(x + 0.5)) return 'water';
-  if (x < BORDER || y < BORDER || x >= SIZE - BORDER + (area === 'farm' ? land * LAND_STEP : 0) || y >= SIZE - BORDER) return 'forest';
+  if (area === 'farm') { const { w, h } = landSize(land); return x < BORDER || y < BORDER || x >= w - BORDER || y >= (x < SOUTH_X ? SIZE : h) - BORDER ? 'forest' : 'grass'; }
+  if (x < BORDER || y < BORDER || x >= SIZE - BORDER || y >= SIZE - BORDER) return 'forest';
   if (area === 'beach') return y + 0.5 > duneY(x + 0.5) ? 'sand' : 'grass';
   if (area === 'lake') return BIG_LAKE.some(([a, b, c, d]) => ell(x, y, a, b, c, d)) ? 'water' : 'grass';
-  if (area !== 'farm' && area !== 'village') return 'grass';
-  if (area === 'village') y -= LAKE_DY;
-  return ell(x, y, 24.5, 21, 3.1, 3.3) || ell(x, y, 22.6, 23.5, 2.7, 2.2) ? 'water' : 'grass';
+  return area === 'village' && pondAt(x, y - LAKE_DY) ? 'water' : 'grass';
 }
+/** Form des Dorfteichs. So sieht am Anfang auch der Farmteich aus, dort liegt er aber als Kacheln und lässt sich umbauen. */
+const pondAt = (x: number, y: number) => ell(x, y, 24.5, 21, 3.1, 3.3) || ell(x, y, 22.6, 23.5, 2.7, 2.2);
+/** Was auf einer neuen Farm im Teich wächst */
+const POND_PLANTS = [['lily', 23, 20], ['lily', 25, 21], ['lily', 22, 23], ['lily', 24, 19], ['reeds', 21, 21], ['reeds', 26, 19], ['reeds', 23, 18], ['reeds', 20, 24], ['reeds', 27, 21]] as const;
 
 /** Welche Kachel gehört zu welchem Objekt? Grenzsteine zählen als Landerweiterung. */
-export class Occupancy extends Map<string, FarmObject> { land = 0; }
+export class Occupancy extends Map<string, FarmObject> { land = 0; /** Wasser und Beläge unter den Dingen */ ground = new Map<string, FarmObject>(); }
+export const isGround = (k: ObjectKind) => objectDef(k).category === 'ground';
+/** Boden einer Kachel samt selbst angelegtem Wasser. */
+export const groundAt = (occ: Occupancy, x: number, y: number, area: Area = 'farm'): Terrain => (area === 'farm' && occ.ground.get(key(x, y))?.kind === 'water' ? 'water' : terrainAt(x, y, area, occ.land));
 export function occupancy(objects: Record<string, FarmObject>): Occupancy {
   const m = new Occupancy();
   for (const o of Object.values(objects)) {
     if (o.kind === 'marker') m.land++;
-    const [w, h] = footprint(o.kind, o.rot);
-    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) m.set(key(o.x + i, o.y + j), o);
+    put(m, o);
   }
   return m;
 }
+export function put(occ: Occupancy, o: FarmObject) { const [w, h] = footprint(o.kind, o.rot), m = isGround(o.kind) ? occ.ground : occ; for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) m.set(key(o.x + i, o.y + j), o); }
 export function isBlocked(occ: Occupancy, x: number, y: number, area: Area = 'farm'): boolean {
-  const o = occ.get(key(x, y)), t = terrainAt(x, y, area, occ.land);
-  if (o?.kind === 'jetty') return false;
+  const o = occ.get(key(x, y)), t = groundAt(occ, x, y, area);
+  if (o?.kind === 'jetty' || o?.kind === 'bridge') return false;
   if (t === 'water' || t === 'forest') return true;
   return !!o && objectDef(o.kind).solid;
 }
-export function canPlace(s: Pick<FarmState, 'objects' | 'plots'>, kind: ObjectKind, x: number, y: number, rot: number, ignoreId?: string): boolean {
-  const occ = occupancy(s.objects);
-  const [w, h] = footprint(kind, rot);
+/** Ist der Platz frei? Beläge gehen auch unter Dingen durch, Wasser braucht leere Kacheln, und was ins Wasser gehört, steht nur dort. */
+export function fits(occ: Occupancy, plots: Record<string, Plot>, o: Pick<FarmObject, 'kind' | 'x' | 'y' | 'rot'>): boolean {
+  const [w, h] = footprint(o.kind, o.rot), c = objectDef(o.kind).category; if (o.kind === 'lawn') return false;
   for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
-    const k = key(x + i, y + j), o = occ.get(k);
-    if (terrainAt(x + i, y + j, 'farm', occ.land) !== 'grass' || s.plots[k] || (o && o.id !== ignoreId)) return false;
+    const x = o.x + i, y = o.y + j, k = key(x, y), under = occ.ground.get(k);
+    if (terrainAt(x, y, 'farm', occ.land) !== 'grass' || plots[k]) return false;
+    if (c === 'ground' ? !!under || (o.kind === 'water' && occ.has(k)) : occ.has(k) || (under?.kind === 'water') !== (c === 'wet')) return false;
   }
   return true;
+}
+export function canPlace(s: Pick<FarmState, 'objects' | 'plots'>, kind: ObjectKind, x: number, y: number, rot: number, ignoreId?: string): boolean {
+  return fits(occupancy(ignoreId ? Object.fromEntries(Object.entries(s.objects).filter(([id]) => id !== ignoreId)) : s.objects), s.plots, { kind, x, y, rot });
 }
 /** Verbindungen zu Nachbarn: 1 = -y, 2 = +x, 4 = +y, 8 = -x */
 export function connections(occ: Occupancy, o: Pick<FarmObject, 'kind' | 'x' | 'y'>): number {
   const same = (dx: number, dy: number) => {
-    const n = occ.get(key(o.x + dx, o.y + dy));
+    const k = key(o.x + dx, o.y + dy), n = (isGround(o.kind) ? occ.ground : occ).get(k);
+    // Eine Brücke ist zu anderen Brücken und zum Ufer hin offen
+    if (o.kind === 'bridge') return n?.kind === 'bridge' || occ.ground.get(k)?.kind !== 'water';
     if (!n) return false;
-    return isPath(o.kind) ? n.kind === o.kind : objectDef(n.kind).category === 'fence';
+    return isPath(o.kind) || isGround(o.kind) ? n.kind === o.kind : objectDef(n.kind).category === 'fence';
   };
   return (same(0, -1) ? 1 : 0) | (same(1, 0) ? 2 : 0) | (same(0, 1) ? 4 : 0) | (same(-1, 0) ? 8 : 0);
 }
@@ -117,6 +129,8 @@ export function starterFarm(now: number): { plots: Plot[]; objects: Omit<FarmObj
     for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) used.add(key(x + i, y + j));
     objects.push({ kind, x, y, rot });
   };
+  for (let x = 19; x < 29; x++) for (let y = 17; y < 27; y++) if (pondAt(x, y)) { used.add(key(x, y)); objects.push({ kind: 'water', x, y, rot: 0 }); }
+  for (const [kind, x, y] of POND_PLANTS) objects.push({ kind, x, y, rot: 0 });
   put('house', 11, 6); put('barn', 19, 5); put('stall', 5, 11);
   // Wege: Haustür -> Feld -> Einfahrt, mit Abzweigen zu Scheune und Hofladen
   for (let y = 10; y <= 28; y++) put('path_dirt', 13, y);

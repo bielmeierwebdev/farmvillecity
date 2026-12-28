@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  CURIO_IDS, GNOME_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_PLAN, landOf, levelOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
+  CURIO_IDS, GNOME_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_EAST, LAND_PLAN, landOf, levelOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
   type FarmState, type Fest, type ItemId, type PlanStep, type Rating, type TrophyView,
 } from '@fl/shared';
 import { emit } from '../bus';
@@ -54,8 +54,8 @@ export function EstateApp() {
       <h3>Haus</h3><div className="houses">{['house', 'house2', 'house3'].map((h, i) => <span key={h} className={i === house ? 'on' : i > house ? 'later' : ''}><WorldSprite frame={h} size={84} /></span>)}</div>
       <Plan s={s} what="house" step={HOUSE_PLAN[house]} home={home} done="Dein Haus ist voll ausgebaut." />
       <p>Zimmer, Möbel und Tapeten suchst du drinnen aus. Klicke dafür auf dein Haus.</p>
-      <h3>Grundstück</h3><div className="acres" role="img" aria-label={`${land} von ${LAND_PLAN.length} Erweiterungen`}><i className="on big" />{LAND_PLAN.map((l, i) => <i key={l.title} className={i < land ? 'on' : ''} />)}</div>
-      <Plan s={s} what="land" step={LAND_PLAN[land]} home={home} done="Dir gehört alles bis zum Hügelkamm." />
+      <h3>Grundstück</h3><div className="acres" role="img" aria-label={`${land} von ${LAND_PLAN.length} Erweiterungen`}><i className="on big" />{LAND_PLAN.map((l, i) => <i key={l.title} className={`${i < land ? 'on' : ''} ${i < LAND_EAST ? '' : 'south'}`} />)}</div>
+      <Plan s={s} what="land" step={LAND_PLAN[land]} home={home} done="Dir gehört alles vom Hügelkamm bis hinunter in die Sonnenaue." />
       <h3>Farmbewertung</h3><RatingBox r={rateFarm(s)} />
     </>
   );

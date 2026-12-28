@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import {
   canFurnish, CURIOS, homeMask, HOUSE_EXIT, houseOcc, layerOf, lookOf, planOf, playOf, realDay, roomNear, seatOn, SEAT_REACH, SEATS, type Home, type Played, type PlayFx,
-  activeFavors, seasonHint, ANIMALS, applyAction, ITEM_IDS, isWork, jobsAt, moodOf, recipe, BORDER, favorOf, AREAS, areaName, BIG_LAKE, duneY, SHORE, shoreY, exitAt, EXITS, gate, GATHER, isNode, itemName, LAG as FISH_LAG, LAND_STEP, leaving, MAPS, nodeDef, nodeState, SIZE, festAt, isPlace, levelOf, met, NPC_IDS, npcAt, NPCS, outAgain, PLACES, canPlace, connections, CROPS, findPath, footprint, gameTime, hash, isBlocked, isPath, isRipe, isWet, key, LAKE_DY, MAP_SIZE, objectDef, Occupancy, occupancy, ripeAt, RuleError, SPAWN, stageOf, terrainAt, weatherOf,
-  gnomeDef, type GnomeId, type Hideout, areaCells, designFits, lineCells, MAX_DESIGN, NO_DESIGN, pickArea, planCells, shift,
+  activeFavors, seasonHint, ANIMALS, applyAction, ITEM_IDS, isWork, jobsAt, moodOf, recipe, BORDER, favorOf, AREAS, areaName, BIG_LAKE, duneY, SHORE, shoreY, exitAt, EXITS, gate, GATHER, isNode, itemName, LAG as FISH_LAG, landSize, leaving, MAPS, nodeDef, nodeState, SIZE, festAt, isPlace, levelOf, met, NPC_IDS, npcAt, NPCS, outAgain, PLACES, canPlace, connections, CROPS, findPath, footprint, gameTime, hash, isBlocked, isPath, isRipe, isWet, key, LAKE_DY, MAP_SIZE, objectDef, Occupancy, occupancy, ripeAt, RuleError, SPAWN, stageOf, terrainAt, weatherOf,
+  groundAt, isFlat, isGround, gnomeDef, type GnomeId, type Hideout, areaCells, designFits, lineCells, MAX_DESIGN, NO_DESIGN, pickArea, planCells, shift,
   type Action, type Animal, type Area, type Job as WorkJob, type Entered, type Face, type FarmObject, type Goto, type Move, type Peer, type NpcId, type NpcPose, type FarmState, type Gain, type ObjectKind, type Exit, type Plot, type Pt, type Season, type Weather, BRINGS, CHAPTERS, chapterDone, glassLook, storyOf } from '@fl/shared';
 import { avatarPos, on, peers } from '../bus';
 import { act, enterWorld, help, send, sendMood, sendMove } from '../net/session';
@@ -74,9 +74,9 @@ export class FarmScene extends Phaser.Scene {
   private get objects(): Record<string, FarmObject> { return this.area === 'farm' ? this.farmObjects : this.area === 'house' ? (get().visit?.house?.furniture ?? get().state!.furniture) : MAPS[this.area]; }
   /** Zimmer und Tapeten des Hauses, in dem man gerade steht */ private get rooms(): Home { return get().visit?.house?.home ?? get().state!.player.life.home; }
   private occOf(o: Record<string, FarmObject>) { return this.area === 'house' ? houseOcc(o, homeMask(this.rooms)) : occupancy(o); }
-  /** Auf diesem Bildblatt liegt das Bild */ private sheet(name: string) { return this.indoor.has(name) ? 'house' : 'world'; }
-  private indoor = new Set<string>(); private houseSig = ''; private seatId: string | null = null; private bar = 0; private barAt = 0;
-  /** Breite des Gebiets in Kacheln, mit gekauftem Land */ private get wide() { return this.area === 'house' ? SIZE : SIZE + this.land * LAND_STEP; }
+  /** Auf diesem Bildblatt liegt das Bild */ private sheet(name: string) { return this.sheets.get(name) ?? 'world'; }
+  private sheets = new Map<string, string>(); /** Wasserkacheln der Farm, um eine halbe Kachel versetzt */ private water: { i: Img; n: string }[] = []; private waterSig = ''; private houseSig = ''; private seatId: string | null = null; private bar = 0; private barAt = 0;
+  /** Breite des Gebiets in Kacheln, mit gekauftem Land */ private get wide() { return this.area === 'farm' ? landSize(this.land).w : SIZE; } private get tall() { return this.area === 'farm' ? landSize(this.land).h : SIZE; }
   /** Eigene Farm oder die, auf der man zu Besuch ist */ private get farmObjects() { const v = get().visit; return v && !v.house ? v.objects : get().state!.objects; }
   private get home() { return this.area === 'farm' && atHome(get()); }
   private get plots(): Record<string, Plot> { return this.area === 'farm' ? (get().visit?.plots ?? get().state!.plots) : NO_PLOTS; }
@@ -84,7 +84,7 @@ export class FarmScene extends Phaser.Scene {
   private get works(): Record<string, WorkJob> { return this.area === 'farm' ? (get().visit?.jobs ?? get().state!.jobs) : NO_JOBS; }
   private blocked(x: number, y: number) { return isBlocked(this.occ, x, y, this.area); }
   preload() {
-    this.load.image('world', '/assets/world.png'); this.load.json('world', '/assets/world.json'); this.load.image('house', '/assets/house.png'); this.load.json('house', '/assets/house.json');
+    this.load.image('world', '/assets/world.png'); this.load.json('world', '/assets/world.json'); this.load.image('house', '/assets/house.png'); this.load.json('house', '/assets/house.json'); this.load.image('land', '/assets/land.png'); this.load.json('land', '/assets/land.json');
     for (const s of ['spring', 'summer', 'autumn', 'winter']) this.load.image(`grass_${s}`, `/assets/grass_${s}.png`);
     for (let i = 0; i < 4; i++) for (const k of ['sea', 'shore']) this.load.image(`${k}_${i}`, `/assets/${k}_${i}.png`);
     for (const i of [...ITEM_IDS, 'coin', 'gem', 'xp', 'marks', 'heart', 'talk', 'favor', 'favor_ready', 'story', 'gnome']) this.load.image(`i_${i}`, `/assets/icons/${i}.png`);
@@ -93,9 +93,11 @@ export class FarmScene extends Phaser.Scene {
     this.atlas = this.cache.json.get('world') as Atlas;
     const t = this.textures.get('world');
     for (const [n, [x, y, w, h]] of Object.entries(this.atlas.frames)) t.add(n, 0, x, y, w, h);
-    const inside = this.cache.json.get('house') as Atlas, ht = this.textures.get('house');
-    for (const [n, [x, y, w, h]] of Object.entries(inside.frames)) { ht.add(n, 0, x, y, w, h); this.indoor.add(n); }
-    this.atlas = { size: this.atlas.size, frames: { ...this.atlas.frames, ...inside.frames }, meta: { ...this.atlas.meta, ...inside.meta } };
+    for (const k of ['house', 'land']) {
+      const more = this.cache.json.get(k) as Atlas, tex = this.textures.get(k);
+      for (const [n, [x, y, w, h]] of Object.entries(more.frames)) { tex.add(n, 0, x, y, w, h); this.sheets.set(n, k); }
+      this.atlas = { size: this.atlas.size, frames: { ...this.atlas.frames, ...more.frames }, meta: { ...this.atlas.meta, ...more.meta } };
+    }
     this.makeTextures();
     this.season = gameTime(now()).season;
     this.occ = occupancy(this.objects); const M = 26, W = (MAP_SIZE + 2 * M) * 64, H = (MAP_SIZE + 2 * M) * 32;
@@ -186,7 +188,9 @@ export class FarmScene extends Phaser.Scene {
     if (PLAIN.has(k)) return `${k}${this.full((o as FarmObject).id) ? '' : '.empty'}`;
     if (isNode(k)) { const id = (o as FarmObject).id, full = this.full(id); return k === 'find' ? `find.${s}` : `${k}.${BY_SEASON.has(k) ? s : cold}${full ? '' : '.empty'}`; }
     if (k === 'rock') return s === 'winter' ? 'rock.winter' : 'rock.spring';
-    if (isPath(k) || k === 'fence') return `${k}.${connections(occ, o)}`;
+    if (k === 'water' || k === 'lawn') return k;
+    if (k === 'lily') return s === 'winter' ? 'lily.winter' : `lily.${hash(o.x, o.y, 5) > 0.5 ? 1 : 0}`;
+    if (isFlat(k) || k === 'fence') return `${k}.${connections(occ, o)}`;
     if (k === 'gate') return connections(occ, o) & 5 ? 'gate.y' : 'gate.x';
     return k === 'bench' ? `bench.${o.rot % 2}` : k;
   }
@@ -216,13 +220,13 @@ export class FarmScene extends Phaser.Scene {
       for (let x = -32; x < 64; x += SEA_TILE) for (let y = area === 'sea' ? -32 : SHORE_END; y < 64; y += SEA_TILE) wave('sea', x, y, SEA_TILE * 32);
       if (area === 'beach') for (let x = -2 * SHORE; x < 4 * SHORE; x += SHORE) wave('shore', x, SHORE_TOP, (SHORE_END - SHORE_TOP) * 32);
     }
-    this.pond.setVisible(lake || area === 'farm' || area === 'village').setPosition(lake ? isoX(16.5, 17.5) : isoX(24, 22 + dy), lake ? isoY(16.5, 17.5) : isoY(24, 22 + dy)); this.paintWater(0);
+    this.pond.setVisible(lake || area === 'village').setPosition(lake ? isoX(16.5, 17.5) : isoX(24, 22 + dy), lake ? isoY(16.5, 17.5) : isoY(24, 22 + dy)); this.paintWater(0);
     if (area === 'sea') return;
-    const R = 12, W = this.wide, lo = -R, seed = { farm: 21, village: 22, forest: 23, lake: 24, quarry: 25, fair: 26, orchard: 27, beach: 28 }[area];
+    const R = 12, W = this.wide, T = this.tall, farm = area === 'farm', wood = (x: number, y: number) => terrainAt(x, y, area, this.land) !== 'grass', lo = -R, seed = { farm: 21, village: 22, forest: 23, lake: 24, quarry: 25, fair: 26, orchard: 27, beach: 28 }[area];
     const woods: ObjectKind[] = { forest: ['pine', 'oak', 'pine', 'oak', 'birch', 'pine', 'bush'], lake: ['birch', 'pine', 'birch', 'oak', 'bush', 'birch'], quarry: ['pine', 'pine', 'rock', 'birch', 'pine', 'rock'], orchard: ['birch', 'oak', 'bush', 'birch', 'hydrangea', 'oak'] }[area as string] as ObjectKind[] ?? ['oak', 'pine', 'birch', 'pine', 'oak', 'apple', 'bush'];
-    for (let x = lo; x < W + R; x++) for (let y = lo; y < SIZE + R; y++) {
-      if ((x >= BORDER && x < W - BORDER && y >= BORDER && y < SIZE - BORDER) || exitAt(x, y, area, 1) || this.occ.has(key(x, y))) continue;
-      const h = hash(x, y, seed), near = (x === W - BORDER && y >= BORDER - 1 && y < SIZE - 2) || (y === SIZE - BORDER && x >= BORDER - 1 && x < W - 2) || /* freier Blick aufs Glashaus */ (area === 'village' && x >= SIZE - BORDER && y > 9 && y < 18), px = x + 0.3 + hash(x, y, 1) * 0.4, py = y + 0.3 + hash(x, y, 2) * 0.4;
+    for (let x = lo; x < W + R; x++) for (let y = lo; y < T + R; y++) {
+      if ((farm ? !wood(x, y) : x >= BORDER && x < W - BORDER && y >= BORDER && y < SIZE - BORDER) || exitAt(x, y, area, 1) || this.occ.has(key(x, y))) continue;
+      const h = hash(x, y, seed), near = farm ? !wood(x - 1, y) || !wood(x, y - 1) || !wood(x - 1, y - 1) : (x === W - BORDER && y >= BORDER - 1 && y < SIZE - 2) || (y === SIZE - BORDER && x >= BORDER - 1 && x < W - 2) || /* freier Blick aufs Glashaus */ (area === 'village' && x >= SIZE - BORDER && y > 9 && y < 18), px = x + 0.3 + hash(x, y, 1) * 0.4, py = y + 0.3 + hash(x, y, 2) * 0.4;
       const sand = area === 'beach' && py > duneY(px) - 0.5;
       if (h > (sand ? 0.3 : near ? 0.75 : 0.5) || (area === 'beach' && py > shoreY(px) - 1.2)) continue;
       const kinds: ObjectKind[] = sand ? ['palm', 'palm', 'rock', 'palm', 'bush'] : near ? ['bush', 'bush', 'hydrangea', 'flowers_yellow', 'rock'] : woods;
@@ -235,7 +239,7 @@ export class FarmScene extends Phaser.Scene {
       BIG_LAKE.forEach(([cx, cy, rx, ry], k) => { for (let i = 0; i < 22; i++) { const a = i * 0.2856 + hash(i, k, 4) * 0.2, x = cx + Math.cos(a) * rx * 0.97, y = cy + Math.sin(a) * ry * 0.97, [ox, oy, px, py] = BIG_LAKE[1 - k]; if (hash(i, k, 5) > 0.62 || ((x - ox) / px) ** 2 + ((y - oy) / py) ** 2 < 1.1 || (Math.abs(y - 17.5) < 1.6 && x < 15) || (Math.abs(x - 18.5) < 1.6 && y < 12)) continue; still(this.sprite('reeds', isoX(x, y), isoY(x, y)).setDepth(x + y)); } });
       if (this.season !== 'winter') for (const [x, y, n] of [[20.5, 11.5, 'lily.1'], [22, 12.6, 'lily.0'], [23.6, 19.5, 'lily.1'], [10.8, 22.6, 'lily.0'], [12.2, 23.8, 'lily.1'], [14.2, 12.4, 'lily.0'], [19.6, 21.4, 'lily.1']] as const) still(this.sprite(n, isoX(x, y), isoY(x, y)).setDepth(DEPTH.pond + 1));
     }
-    if (area !== 'farm' && area !== 'village') return;
+    if (area !== 'village') return;
     if (this.season !== 'winter') for (const [x, y, n] of [[23.2, 20.4, 'lily.1'], [25.6, 21.9, 'lily.0'], [22.1, 23.9, 'lily.1'], [24.8, 19.2, 'lily.0']] as const) still(this.sprite(n, isoX(x, y + dy), isoY(x, y + dy)).setDepth(DEPTH.pond + 1));
     for (const [x, y] of [[21.0, 21.2], [26.9, 19.2], [23.4, 17.75], [20.2, 24.6], [27.3, 22.6]]) still(this.sprite('reeds', isoX(x, y + dy), isoY(x, y + dy)).setDepth(x + y + dy));
   }
@@ -260,7 +264,18 @@ export class FarmScene extends Phaser.Scene {
   }
   private roomSig() { const h = this.rooms; return JSON.stringify([h.rooms, h.look]); }
 
-  private paintWater(f: number) { for (const w of this.waves) w.i.setTexture(`${w.kind}_${f % 4}`); this.reframe(this.pond, `${this.area === 'lake' ? 'lake' : 'pond'}.${this.season === 'winter' ? 'ice' : f % 4}`); }
+  private paintWater(f: number) { for (const w of this.waves) w.i.setTexture(`${w.kind}_${f % 4}`); this.reframe(this.pond, `${this.area === 'lake' ? 'lake' : 'pond'}.${this.season === 'winter' ? 'ice' : f % 4}`); for (const w of this.water) this.reframe(w.i, `${w.n}.${this.season === 'winter' ? 4 : f % 4}`); }
+  /** Setzt das Wasser der Farm neu, sobald sich seine Form ändert. */
+  private fillWater() {
+    const wet = new Set<string>(); if (this.area === 'farm') for (const [k, o] of this.occ.ground) if (o.kind === 'water') wet.add(k);
+    const sig = [...wet].sort().join(' '); if (sig === this.waterSig) return; this.waterSig = sig; this.water.forEach((w) => w.i.destroy()); this.water = [];
+    const spots = new Set<string>(); for (const k of wet) { const [x, y] = k.split(',').map(Number); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) spots.add(key(x + a, y + b)); }
+    for (const k of spots) {
+      const [x, y] = k.split(',').map(Number), on = (a: number, b: number, bit: number) => (wet.has(key(x + a, y + b)) ? bit : 0), n = `w.${on(-1, -1, 1) | on(0, -1, 2) | on(0, 0, 4) | on(-1, 0, 8)}.${(x & 1) + (y & 1) * 2}`;
+      // Hintere Kacheln liegen oben, damit ihre Uferkante sichtbar bleibt
+      this.water.push({ n, i: this.sprite(`${n}.${this.season === 'winter' ? 4 : 0}`, isoX(x - 0.5, y - 0.5), isoY(x - 0.5, y - 0.5)).setDepth(DEPTH.pond - (x + y) / 1000) });
+    }
+  }
 
   // ---------- Zustand -> Bild ----------
   private sync(all = false) {
@@ -282,22 +297,25 @@ export class FarmScene extends Phaser.Scene {
   private syncObjects(objects: Record<string, FarmObject>) {
     this.occ = this.occOf(objects);
     if (this.occ.land !== this.land) { this.buildForest(); this.drawGrid(); }
+    this.fillWater();
     const kill = (v: View) => [...v.imgs, ...v.glows, ...(v.shadow ? [v.shadow] : []), ...(v.mark ? [v.mark] : [])].forEach((i) => i.destroy());
     for (const [id, v] of this.views) if (!objects[id]) { kill(v); this.views.delete(id); }
     for (const o of Object.values(objects)) {
+      if (o.kind === 'water') continue;
       const name = this.frameOf(o), hidden = o.kind === 'find' && !this.full(o.id), sig = `${name}:${o.x}:${o.y}:${hidden}`, old = this.views.get(o.id);
       if (old?.sig === sig) { old.obj = o; continue; }
       if (old) kill(old);
       const [w, h] = footprint(o.kind, o.rot), sx = isoX(o.x + w / 2, o.y + h / 2), sy = isoY(o.x + w / 2, o.y + h / 2);
       const v: View = { sig, obj: o, imgs: [], glows: [], seed: Math.floor(hash(o.x, o.y) * 100), tall: o.kind !== 'ship' && layerOf(o.kind) === 'floor' && this.atlas.frames[name][5] > 55, markY: sy - this.atlas.frames[name][5] - 2, busy: false };
       if (layerOf(o.kind) !== 'floor') v.imgs = [this.sprite(name, sx, sy).setDepth(layerOf(o.kind) === 'rug' ? DEPTH.soil + 1 : o.x + o.y + 0.02)];
-      else if (isPath(o.kind)) v.imgs = [this.sprite(name, isoX(o.x, o.y), isoY(o.x, o.y)).setDepth(DEPTH.path)];
+      else if (isFlat(o.kind)) v.imgs = [this.sprite(name, isoX(o.x, o.y), isoY(o.x, o.y)).setDepth(o.kind === 'bridge' ? DEPTH.path + (o.x + o.y) / 1000 : isGround(o.kind) ? DEPTH.path - 1 : DEPTH.path)];
       else {
         v.imgs = this.strips(name, o, w, h);
         if (o.on && this.atlas.frames[name.replace('.on0', '.on1')]) { const other = name.replace('.on0', '.on1'); this.strips(other, o, w, h).forEach((i) => i.destroy()); const own = v.imgs.map((i) => i.frame.name); v.flick = [own, own.map((n) => n.replace('.on0', '.on1'))]; }
         if (o.kind === 'mill') { v.sails = this.sprite('sails.0', sx, sy).setDepth(o.x + o.y + 2.05); v.imgs.push(v.sails); }
         if (isWork(o.kind)) v.mark = this.add.image(sx, v.markY, 'i_flour').setOrigin(0.5, 1).setDepth(DEPTH.ui).setVisible(false);
         if (o.kind === 'ship') v.imgs.forEach((i) => i.setDepth(DEPTH.path));
+        if (o.kind === 'lily') v.imgs[0].setDepth(DEPTH.path);
         if (o.kind === 'jetty') v.imgs[0].setDepth(DEPTH.path + 1);
         if (this.atlas.frames[`${name}#s`]) v.shadow = this.sprite(`${name}#s`, sx, sy).setDepth(DEPTH.shadow);
         if (SWAY.has(o.kind) && (this.season !== 'winter' || o.kind === 'pine')) v.sway = name.slice(0, -1);
@@ -701,7 +719,7 @@ export class FarmScene extends Phaser.Scene {
   private wave() { if (this.me.busy) return; this.standUp(); this.path = []; this.jobs = []; if (this.me.dir > 3) this.me.dir = 1; this.feel('laugh', 2000); void this.me.perform('wave', 3); }
 
   // ---------- Angeln ----------
-  private isWater(t: Pt) { return !!WATERS[this.area] && (this.area !== 'farm' || get().tool === 'hand') && terrainAt(t.x, t.y, this.area, this.land) === 'water' && !['jetty', 'cutter', 'ship'].includes(this.occ.get(key(t.x, t.y))?.kind ?? ''); }
+  private isWater(t: Pt) { return !!WATERS[this.area] && (this.area !== 'farm' || get().tool === 'hand') && groundAt(this.occ, t.x, t.y, this.area) === 'water' && !['jetty', 'cutter', 'ship', 'bridge'].includes(this.occ.get(key(t.x, t.y))?.kind ?? ''); }
   /** Sucht die nächste Stelle am Ufer oder Steg und wirft dort aus. */
   private fishAt(t: Pt) {
     if (!met(get().state!.bonds.ben)) { toast('Dafür brauchst du eine Angel. Ben im Dorf leiht dir eine.', { icon: 'fish' }); return; }
@@ -876,8 +894,8 @@ export class FarmScene extends Phaser.Scene {
   private objectAt(wx: number, wy: number, pick: (o: FarmObject) => boolean): FarmObject | null {
     let best: FarmObject | null = null, bd = -1e9;
     for (const v of this.views.values()) {
-      if (!pick(v.obj) || !v.imgs[0].visible) continue;
-      const n = v.sig.split(':')[0], f = this.atlas.frames[n], [w, h] = footprint(v.obj.kind, v.obj.rot), path = isPath(v.obj.kind), layer = layerOf(v.obj.kind), cx = path ? v.obj.x : v.obj.x + w / 2, cy = path ? v.obj.y : v.obj.y + h / 2;
+      if (isGround(v.obj.kind) || !pick(v.obj) || !v.imgs[0].visible) continue;
+      const n = v.sig.split(':')[0], f = this.atlas.frames[n], [w, h] = footprint(v.obj.kind, v.obj.rot), path = isFlat(v.obj.kind), layer = layerOf(v.obj.kind), cx = path ? v.obj.x : v.obj.x + w / 2, cy = path ? v.obj.y : v.obj.y + h / 2;
       const px = Math.floor(wx - isoX(cx, cy) + f[4]), py = Math.floor(wy - isoY(cx, cy) + f[5]), d = path || layer === 'rug' ? -500 : layer === 'wall' ? v.obj.x + v.obj.y + 0.02 : v.obj.x + v.obj.y + (w + h) / 2;
       if (px < 0 || py < 0 || px >= f[2] || py >= f[3] || d < bd || !this.textures.getPixelAlpha(px, py, this.sheet(n), n)) continue;
       best = v.obj; bd = d;
@@ -934,7 +952,7 @@ export class FarmScene extends Phaser.Scene {
   private pinchDist() { const a = this.input.pointer1, b = this.input.pointer2; return Math.hypot(a.x - b.x, a.y - b.y); }
   private zoomBy(d: number) { setSettings({ zoom: Math.max(1, Math.min(4, get().settings.zoom + d)) }); }
   private applyZoom() { const c = this.cameras.main, m = { x: c.midPoint.x, y: c.midPoint.y }; c.setZoom(get().settings.zoom); c.centerOn(m.x, m.y); this.me.setScaleFor(c.zoom); for (const f of this.folk.values()) f.me.setScaleFor(c.zoom); for (const m of this.mates.values()) m.me.setScaleFor(c.zoom); }
-  private clampCam() { const c = this.cameras.main, m = { x: c.scrollX + c.width / 2, y: c.scrollY + c.height / 2 }, t = toTile(m.x, m.y), k = (v: number, max: number) => Math.max(BORDER, Math.min(max - BORDER, v)), x = k(t.x, this.wide), y = k(t.y, SIZE); if (x !== t.x || y !== t.y) c.centerOn(isoX(x, y), isoY(x, y)); }
+  private clampCam() { const c = this.cameras.main, m = { x: c.scrollX + c.width / 2, y: c.scrollY + c.height / 2 }, t = toTile(m.x, m.y), k = (v: number, max: number) => Math.max(BORDER, Math.min(max - BORDER, v)), x = k(t.x, this.wide), y = k(t.y, this.tall); if (x !== t.x || y !== t.y) c.centerOn(isoX(x, y), isoY(x, y)); }
   private tileAt(p: Pt): Pt { const w = this.cameras.main.getWorldPoint(p.x, p.y), t = toTile(w.x, w.y); return { x: Math.floor(t.x), y: Math.floor(t.y) }; }
   /** Werkzeug auf die Kachel vor der Figur anwenden (Tastatur). */
   private useFront() {
@@ -1006,8 +1024,8 @@ export class FarmScene extends Phaser.Scene {
     const s = get(); if (s.tool !== 'deco' || !this.home || s.panel) return {};
     if (s.deco) { const [w, h] = footprint(s.deco.kind, s.deco.rot); return !s.deco.moveId && s.brush !== 'one' && w * h === 1 ? { mode: 'brush' } : {}; }
     if (s.framing) return { mode: 'frame' };
-    const w = this.cameras.main.getWorldPoint(p.x, p.y), o = this.objectAt(w.x, w.y, (e) => e.kind !== 'marker'), under = this.occ.get(key(t.x, t.y));
-    if (s.picked) return s.picked.plots.includes(key(t.x, t.y)) || [o, under].some((e) => e && s.picked!.ids.includes(e.id)) ? { mode: 'carry' } : {};
+    const w = this.cameras.main.getWorldPoint(p.x, p.y), o = this.objectAt(w.x, w.y, (e) => e.kind !== 'marker'), under = this.occ.get(key(t.x, t.y)), soil = this.occ.ground.get(key(t.x, t.y));
+    if (s.picked) return s.picked.plots.includes(key(t.x, t.y)) || [o, under, soil].some((e) => e && s.picked!.ids.includes(e.id)) ? { mode: 'carry' } : {};
     return o ? { grab: o.id } : {};
   }
   private dragTo(t: Pt) {
@@ -1021,7 +1039,7 @@ export class FarmScene extends Phaser.Scene {
     const s = get(), st = s.state!;
     if (q.mode === 'brush' && s.deco) {
       const plan = planCells(st, s.deco.kind, s.deco.rot, this.brushed(q), now()); this.drawHover();
-      if (!plan.design.add.length) { if (plan.why) { toast(plan.why, { bad: true }); sfx('bad'); } return; }
+      if (!plan.design.add.length && !plan.design.stow.length) { if (plan.why) { toast(plan.why, { bad: true }); sfx('bad'); } return; }
       void design(plan.design).then((ok) => { if (ok && plan.why && plan.why !== 'Hier ist kein Platz.') toast(plan.why, { bad: true }); });
     } else if (q.mode === 'frame') {
       const l = pickArea(st, q.from, q.to), any = l.ids.length + l.plots.length; if (!any) toast('Im Rahmen steht nichts.'); else sfx('click'); set({ framing: !any, picked: any ? l : null }); this.drawHover();
@@ -1033,7 +1051,7 @@ export class FarmScene extends Phaser.Scene {
     }
   }
   private ghostOf(kind: ObjectKind, x: number, y: number, rot: number, ok: boolean): Img[] {
-    const [w, h] = footprint(kind, rot), path = isPath(kind), cx = x + (path ? 0 : w / 2), cy = y + (path ? 0 : h / 2), make = (n: string, d: number) => this.sprite(n, isoX(cx, cy), isoY(cx, cy)).setDepth(d).setAlpha(0.75).setTint(ok ? 0xffffff : 0xff9a8a);
+    const [w, h] = footprint(kind, rot), path = isFlat(kind), cx = x + (path ? 0 : w / 2), cy = y + (path ? 0 : h / 2), make = (n: string, d: number) => this.sprite(n, isoX(cx, cy), isoY(cx, cy)).setDepth(d).setAlpha(0.75).setTint(ok ? 0xffffff : 0xff9a8a);
     return [...(kind === 'mill' ? [make('sails.0', 951 + (x + y) / 100)] : []), make(this.frameOf({ kind, rot, x, y }), path ? DEPTH.mark : 950 + (x + y) / 100)];
   }
   /** Vorschau beim Ziehen: neue Teile, Rahmen oder die mitgenommene Auswahl. */
@@ -1041,11 +1059,11 @@ export class FarmScene extends Phaser.Scene {
     const s = get(), st = s.state!; this.game.canvas.style.cursor = q.mode === 'carry' ? 'grabbing' : 'crosshair'; if (s.hover) set({ hover: null });
     if (q.mode === 'frame') { const [x, y] = [Math.min(q.from.x, q.to.x), Math.min(q.from.y, q.to.y)]; this.diamond(this.mark, x, y, Math.abs(q.to.x - q.from.x) + 1, Math.abs(q.to.y - q.from.y) + 1, 0xfff0a8, 1, 0.25); return; }
     if (q.mode === 'brush' && s.deco) {
-      const cells = this.brushed(q), { design: d, stock, coins, gems, marks } = planCells(st, s.deco.kind, s.deco.rot, cells, now()), on = new Set(d.add.map((a) => key(a.x, a.y)));
+      const cells = this.brushed(q), { design: d, stock, coins, gems, marks } = planCells(st, s.deco.kind, s.deco.rot, cells, now()), lawn = s.deco.kind === 'lawn', cut = lawn ? d.stow.map((id) => st.objects[id]) : [], on = new Set([...d.add, ...cut].map((a) => key(a.x, a.y)));
       for (const c of cells) this.diamond(this.mark, c.x, c.y, 1, 1, on.has(key(c.x, c.y)) ? 0xc8ff9a : 0xff7a6a, on.has(key(c.x, c.y)) ? 0.8 : 0.4, on.has(key(c.x, c.y)) ? 0.3 : 0.12);
-      this.ghost = d.add.flatMap((a) => this.ghostOf(a.kind, a.x, a.y, a.rot, true));
+      this.ghost = [...d.add, ...cut.map((o) => ({ kind: 'lawn' as const, x: o.x, y: o.y, rot: 0 }))].flatMap((a) => this.ghostOf(a.kind, a.x, a.y, a.rot, true));
       const p = this.input.activePointer, k = this.game.canvas.clientWidth / this.scale.width, price = [coins && `${coins} Münzen`, gems && `${gems} Sonnentaler`, marks && `${marks} Festmarken`, stock && `${stock} aus dem Lager`].filter(Boolean).join(', ');
-      set({ hover: { x: p.x * k, y: p.y * k, title: `${d.add.length}x ${objectDef(s.deco.kind).name}`, text: price || 'Hier ist kein Platz.' } }); return;
+      set({ hover: { x: p.x * k, y: p.y * k, title: lawn ? 'Boden wegnehmen' : `${d.add.length}x ${objectDef(s.deco.kind).name}`, text: lawn ? (cut.length ? `${cut.length} ins Lager` : 'Hier ist schon Wiese.') : price || 'Hier ist kein Platz.' } }); return;
     }
     if (q.mode === 'carry' && s.picked) {
       const d = shift(st, s.picked, q.to.x - q.from.x, q.to.y - q.from.y), ok = designFits(st, d);
@@ -1059,7 +1077,8 @@ export class FarmScene extends Phaser.Scene {
     const { deco: d } = get(), [w, h] = footprint(d!.kind, d!.rot), x = t.x - Math.floor((w - 1) / 2), y = t.y - Math.floor((h - 1) / 2);
     // Auf dem Touchscreen zeigt der erste Tipp die Vorschau, der zweite bestätigt
     if (touch && !(this.ghostAt && t.x >= this.ghostAt.x && t.y >= this.ghostAt.y && t.x < this.ghostAt.x + w && t.y < this.ghostAt.y + h)) { this.ghostAt = { x, y }; this.drawHover(); toast('Tippe noch einmal, um es hier aufzustellen.'); return; }
-    const at = touch ? this.ghostAt! : { x, y }, part = { ...NO_DESIGN, ...(d!.moveId ? { move: [{ id: d!.moveId, ...at, rot: d!.rot }] } : { add: [{ kind: d!.kind, ...at, rot: d!.rot }] }) }, why = this.check({ type: 'design', ...part });
+    const at = touch ? this.ghostAt! : { x, y }, plan = !d!.moveId && w * h === 1 ? planCells(get().state!, d!.kind, d!.rot, [at], now()) : null, part = plan?.design ?? { ...NO_DESIGN, ...(d!.moveId ? { move: [{ id: d!.moveId, ...at, rot: d!.rot }] } : { add: [{ kind: d!.kind, ...at, rot: d!.rot }] }) };
+    const why = plan && !part.add.length && !part.stow.length ? plan.why ?? (d!.kind === 'lawn' ? 'Hier ist schon Wiese.' : 'Das liegt hier schon.') : this.check({ type: 'design', ...part });
     if (why) { toast(why, { bad: true }); sfx('bad'); return; }
     this.ghostAt = null; void design(part).then((ok) => { if (ok && d!.moveId) set({ deco: null, selected: null }); });
   }
@@ -1072,7 +1091,7 @@ export class FarmScene extends Phaser.Scene {
   }
   private drawGrid() {
     this.grid.clear(); if (!get().settings.grid && !(get().tool === 'deco' && this.home)) return;
-    for (let x = BORDER; x < this.wide - BORDER; x++) for (let y = BORDER; y < SIZE - BORDER; y++) if (terrainAt(x, y, this.area, this.land) === (this.area === 'house' ? 'floor' : 'grass')) this.diamond(this.grid, x, y, 1, 1, 0xffffff, 0.16, 0);
+    for (let x = BORDER; x < this.wide - BORDER; x++) for (let y = BORDER; y < this.tall - BORDER; y++) if (terrainAt(x, y, this.area, this.land) === (this.area === 'house' ? 'floor' : 'grass')) this.diamond(this.grid, x, y, 1, 1, 0xffffff, 0.16, 0);
   }
   private drawHover() {
     if (!this.mark || !this.me) return;
@@ -1084,6 +1103,7 @@ export class FarmScene extends Phaser.Scene {
     if (sel && !s.deco) { const [w, h] = footprint(sel.kind, sel.rot); if (layerOf(sel.kind) !== 'wall') this.diamond(this.mark, sel.x, sel.y, w, h, 0xfff0a8, 1, 0.3); }
     for (const v of this.views.values()) if (v.imgs[0].isTinted) v.imgs.forEach((i) => i.clearTint());
     if (this.dragging) { this.drawDrag(this.press!); return; }
+    if (s.deco && s.hover) set({ hover: null });
     if (s.deco && this.area === 'house') {
       const { deco: d } = s, hang = objectDef(d.kind).layer === 'wall', wp = p ? this.cameras.main.getWorldPoint(p.x, p.y) : null, spot = hang && wp && !this.ghostAt ? this.wallAt(wp) : null, rot = spot?.rot ?? d.rot, [w, h] = footprint(d.kind, rot), t = p ? this.tileAt(p) : null, at = this.ghostAt ?? (hang ? spot : t && { x: t.x - Math.floor((w - 1) / 2), y: t.y - Math.floor((h - 1) / 2) });
       if (!at) return;
@@ -1095,9 +1115,9 @@ export class FarmScene extends Phaser.Scene {
     if (s.deco) {
       const [w, h] = footprint(s.deco.kind, s.deco.rot), t = p ? this.tileAt(p) : null, at = this.ghostAt ?? (t && { x: t.x - Math.floor((w - 1) / 2), y: t.y - Math.floor((h - 1) / 2) });
       if (!at) return;
-      const ok = canPlace(s.state, s.deco.kind, at.x, at.y, s.deco.rot, s.deco.moveId);
+      const swap = !s.deco.moveId && w * h === 1 ? planCells(s.state, s.deco.kind, s.deco.rot, [at], now()).design : null, ok = swap ? swap.add.length + swap.stow.length > 0 : canPlace(s.state, s.deco.kind, at.x, at.y, s.deco.rot, s.deco.moveId);
       this.diamond(this.mark, at.x, at.y, w, h, ok ? 0xc8ff9a : 0xff7a6a, 1, 0.35);
-      const n = this.frameOf({ ...s.deco, ...at }), path = isPath(s.deco.kind);
+      const n = this.frameOf({ ...s.deco, ...at }), path = isFlat(s.deco.kind);
       const gx = isoX(at.x + w / 2, at.y + h / 2), gy = isoY(at.x + w / 2, at.y + h / 2);
       this.ghost = [...(s.deco.kind === 'mill' ? [this.sprite('sails.0', gx, gy).setDepth(951).setAlpha(0.75)] : []), this.sprite(n, isoX(at.x + (path ? 0 : w / 2), at.y + (path ? 0 : h / 2)), isoY(at.x + (path ? 0 : w / 2), at.y + (path ? 0 : h / 2))).setDepth(path ? DEPTH.mark : 950).setAlpha(0.75).setTint(ok ? 0xffffff : 0xff9a8a)];
       return;

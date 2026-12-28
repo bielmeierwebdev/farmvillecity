@@ -1,32 +1,30 @@
 import { levelOf } from './config';
 import { boxKey } from './house';
-import { key, type FarmState, type Plot } from './state';
-import { occupancy, terrainAt, type Occupancy } from './map';
+import { key, type FarmState } from './state';
+import { fits, isGround, occupancy, put, terrainAt } from './map';
 import { festAt } from './fests';
-import { footprint, isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
+import { isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
 import type { Pt } from './path';
 
 /** Umbau der Farm in einem Rutsch. Gilt ganz oder gar nicht. */
 export interface Design { /** Neu aufstellen, zuerst aus dem Lager, sonst gekauft */ add: { kind: ObjectKind; x: number; y: number; rot: number }[]; move: { id: string; x: number; y: number; rot: number }[]; /** Einlagern */ stow: string[]; /** Beete samt Pflanzen versetzen */ plots: { x: number; y: number; tx: number; ty: number }[] }
 export const NO_DESIGN: Design = { add: [], move: [], stow: [], plots: [] };
-export const MAX_DESIGN = 200;
+export const MAX_DESIGN = 400;
 /** Linie von Hand, gefüllte Fläche (bei Zäunen nur der Rand) oder einzeln */
 export type Brush = 'one' | 'row' | 'area';
 type Ground = Pick<FarmState, 'objects' | 'plots'>;
 
-const free = (occ: Occupancy, plots: Record<string, Plot>, o: Pick<FarmObject, 'kind' | 'x' | 'y' | 'rot'>) => {
-  const [w, h] = footprint(o.kind, o.rot);
-  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const k = key(o.x + i, o.y + j); if (occ.has(k) || plots[k] || terrainAt(o.x + i, o.y + j, 'farm', occ.land) !== 'grass') return false; }
-  return true;
-};
-const put = (occ: Occupancy, o: FarmObject) => { const [w, h] = footprint(o.kind, o.rot); for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) occ.set(key(o.x + i, o.y + j), o); };
 /** Passt der Umbau auf die Farm? Alles, was sich bewegt, macht zuerst seinen alten Platz frei. */
 export function designFits(s: Ground, d: Design): boolean {
   const gone = new Set([...d.stow, ...d.move.map((m) => m.id)]), objects = Object.fromEntries(Object.entries(s.objects).filter(([id]) => !gone.has(id))), occ = occupancy(objects), plots = { ...s.plots };
   for (const p of d.plots) delete plots[key(p.x, p.y)];
-  for (const p of d.plots) { const k = key(p.tx, p.ty); if (plots[k] || occ.has(k) || terrainAt(p.tx, p.ty, 'farm', occ.land) !== 'grass') return false; plots[k] = s.plots[key(p.x, p.y)]; }
-  for (const o of [...d.move.map((m) => ({ ...s.objects[m.id], ...m })), ...d.add.map((a) => ({ ...a, id: '' }))]) { if (!free(occ, plots, o)) return false; put(occ, o); }
-  return true;
+  const fresh = [...d.move.map((m) => ({ ...s.objects[m.id], ...m })), ...d.add.map((a) => ({ ...a, id: '' }))], lay = (l: FarmObject[]) => l.every((o) => fits(occ, plots, o) && (put(occ, o), true));
+  // Zuerst der Boden, dann Beete und Dinge
+  if (!lay(fresh.filter((o) => isGround(o.kind)))) return false;
+  for (const p of d.plots) { const k = key(p.tx, p.ty); if (plots[k] || occ.has(k) || occ.ground.has(k) || terrainAt(p.tx, p.ty, 'farm', occ.land) !== 'grass') return false; plots[k] = s.plots[key(p.x, p.y)]; }
+  if (!lay(fresh.filter((o) => !isGround(o.kind)))) return false;
+  // Unter Brücken und Seerosen muss das Wasser bleiben
+  return ![...gone].some((id) => s.objects[id]?.kind === 'water') || Object.values(objects).every((o) => objectDef(o.kind).category !== 'wet' || occ.ground.get(key(o.x, o.y))?.kind === 'water');
 }
 /** Kann man das einlagern? Gebäude, Grenzsteine, bewohnte Ställe und laufende Betriebe bleiben stehen. */
 export const canStow = (s: FarmState, o: FarmObject) => objectDef(o.kind).category !== 'building' && o.kind !== 'marker' && !Object.values(s.animals).some((a) => a.home === o.id) && !Object.values(s.jobs).some((j) => j.at === o.id);
@@ -43,17 +41,19 @@ export function areaCells(a: Pt, b: Pt, rim: boolean): Pt[] {
   return out;
 }
 export interface Plan { design: Design; /** Aus dem Lager genommen */ stock: number; coins: number; gems: number; marks: number; /** Warum nicht alles geht */ why: string | null }
-/** Belegt die Kacheln mit einer Sorte. Was nicht passt, wird ausgelassen. Wege ersetzen Wege, Zäune ersetzen Zäune, das Alte kommt ins Lager. */
+/** Belegt die Kacheln mit einer Sorte. Was nicht passt, wird ausgelassen. Wege ersetzen Wege, Zäune ersetzen Zäune, Boden ersetzt Boden, das Alte kommt ins Lager. `lawn` räumt den Boden nur ab. */
 export function planCells(s: FarmState, kind: ObjectKind, rot: number, cells: Pt[], now: number): Plan {
   const d = objectDef(kind), occ = occupancy(s.objects), p = s.player, design: Design = { ...NO_DESIGN, add: [], stow: [] }, seen = new Set<string>();
   const out: Plan = { design, stock: 0, coins: 0, gems: 0, marks: 0, why: null }; let box = s.inventory[boxKey(kind)] ?? 0, count = d.max ? Object.values(s.objects).filter((o) => o.kind === kind).length : 0;
   const buyable = levelOf(p.xp) >= (d.level ?? 1) && (!d.fest || festAt(now)?.season === d.fest);
   for (const c of cells) {
-    const k = key(c.x, c.y), old = occ.get(k); if (seen.has(k)) continue; seen.add(k);
+    const k = key(c.x, c.y), ground = isGround(kind), layer = ground ? occ.ground : occ, old = layer.get(k); if (seen.has(k)) continue; seen.add(k);
     if (design.add.length + design.stow.length >= MAX_DESIGN - 1) { out.why = 'Mehr geht nicht auf einmal.'; break; }
-    const swap = !!old && old.kind !== kind && (isPath(kind) ? isPath(old.kind) : d.category === 'fence' && objectDef(old.kind).category === 'fence');
+    if (kind === 'lawn') { if (!old) continue; if (old.kind === 'water' && occ.has(k)) { out.why = 'Nimm zuerst weg, was im Wasser steht.'; continue; } design.stow.push(old.id); layer.delete(k); continue; }
+    const swap = !!old && old.kind !== kind && (ground ? old.kind !== 'water' : isPath(kind) ? isPath(old.kind) : d.category === 'fence' && objectDef(old.kind).category === 'fence');
     if (old?.kind === kind) continue;
-    if (!swap && !free(occ, s.plots, { kind, ...c, rot })) { out.why ??= 'Hier ist kein Platz.'; continue; }
+    if (swap) layer.delete(k);
+    if (!fits(occ, s.plots, { kind, ...c, rot })) { if (swap) layer.set(k, old); out.why ??= d.category === 'wet' && !occ.has(k) ? 'Das gehört ins Wasser.' : 'Hier ist kein Platz.'; continue; }
     if (d.max && count >= d.max) { out.why = `Mehr davon passt nicht auf deine Farm (höchstens ${d.max}).`; break; }
     if (box > 0) { box--; out.stock++; }
     else {
@@ -68,7 +68,7 @@ export function planCells(s: FarmState, kind: ObjectKind, rot: number, cells: Pt
 /** Alles, was mit mindestens einer Kachel im Rahmen liegt. */
 export function pickArea(s: Ground, a: Pt, b: Pt): { ids: string[]; plots: string[] } {
   const occ = occupancy(s.objects), ids = new Set<string>(), plots: string[] = [];
-  for (const { x, y } of areaCells(a, b, false)) { const k = key(x, y), o = occ.get(k); if (o && o.kind !== 'marker') ids.add(o.id); if (s.plots[k]) plots.push(k); }
+  for (const { x, y } of areaCells(a, b, false)) { const k = key(x, y), o = occ.get(k); const g = occ.ground.get(k); if (g) ids.add(g.id); if (o && o.kind !== 'marker') ids.add(o.id); if (s.plots[k]) plots.push(k); }
   return { ids: [...ids], plots };
 }
 /** Verschiebt eine Auswahl um `dx`, `dy`. */

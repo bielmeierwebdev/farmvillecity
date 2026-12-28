@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activeQuests, applyAction, AREAS, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
+  isWild,  activeQuests, applyAction, AREAS, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
   LAND_PLAN, castLine, BOAT, TRIP_MS, boardBoat, arrival, veil, levelOf, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, nextFest, NODES, nodeState, NPC_IDS, npcAt, occupancy, OCCS, PUBLIC_AREAS, rateFarm, realDay, realWeek, RuleError, SEASONS, starterFarm, step, terrainAt, titlesOf, TROPHIES, trophies, weekEnd, xpForLevel, key,
   type Action, type Area, type FarmState, type SharedArea } from '../src';
 
@@ -120,6 +120,7 @@ describe('Ausbau', () => {
     expect(() => run(s, { type: 'till', x: 30, y: 10 })).toThrow(RuleError);
     let t = run(s, { type: 'expand', what: 'land' });
     expect(t.player.coins).toBe(50_000 - LAND_PLAN[0].coins); expect(t.inventory.wood).toBe(188);
+    t = { ...t, objects: Object.fromEntries(Object.entries(t.objects).filter(([, o]) => !isWild(o.kind))) };
     t = run(t, { type: 'till', x: 34, y: 10 }); expect(t.plots['34,10']).toBeDefined(); expect(() => run(t, { type: 'till', x: 35, y: 10 })).toThrow(RuleError);
     const occ = occupancy(t.objects); expect(isBlocked(occ, 34, 12)).toBe(false); expect(isBlocked(occupancy(s.objects), 34, 12)).toBe(true);
     expect(findPath(MAP_SIZE, (x, y) => isBlocked(occ, x, y), () => 1, { x: 13, y: 11 }, [{ x: 33, y: 20 }])).not.toBeNull();

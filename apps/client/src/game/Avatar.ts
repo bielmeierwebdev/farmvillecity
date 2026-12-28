@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { Avatar as Look, Face } from '@fl/shared';
 import { ANIMS, AVATAR_FRAME as F, FRAMES_PER_DIR, type AnimName } from '@fl/shared/pixel';
-import { composeAvatar } from './assets';
+import { composeAvatar, NO_TONES, type Tones } from './assets';
 import { DEPTH, isoX, isoY } from './iso';
 
 const SPEED: Record<AnimName, number> = { idle: 320, walk: 75, hoe: 85, water: 120, harvest: 95, wave: 130, sit: 1000, use: 120, fish: 420, hammer: 170 };
@@ -12,7 +12,7 @@ export class AvatarSprite {
   /** Verschiebung in der Tiefensortierung, z. B. auf einer Bank */ bias = 0; lift = 0; /** Nur den Oberkörper zeigen, etwa unter der Bettdecke */ half = false;
   /** Dehnt Dauerbewegungen, damit Arbeit ruhig aussieht */ tempo = 1; private shown = true; private base: Face | null = null;
   private anim: AnimName = 'idle'; private t = 0; private once: (() => void) | null = null; private tex = '';
-  private look: Look | null = null; private faces = new Map<Face, string>(); private mood: Face = 'neutral'; private moodLeft = 0; private retired: string[] = [];
+  private look: Look | null = null; private tones: Tones = NO_TONES; private faces = new Map<Face, string>(); private mood: Face = 'neutral'; private moodLeft = 0; private retired: string[] = [];
   readonly sprite: Phaser.GameObjects.Image; private shadow: Phaser.GameObjects.Image; private label: Phaser.GameObjects.Text;
   /** `lean` behält nur die gerade gezeigte Mimik im Speicher. Für Mitspieler, davon kann es viele geben. */
   constructor(private scene: Phaser.Scene, name: string, private lean = false) {
@@ -21,11 +21,11 @@ export class AvatarSprite {
     this.label = scene.add.text(0, 0, name, { fontFamily: '"Jersey 10"', fontSize: '40px', color: '#fffaf0', stroke: '#4a2c2a', strokeThickness: 8 }).setOrigin(0.5, 1).setDepth(DEPTH.ui).setScale(0.25);
   }
   /** Zieht die Figur um. Je Mimik entsteht bei Bedarf eine eigene Textur. */
-  async dress(look: Look) {
+  async dress(look: Look, tones = NO_TONES) {
     // Serverantworten bringen denselben Avatar als neues Objekt mit: dann bleibt alles, wie es ist.
-    if (this.look && JSON.stringify(this.look) === JSON.stringify(look)) return;
+    if (this.look && JSON.stringify(this.look) === JSON.stringify(look) && JSON.stringify(this.tones) === JSON.stringify(tones)) return;
     this.retired.push(...this.faces.values());
-    this.look = look; this.faces = new Map(); this.mood = look.face; this.moodLeft = 0;
+    this.look = { ...look }; this.tones = tones; this.faces = new Map(); this.mood = look.face; this.moodLeft = 0;
     await this.show(look.face);
   }
   /** Zeigt eine Mimik für `ms` Millisekunden, danach wieder das gewohnte Gesicht. */
@@ -40,7 +40,7 @@ export class AvatarSprite {
   private async show(face: Face) {
     const look = this.look!, faces = this.faces;
     if (!faces.has(face)) {
-      const canvas = await composeAvatar(look, 0, FRAMES_PER_DIR, 0, 8, face);
+      const canvas = await composeAvatar(look, 0, FRAMES_PER_DIR, 0, 8, face, this.tones);
       if (this.gone || this.look !== look || !this.scene.sys.isActive()) return;
       if (!faces.has(face)) {
         const key = `avatar:${++serial}`, t = this.scene.textures.addCanvas(key, canvas)!;

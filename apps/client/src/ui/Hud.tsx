@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView } from '@fl/shared';
+import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView, TIER_LABEL, tierOf, TOOLS as KIT, type ToolId } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
@@ -12,6 +12,7 @@ import { DecoBar } from './Design';
 import { num, two } from './format';
 import { readyTrophies } from './Goals';
 import { HouseArea } from './House';
+import { toolIcon } from './Smithy';
 import { StoryRow } from './Story';
 import { showMessages, useAsks, useUnread } from './Friends';
 import { useOffers } from './Market';
@@ -86,13 +87,20 @@ function Quests() {
 }
 const TOOLS: [Tool, string, string][] = [['hand', 'hand', 'Hand'], ['hoe', 'hoe', 'Hacke'], ['seeds', 'seeds', 'Saatgut'], ['can', 'can', 'Gießkanne'], ['sickle', 'sickle', 'Sichel'], ['basket', 'basket', 'Erntekorb'], ['deco', 'deco', 'Dekoration']];
 function ToolArea() {
-  const tool = useStore((s) => s.tool), seed = useStore((s) => s.seed);
+  const tool = useStore((s) => s.tool), seed = useStore((s) => s.seed), me = useStore((s) => s.state!.player), better = (id: Tool): id is ToolId & Tool => id in KIT;
   return (
     <div className="toolarea">
+      {better(tool) && <Breadth tool={tool} />}
       {tool === 'seeds' && <Seeds />}{tool === 'deco' && <DecoBar />}
-      <div className="tools panel">{TOOLS.map(([id, icon, label], i) => <button key={id} type="button" className={`slot ${tool === id ? 'on' : ''}`} title={`${label} (${i + 1})`} aria-label={label} aria-pressed={tool === id} onClick={() => { sfx('click'); setTool(id); }}><Icon n={id === 'seeds' ? seedId(seed) : icon} s={48} /><kbd>{i + 1}</kbd></button>)}</div>
+      <div className="tools panel">{TOOLS.map(([id, icon, name], i) => { const tier = better(id) ? tierOf(me, id) : 1, label = tier > 1 ? `${name} aus ${TIER_LABEL[tier - 1]}` : name; return <button key={id} type="button" className={`slot ${tool === id ? 'on' : ''}`} title={`${label} (${i + 1})`} aria-label={label} aria-pressed={tool === id} onClick={() => { sfx('click'); setTool(id); }}><Icon n={id === 'seeds' ? seedId(seed) : toolIcon(icon, tier)} s={48} /><kbd>{i + 1}</kbd></button>; })}</div>
     </div>
   );
+}
+/** Wie breit ein besseres Werkzeug arbeitet. */
+function Breadth({ tool }: { tool: ToolId & Tool }) {
+  const tier = tierOf(useStore((s) => s.state!.player), tool), set1 = [...new Set(KIT[tool].size.slice(0, tier))], pick = useStore((s) => s.breadth[tool]), on = Math.min(pick ?? 9, set1[set1.length - 1]);
+  if (set1.length < 2) return null;
+  return <div className="tray panel breadth" role="group" aria-label={`Breite: ${KIT[tool].name}`}>{set1.map((n) => <button key={n} type="button" className={`slot ${on === n ? 'on' : ''}`} title={n > 1 ? `${n * n} Felder auf einmal` : 'Ein Feld'} aria-label={n > 1 ? `${n} mal ${n}` : 'Ein Feld'} aria-pressed={on === n} onClick={() => { sfx('click'); set((s) => ({ breadth: { ...s.breadth, [tool]: n } })); }}><i style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>{Array.from({ length: n * n }, (_, i) => <b key={i} />)}</i></button>)}</div>;
 }
 function Seeds() {
   const inv = useStore((s) => s.state!.inventory), l = levelOf(useStore((s) => s.state!.player.xp)), seed = useStore((s) => s.seed);

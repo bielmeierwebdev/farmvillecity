@@ -13,6 +13,7 @@ export const STORY_QUESTS: QuestDef[] = [
   { id: 's_furnish', title: 'Vier Wände', text: 'Geh in dein Haus und stelle 3 neue Möbel auf.', stat: 'furnish', goal: 3, coins: 60, xp: 15 },
   { id: 's_meet', title: 'Gute Nachbarschaft', text: 'Folge dem Weg nach Süden ins Dorf und lerne 3 Leute kennen.', stat: 'meet', goal: 3, coins: 50, xp: 15 },
   { id: 's_play', title: 'Neugierige Nase', text: 'Klicke unterwegs auf Bäume, Brunnen und alles, was dir auffällt. Probiere 8 Dinge aus.', stat: 'play', goal: 8, coins: 50, xp: 15 },
+  { id: 's_clear', title: 'Wilde Ecken', text: 'Am Rand deiner Farm wuchert es. Räume mit der Hand 10 Stellen frei, das richtige Werkzeug hast du dabei.', stat: 'clear', goal: 10, coins: 60, xp: 15 },
   { id: 's_till', title: 'Mehr Ackerland', text: 'Lege mit der Hacke 4 neue Felder an.', stat: 'till', goal: 4, coins: 40, xp: 10 },
   { id: 's_place', title: 'Ein Zuhause', text: 'Stelle 5 Dekorationen auf.', stat: 'place', goal: 5, gems: 3, xp: 15 },
   { id: 's_photo', title: 'Bitte lächeln!', text: 'Mach mit dem Smartphone ein Foto deiner Farm.', stat: 'photo', goal: 1, gems: 2, xp: 10 },
@@ -25,6 +26,7 @@ export const STORY_QUESTS: QuestDef[] = [
   { id: 's_craft', title: 'Handarbeit', text: 'Stelle in deinen Betrieben 8 Waren her.', stat: 'craft', goal: 8, coins: 150, gems: 2, xp: 35 },
   { id: 's_trade', title: 'Handel und Wandel', text: 'Öffne im Smartphone den Marktplatz. Kaufe bei den Leuten im Dorf oder verkaufe ihnen etwas, insgesamt 3-mal.', stat: 'trade', goal: 3, gems: 4, xp: 40 },
   { id: 's_gather', title: 'In den Wald', text: 'Geh im Dorf nach Westen in den Flüsterwald und sammle 6-mal etwas.', stat: 'gather', goal: 6, coins: 80, xp: 20 },
+  { id: 's_tool', title: 'Heißes Eisen', text: 'Lass bei Oskar in der Schmiede ein Werkzeug verbessern.', stat: 'tool', goal: 1, gems: 2, xp: 25 },
   { id: 's_fish', title: 'Bens Angel', text: 'Ben im Dorf leiht dir eine Angel. Fange 3 Fische, im Spiegelsee, am Dorfsteg oder im Teich auf deiner Farm.', stat: 'fish', goal: 3, coins: 100, gems: 1, xp: 25 },
   { id: 's_fest', title: 'Mitten im Trubel', text: 'Schaffe 2 Festaufgaben. Die Festwiese liegt südlich vom Dorf.', stat: 'fest', goal: 2, gems: 3, xp: 30 },
 ];

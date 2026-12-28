@@ -22,6 +22,7 @@ import * as L from './models/lands';
 import * as M from './models/sea';
 import * as H from './models/house';
 import * as B from './models/garden';
+import * as W from './models/wild';
 import { icon, Model, paint, paintShadow, project, render, type Sprite } from './render';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/client/public/assets');
@@ -114,6 +115,10 @@ function landSheet(): Part {
   const add = (name: string, md: Model, r = 0) => { const b = render(md, { rot: (-r * Math.PI) / 2 }); sprites[name] = paint(md, b, 0.12); if (b.shadow) sprites[`${name}#s`] = paintShadow(b); };
   for (let i = 0; i < 16; i++) { add(`wall_stone.${i}`, B.stoneWall(i)); for (const s of ['spring', 'autumn', 'winter'] as const) add(`hedge.${s}.${i}`, B.hedge(i, s)); }
   for (const s of SEASONS) { add(`sunflowers.${s}`, B.bed('sun', s)); add(`lavender.${s}`, B.bed('lavender', s)); add(`roses.${s}`, B.bed('rose', s)); add(`rose_arch.${s}`, B.roseArch(s)); for (const r of [0, 1]) add(`flower_cart.${s}.${r}`, B.flowerCart(s), r); }
+  for (const v of [0, 1]) {
+    for (const s of SEASONS) { add(`weeds.${s}.${v}`, W.weeds(s, v)); add(`bramble.${s}.${v}`, W.bramble(s, v)); }
+    for (const w of [false, true]) { const c = w ? 'winter' : 'spring'; add(`twigs.${c}.${v}`, W.twigs(w, v)); add(`old_stump.${c}.${v}`, W.oldStump(w, v)); add(`trunk.${c}.${v}`, W.trunk(w, v)); add(`rubble.${c}.${v}`, W.rubble(w, v)); add(`crag.${c}.${v}`, W.crag(w, v)); }
+  }
   for (const [k, f] of Object.entries(B.GARDEN)) for (const r of (objectDef(k as ObjectKind).rots ?? 1) > 1 ? [0, 1] : [0]) add((objectDef(k as ObjectKind).rots ?? 1) > 1 ? `${k}.${r}` : k, f(), r);
   return { sprites, meta };
 }

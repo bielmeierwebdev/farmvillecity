@@ -135,6 +135,8 @@ export class World {
     if (a.type === 'gnome') { const { area } = gnomeDef(a.id), at = area === w.room.area && (area !== 'farm' || home) ? gnomeSpot(a.id, now, home ? w.room.farm!.objects : {}) : null; if (!at || dist(at.at.x + 0.5, at.at.y + 0.5) > REACH) throw new RuleError('Husch, da ist niemand mehr.'); }
     if (a.type === 'gnomeHelp' && !home) throw new RuleError('Die Wichtel helfen dir auf deiner Farm.');
     if (a.type === 'expand' && !home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
+    if (a.type === 'cut') { if (!home) throw new RuleError('Das geht nur auf deiner eigenen Farm.'); this.beside(w, w.room.farm!.objects[a.id]); }
+    if (a.type === 'upgradeTool' && !(w.talk?.npc === 'oskar' && dist(w.talk.x, w.talk.y) < 1.5)) { if (w.room.area !== 'village') throw new RuleError('Das macht Oskar in der Schmiede im Dorf.'); this.beside(w, Object.values(MAPS.village).find((o) => o.kind === 'smithy')); }
     if (a.type === 'gather') { const n = GATHER.get(a.node); if (!n || n.area !== w.room.area || dist(n.x + 0.5, n.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
     if (a.type === 'cast') { if (a.area !== w.room.area || dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('So weit reicht deine Angel nicht.'); w.line = { x: w.body.x, y: w.body.y }; }
     if (a.type === 'sail') this.atBoat(id);

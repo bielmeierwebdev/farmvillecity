@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { areaBlocked, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
+import { areaBlocked, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -70,7 +70,17 @@ describe('Gebiete und Feste auf dem Server', () => {
     const p = ok(await ask<Profile>(o.c, 'player:profile', id)); expect(p).toMatchObject({ title: 'Auge für Schönes', trophies: ['photo:1', 'photo:2', 'photo:3'] }); expect(p.rating.points).toBeGreaterThan(100); expect(JSON.stringify(p)).not.toContain('gathered');
     ok(await go(c, 'village')); expect((await ask(c, 'action', { type: 'expand', what: 'land' })).ok).toBe(false);
   });
+  it('lässt jede Farm einmal verwildern, räumt frei und verbessert nur bei der Schmiede', async () => {
+    const { c, id } = await person('Wilma'), wilds = async () => Object.values((await game.load(id)).objects).filter((o) => isWild(o.kind)), first = await wilds(); expect(first.length).toBeGreaterThan(20); expect(await wilds()).toHaveLength(first.length);
+    await game.db.update(players).set({ coins: 9000, xp: xpForLevel(6), life: { ...NEW_LIFE, home: { ...NEW_LIFE.home, ready: true } } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { inventory: { wood: 20, stone: 20 } }));
+    ok(await go(c, 'home')); const far = first.find((o) => Math.hypot(o.x - 13, o.y - 11) > 12)!; expect(await ask(c, 'action', { type: 'cut', id: far.id })).toMatchObject({ ok: false, error: 'Dafür stehst du zu weit weg.' });
+    expect(await ask(c, 'action', { type: 'upgradeTool', tool: 'hoe' })).toMatchObject({ ok: false, error: 'Das macht Oskar in der Schmiede im Dorf.' });
+    const e = ok(await go(c, 'village')); expect((await ask(c, 'action', { type: 'cut', id: far.id })).ok).toBe(false); expect((await ask(c, 'action', { type: 'upgradeTool', tool: 'hoe' })).ok).toBe(false);
+    const s = Object.values(MAPS.village).find((o) => o.kind === 'smithy')!, [w, h] = footprint(s.kind, s.rot); await walk(c, 'village', e, s.x, s.y, w, h);
+    const r = await Promise.all([1, 2, 3].map(() => ask(c, 'action', { type: 'upgradeTool', tool: 'hoe' }))); expect(r.filter((x) => x.ok)).toHaveLength(1);
+    const end = await game.load(id); expect(end.player.life.tools.hoe).toBe(2); expect(end.player.coins).toBe(8800); expect(end.inventory).toMatchObject({ wood: 12, stone: 12 });
+  });
   it('liest alte Spielstände ohne Langzeitwerte', async () => {
-    const { id } = await person('Alt'); await game.db.update(players).set({ life: {} }).where(eq(players.id, id)); expect((await game.load(id)).player.life).toEqual({ ...NEW_LIFE, home: { ...NEW_LIFE.home, ready: true } });
+    const { id } = await person('Alt'); await game.db.update(players).set({ life: {} }).where(eq(players.id, id)); expect((await game.load(id)).player.life).toEqual({ ...NEW_LIFE, wild: 1, home: { ...NEW_LIFE.home, ready: true } });
   });
 });

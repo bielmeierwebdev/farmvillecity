@@ -1,5 +1,5 @@
 import { avatarColors, avatarLayers, swapsOf, type Avatar, type Face, type ObjectKind, type Paintwork } from '@fl/shared';
-import { AVATAR_FRAME as F, composeLayers, FRAMES_PER_DIR, ramp } from '@fl/shared/pixel';
+import { ANIMS, AVATAR_FRAME as F, composeLayers, FRAMES_PER_DIR, ramp } from '@fl/shared/pixel';
 
 export interface Atlas { size: [number, number]; frames: Record<string, [x: number, y: number, w: number, h: number, ox: number, oy: number]>; meta: Record<string, { lights?: [number, number, number][]; smoke?: [number, number] }> }
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
@@ -16,8 +16,12 @@ const layer = (n: string) => {
   }
   return p;
 };
+/** Werkzeugstufen, nach denen Hacke, Kanne, Sichel und Hammer in der Hand gefärbt sind */
+export interface Tones { hoe: number; can: number; sickle: number; heavy: number }
+export const NO_TONES: Tones = { hoe: 1, can: 1, sickle: 1, heavy: 1 };
+const METAL = ['#b9bccb', '#d07f4a', '#8fb4d9', '#f2bf3a'];
 /** Setzt einen Ausschnitt des Avatar-Sheets zusammen (Spalten = Bilder, Zeilen = Richtungen). */
-export async function composeAvatar(a: Avatar, col = 0, cols = FRAMES_PER_DIR, row = 0, rows = 8, face: Face = a.face): Promise<HTMLCanvasElement> {
+export async function composeAvatar(a: Avatar, col = 0, cols = FRAMES_PER_DIR, row = 0, rows = 8, face: Face = a.face, tones = NO_TONES): Promise<HTMLCanvasElement> {
   const ls = await Promise.all(avatarLayers(a, face).map(layer)), w = cols * F.w, h = rows * F.h, full = ls[0].width;
   const cut = cols === FRAMES_PER_DIR && rows === 8 ? ls.map((l) => l.data) : ls.map((l) => {
     const d = new Uint8ClampedArray(w * h * 4);
@@ -26,7 +30,13 @@ export async function composeAvatar(a: Avatar, col = 0, cols = FRAMES_PER_DIR, r
   });
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const out = new ImageData(w, h);
-  composeLayers(w, h, cut, avatarColors(a), out.data);
+  const colors = avatarColors(a), dye = (tier: number) => ({ ...colors, metal: METAL[tier - 1], ...(tones.can > 1 ? { tool: METAL[tones.can - 1] } : {}) });
+  composeLayers(w, h, cut, dye(tones.hoe), out.data);
+  // Sichel und Axt können aus anderem Metall sein als die Hacke
+  if (cols === FRAMES_PER_DIR) for (const [anim, tier] of [['harvest', tones.sickle], ['hammer', tones.heavy]] as const) {
+    if (tier === tones.hoe) continue; const px = new Uint8ClampedArray(w * h * 4), [at, n] = ANIMS[anim]; composeLayers(w, h, cut, dye(tier), px);
+    for (let y = 0; y < h; y++) { const l = (y * w + at * F.w) * 4; out.data.set(px.subarray(l, l + n * F.w * 4), l); }
+  }
   c.getContext('2d')!.putImageData(out, 0, 0);
   return c;
 }

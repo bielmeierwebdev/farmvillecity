@@ -90,6 +90,7 @@ export function Talk({ id }: { id: NpcId }) {
       out.push(['Wie geht es meinen Tieren?', () => say(health()), 'heart']);
       if (due.length) out.push([`Untersuche sie bitte (${price} Münzen)`, () => void run(async () => { const p = await send({ type: 'checkup', npc: 'emma' }); if (p) { happy(); sfx('heart'); say([{ face: 'smile', text: due.length > 1 ? 'Einmal alle der Reihe nach! Ohren, Hufe, Schnäbel ... wunderbar.' : `Dann schauen wir mal, ${due[0].name}. Ohren gut, Augen gut, Laune hervorragend.` }, { face: 'laugh', note: true, text: 'Rundum gesund! 48 Stunden lang bleiben die untersuchten Tiere gepflegt, ganz ohne Striegeln.' }]); } }), 'vet']);
     }
+    if (id === 'oskar') out.push(['Werkzeuge verbessern', () => { close(); set({ panel: 'smithy' }); }, 'anvil']);
     out.push(['Plaudern', () => { const t = openTopic(id, bond); if (t) say(t.lines.map((l) => fill(l, me)), t); else say([smallTalk({ id, bond, name: me, now: now() }, chatCount++, state.player)]); }, 'talk']);
     out.push(['Etwas schenken', () => { if (bond.giftDay === today) say([fill(voice.gift.full, me)]); else setMode('gift'); }, 'gift'], ['Auf Wiedersehen', () => say([fill(voice.bye, me)], 'bye')]);
     return out;

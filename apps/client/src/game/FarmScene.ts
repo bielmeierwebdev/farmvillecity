@@ -3,12 +3,13 @@ import {
   canFurnish, CURIOS, homeMask, HOUSE_EXIT, houseOcc, layerOf, lookOf, planOf, playOf, realDay, roomNear, seatOn, SEAT_REACH, SEATS, type Home, type Played, type PlayFx,
   activeFavors, seasonHint, ANIMALS, applyAction, ITEM_IDS, isWork, jobsAt, moodOf, recipe, BORDER, favorOf, AREAS, areaName, BIG_LAKE, duneY, SHORE, shoreY, exitAt, EXITS, gate, GATHER, isNode, itemName, LAG as FISH_LAG, landSize, leaving, MAPS, nodeDef, nodeState, SIZE, festAt, isPlace, levelOf, met, NPC_IDS, npcAt, NPCS, outAgain, PLACES, canPlace, connections, CROPS, findPath, footprint, gameTime, hash, isBlocked, isPath, isRipe, isWet, key, LAKE_DY, MAP_SIZE, objectDef, Occupancy, occupancy, ripeAt, RuleError, SPAWN, stageOf, terrainAt, weatherOf,
   groundAt, lookSig, type Paintwork, isFlat, isGround, gnomeDef, type GnomeId, type Hideout, areaCells, type Design, designFits, lineCells, MAX_DESIGN, NO_DESIGN, pickArea, planCells, shift,
+  isFixed, isWild, wildDef, reachCells, sizeOf, tierOf, TIER_LABEL, TOOLS, type ToolId,
   type Action, type Animal, type Area, type Job as WorkJob, type Entered, type Face, type FarmObject, type Goto, type Move, type Peer, type NpcId, type NpcPose, type FarmState, type Gain, type ObjectKind, type Exit, type Plot, type Pt, type Season, type Weather, BRINGS, CHAPTERS, chapterDone, glassLook, storyOf } from '@fl/shared';
 import { avatarPos, on, peers } from '../bus';
 import { act, enterWorld, help, send, sendMood, sendMove } from '../net/session';
 import { atHome, inMyHouse, get, now, set, setSettings, setTool, toast, useStore, type Panel } from '../store';
 import { duration, hhmm } from '../ui/format';
-import { repaint, type Atlas } from './assets';
+import { repaint, type Atlas, type Tones } from './assets';
 import { AvatarSprite } from './Avatar';
 import { design, undo } from '../net/design';
 import { Gnomes } from './Gnomes';
@@ -109,7 +110,7 @@ export class FarmScene extends Phaser.Scene {
     const s = get().state!;
     this.me = new AvatarSprite(this, s.player.name);
     this.me.x = SPAWN.x; this.me.y = SPAWN.y;
-    void this.me.dress(s.player.avatar);
+    void this.me.dress(s.player.avatar, this.tones(s));
     const cam = this.cameras.main; cam.setBackgroundColor(INDOORS);
     cam.setZoom(get().settings.zoom).setRoundPixels(true).centerOn(isoX(this.me.x, this.me.y), isoY(this.me.x, this.me.y) - 24);
     this.me.setScaleFor(cam.zoom);
@@ -122,9 +123,9 @@ export class FarmScene extends Phaser.Scene {
       useStore.subscribe((a, b) => {
         if (a.social !== b.social) for (const m of this.mates.values()) m.me.tint(this.isFriend(m.id) ? FRIEND : OTHER);
         if (a.visit !== b.visit && a.state === b.state) this.sync();
-        if (a.state !== b.state) { if (a.state && b.state && a.state.player.avatar !== b.state.player.avatar) void this.me.dress(a.state.player.avatar); this.sync(); }
+        if (a.state !== b.state) { if (a.state && b.state && (a.state.player.avatar !== b.state.player.avatar || a.state.player.life !== b.state.player.life)) void this.me.dress(a.state.player.avatar, this.tones(a.state)); this.sync(); }
         if (a.levelUp && !b.levelUp) this.me.feel('surprised', 3000);
-        if (a.tool !== b.tool || a.deco !== b.deco) { this.ghostAt = null; this.jobs = []; this.drawHover(); }
+        if (a.tool !== b.tool || a.deco !== b.deco || a.breadth !== b.breadth) { this.ghostAt = null; this.jobs = []; this.drawHover(); }
         if (a.selected !== b.selected || a.picked !== b.picked) this.drawHover();
         if ((a.tool === 'deco') !== (b.tool === 'deco')) this.drawGrid();
         if (a.settings.grid !== b.settings.grid) this.drawGrid();
@@ -198,6 +199,7 @@ export class FarmScene extends Phaser.Scene {
     if (k === 'fest_center') return `${k}.${s}${festAt(now()) ? '' : '.empty'}`;
     if (PLAIN.has(k)) return `${k}${this.full((o as FarmObject).id) ? '' : '.empty'}`;
     if (isNode(k)) { const id = (o as FarmObject).id, full = this.full(id); return k === 'find' ? `find.${s}` : `${k}.${BY_SEASON.has(k) ? s : cold}${full ? '' : '.empty'}`; }
+    if (isWild(k)) return `${k}.${k === 'weeds' || k === 'bramble' ? s : cold}.${hash(o.x, o.y, 6) > 0.5 ? 1 : 0}`;
     if (k === 'rock') return s === 'winter' ? 'rock.winter' : 'rock.spring';
     if (k === 'water' || k === 'lawn') return k;
     if (k === 'lily') return s === 'winter' ? 'lily.winter' : `lily.${hash(o.x, o.y, 5) > 0.5 ? 1 : 0}`;
@@ -770,14 +772,35 @@ export class FarmScene extends Phaser.Scene {
   }
 
   // ---------- Werkzeuge ----------
+  private tones(s: FarmState): Tones { const t = (k: ToolId) => tierOf(s.player, k); return { hoe: t('hoe'), can: t('can'), sickle: t('sickle'), heavy: Math.max(t('axe'), t('pick')) }; }
+  /** Seitenlänge der Fläche, die Hacke, Gießkanne oder Sichel gerade bearbeiten */
+  private reach(t: 'hoe' | 'can' | 'sickle') { const { state, breadth } = get(), max = sizeOf(state!.player, t); return Math.min(max, breadth[t] ?? max); }
+  private get broad() { const t = get().tool; return t === 'basket' ? 3 : t === 'hoe' || t === 'can' || t === 'sickle' ? this.reach(t) : 1; }
+  /** Wildwuchs wegräumen: hingehen, ein paar Schläge, fertig. */
+  private cutting(o: FarmObject, a: Action, mark: Pt): Job {
+    const [w, h] = footprint(o.kind, o.rot), goals: Pt[] = [], def = wildDef(o.kind as Parameters<typeof wildDef>[0]), soft = def.tool === 'sickle';
+    for (let i = -1; i <= w; i++) for (let j = -1; j <= h; j++) if ((i === -1 || j === -1 || i === w || j === h) && !this.blocked(o.x + i, o.y + j)) goals.push({ x: o.x + i, y: o.y + j });
+    return { goals, face: { x: o.x + w / 2 - 0.5, y: o.y + h / 2 - 0.5 }, mark, run: async () => {
+      if (this.check(a)) return;
+      const tier = tierOf(get().state!.player, def.tool), hits = tier > 3 ? 1 : Math.max(1, def.hits + def.tier - tier);
+      for (let i = 0; i < hits; i++) {
+        const hit = this.me.perform(soft ? 'harvest' : 'hammer'); this.time.delayedCall(260, () => { const v = this.views.get(o.id); sfx(soft ? 'rustle' : def.tool === 'pick' ? 'clang' : 'hoe'); if (v) { this.burst(soft ? 'leaves' : 'dust', v, 8); this.jiggle(v); } }); await hit;
+      }
+      const ok = await act(a); if (!ok) this.feel('sad', 2500); else if (def.xp > 3) { this.feel('laugh', 2200); if (this.jobs.length <= 1 && this.me.dir > 2) this.me.dir = 1; } return ok;
+    } };
+  }
   private actionAt(x: number, y: number): Action | null {
     if (!this.home) return null;
     const { tool, seed } = get(), p = this.plots[key(x, y)];
     switch (tool) {
-      case 'hoe': return { type: 'till', x, y };
+      case 'hoe': return { type: 'till', x, y, size: this.reach('hoe') };
       case 'seeds': return { type: 'plant', x, y, crop: seed };
-      case 'can': return { type: 'water', x, y };
-      case 'sickle': return { type: p?.crop ? 'harvest' : 'clear', x, y };
+      case 'can': return { type: 'water', x, y, size: this.reach('can') };
+      case 'sickle': {
+        const size = this.reach('sickle'), o = this.occ.get(key(x, y)); if (o && isWild(o.kind) && wildDef(o.kind).tool === 'sickle') return { type: 'cut', id: o.id, size };
+        const ripe = reachCells(x, y, size).some((c) => { const e = this.plots[key(c.x, c.y)]; return e?.crop && isRipe(e, now()); });
+        return p?.crop || ripe ? { type: 'harvest', x, y, size } : { type: 'clear', x, y };
+      }
       case 'basket': return { type: 'harvest', x, y, area: true };
       case 'hand': return p?.crop ? { type: 'harvest', x, y } : null;
       default: return null;
@@ -789,8 +812,10 @@ export class FarmScene extends Phaser.Scene {
     try { applyAction(get().state!, a, now(), () => 'x'); return null; } catch (e) { return e instanceof RuleError ? e.message : 'Das geht gerade nicht.'; }
   }
   private enqueue(x: number, y: number) {
-    const a = this.actionAt(x, y);
-    if (!a || this.jobs.length > 60 || this.jobs.some((j) => j.mark?.x === x && j.mark?.y === y)) return;
+    const a = this.actionAt(x, y), n = a?.type === 'clear' ? 1 : this.broad;
+    // Beim Ziehen mit einem breiten Werkzeug liegen die Flächen nebeneinander statt übereinander
+    if (!a || this.jobs.length > 60 || this.jobs.some((j) => j.mark && Math.abs(j.mark.x - x) < n && Math.abs(j.mark.y - y) < n)) return;
+    if (a.type === 'cut') { this.jobs.push(this.cutting(this.objects[a.id], a, { x, y })); return; }
     const goals: Pt[] = [];
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if ((i || j) && !this.blocked(x + i, y + j)) goals.push({ x: x + i, y: y + j });
     this.jobs.push({
@@ -798,8 +823,8 @@ export class FarmScene extends Phaser.Scene {
       run: async () => {
         if (this.check(a)) return;
         const [anim, s] = ({ till: ['hoe', 'hoe'], water: ['water', 'water'], harvest: ['harvest', 'harvest'], clear: ['harvest', 'hoe'], plant: ['use', 'plant'] } as const)[a.type as 'till' | 'water' | 'harvest' | 'clear' | 'plant'];
-        const done = this.me.perform(anim);
-        this.time.delayedCall(anim === 'use' ? 90 : 250, () => { sfx(s); if (a.type === 'water') this.splash(x, y); });
+        const done = this.me.perform(anim), wet = a.type === 'water' ? reachCells(x, y, a.size ?? 1).filter((c) => this.plots[key(c.x, c.y)]) : [];
+        this.time.delayedCall(anim === 'use' ? 90 : 250, () => { sfx(s); if (a.type === 'water') for (const c of wet) this.splash(c.x, c.y, wet.length > 4 ? 5 : 12); });
         const [ok] = await Promise.all([act(a), done]);
         if (!ok) this.feel('sad', 2500); else if (a.type === 'harvest') this.feel('laugh', 2200);
         // Nach dem letzten Auftrag zur Kamera drehen, damit man die Mimik sieht.
@@ -831,8 +856,10 @@ export class FarmScene extends Phaser.Scene {
   private showPlay(p: Played, who: AvatarSprite) {
     const def = playOf(p.kind), v = this.views.get(p.id); if (!def) return;
     this.say(who, def.lines[p.line] ?? def.lines[0]); sfx(FX[def.fx].sound); if (!v) return;
-    this.burst(def.fx, v); if (!def.shake || v.wobble) return;
-    v.wobble = true; const at = v.imgs.map((i) => i.x), k = { d: 0 };
+    this.burst(def.fx, v); if (def.shake) this.jiggle(v);
+  }
+  private jiggle(v: View) {
+    if (v.wobble) return; v.wobble = true; const at = v.imgs.map((i) => i.x), k = { d: 0 };
     this.tweens.add({ targets: k, d: Math.PI * 6, duration: 620, onUpdate: () => v.imgs.forEach((i, n) => { if (i.active) i.x = at[n] + Math.round(Math.sin(k.d) * 2); }), onComplete: () => { v.wobble = false; v.imgs.forEach((i, n) => { if (i.active) i.x = at[n]; }); } });
   }
   private burst(fx: PlayFx, v: View, count = FX[fx].n) {
@@ -847,9 +874,10 @@ export class FarmScene extends Phaser.Scene {
   private useObject(o: FarmObject) {
     const def = objectDef(o.kind), use = def.use, [w, h] = footprint(o.kind, o.rot), goals: Pt[] = [], turn = (def.rots ?? 1) > 1 ? o.rot % 4 : 0;
     this.seek = null;
-    if (use === 'door') { if (isPlace(o.kind)) { const { door } = PLACES[o.kind]; this.path = []; this.jobs = [{ goals: [door], face: { x: door.x, y: door.y - 1 }, run: async () => { await this.me.perform('use'); sfx('click'); this.knock(o.kind); } }]; } return; }
+    if (use === 'door') { if (isPlace(o.kind)) { const { door } = PLACES[o.kind]; this.path = []; this.jobs = [{ goals: [door], face: { x: door.x, y: door.y - 1 }, run: async () => { await this.me.perform('use'); sfx('click'); if (o.kind === 'smithy') set({ panel: 'smithy', hover: null }); else this.knock(o.kind); } }]; } return; }
     for (let i = -1; i <= w; i++) for (let j = -1; j <= h; j++) if ((i === -1 || j === -1 || i === w || j === h) && !this.blocked(o.x + i, o.y + j)) goals.push({ x: o.x + i, y: o.y + j });
     if (use === 'gather') { this.gather(o, goals); return; }
+    if (use === 'wild') { const a: Action = { type: 'cut', id: o.id, size: this.reach('sickle') }, why = this.check(a); if (why) { toast(why, { bad: true }); sfx('bad'); return; } this.path = []; this.jobs = [this.cutting(o, a, { x: o.x, y: o.y })]; return; }
     let face: Pt = { x: o.x + w / 2 - 0.5, y: o.y + h / 2 - 0.5 };
     // An der Wand hängt es über der eigenen Kachel
     if (def.layer === 'wall') { if (!this.blocked(o.x, o.y)) goals.splice(0, goals.length, { x: o.x, y: o.y }); face = turn % 2 ? { x: o.x - 1, y: o.y } : { x: o.x, y: o.y - 1 }; }
@@ -912,6 +940,12 @@ export class FarmScene extends Phaser.Scene {
       const px = Math.floor(wx - isoX(cx, cy) + f[4]), py = Math.floor(wy - isoY(cx, cy) + f[5]), d = path || layer === 'rug' ? -500 : layer === 'wall' ? v.obj.x + v.obj.y + 0.02 : v.obj.x + v.obj.y + (w + h) / 2;
       if (px < 0 || py < 0 || px >= f[2] || py >= f[3] || d < bd || !this.textures.getPixelAlpha(px, py, this.sheet(n), n)) continue;
       best = v.obj; bd = d;
+    }
+    // Halme und Zweige sind dünn: daneben zählt auch
+    if (!best) for (const v of this.views.values()) {
+      if (!isWild(v.obj.kind) || !pick(v.obj) || !v.imgs[0].visible) continue;
+      const [w, h] = footprint(v.obj.kind, v.obj.rot), f = this.atlas.frames[v.sig.split(':')[0]], x = wx - isoX(v.obj.x + w / 2, v.obj.y + h / 2) + f[4], y = wy - isoY(v.obj.x + w / 2, v.obj.y + h / 2) + f[5], d = v.obj.x + v.obj.y;
+      if (x >= 0 && y >= 0 && x < f[2] && y < f[3] && d > bd) { best = v.obj; bd = d; }
     }
     return best;
   }
@@ -996,8 +1030,9 @@ export class FarmScene extends Phaser.Scene {
     if (this.area === 'house' && !s.deco && t.x === HOUSE_EXIT.x && t.y >= HOUSE_EXIT.y && t.y < HOUSE_EXIT.y + 2) { this.jobs = []; this.walkTo(HOUSE_EXIT); return; }
     if (s.tool === 'deco') {
       if (s.deco) { this.placeDeco(t, p.wasTouch, w); return; }
-      const o = this.objectAt(w.x, w.y, (e) => e.kind !== 'marker');
+      const hit = this.objectAt(w.x, w.y, (e) => e.kind !== 'marker'), o = hit && isWild(hit.kind) ? null : hit;
       if (s.picked) { set({ picked: null }); return; }
+      if (hit && !o) toast('Das räumst du mit der Hand weg, nicht beim Gestalten.');
       set({ selected: o?.id ?? null }); if (o) sfx('click');
       return;
     }
@@ -1037,7 +1072,7 @@ export class FarmScene extends Phaser.Scene {
     const s = get(); if (s.tool !== 'deco' || !this.home || s.panel) return {};
     if (s.deco) { const [w, h] = footprint(s.deco.kind, s.deco.rot); return !s.deco.moveId && s.brush !== 'one' && w * h === 1 ? { mode: 'brush' } : {}; }
     if (s.framing) return { mode: 'frame' };
-    const w = this.cameras.main.getWorldPoint(p.x, p.y), o = this.objectAt(w.x, w.y, (e) => e.kind !== 'marker'), under = this.occ.get(key(t.x, t.y)), soil = this.occ.ground.get(key(t.x, t.y));
+    const w = this.cameras.main.getWorldPoint(p.x, p.y), o = this.objectAt(w.x, w.y, (e) => !isFixed(e.kind)), under = this.occ.get(key(t.x, t.y)), soil = this.occ.ground.get(key(t.x, t.y));
     if (s.picked) return s.picked.plots.includes(key(t.x, t.y)) || [o, under, soil].some((e) => e && s.picked!.ids.includes(e.id)) ? { mode: 'carry' } : {};
     return o ? { grab: o.id } : {};
   }
@@ -1141,12 +1176,12 @@ export class FarmScene extends Phaser.Scene {
     const t = this.tileAt(p), w = this.cameras.main.getWorldPoint(p.x, p.y);
     const who = s.tool === 'hand' ? this.folkAt(w.x, w.y) : null;
     if (who || (s.tool === 'hand' && (this.mateAt(w.x, w.y) || this.canHelp(t.x, t.y) || (this.isWater(t) && !this.objectAt(w.x, w.y, (e) => this.usable(e))) || this.herd.at(w.x, w.y) || this.gnomes.at(w.x, w.y))) || (s.tool !== 'deco' && this.onRoad(t))) { this.game.canvas.style.cursor = 'pointer'; this.updateTip(null); return; }
-    const o = s.tool === 'deco' ? this.objectAt(w.x, w.y, (e) => e.kind !== 'marker') : s.tool === 'hand' ? this.objectAt(w.x, w.y, (e) => this.usable(e)) : null;
+    const o = s.tool === 'deco' ? this.objectAt(w.x, w.y, (e) => !isFixed(e.kind)) : s.tool === 'hand' ? this.objectAt(w.x, w.y, (e) => this.usable(e)) : null;
     if (o) this.views.get(o.id)?.imgs.forEach((i) => i.setTint(0xfff0b8));
     else if (this.area === 'house' && t.x === HOUSE_EXIT.x && t.y >= HOUSE_EXIT.y && t.y < HOUSE_EXIT.y + 2) { this.game.canvas.style.cursor = 'pointer'; this.diamond(this.mark, HOUSE_EXIT.x, HOUSE_EXIT.y, 1, 1, 0xfff0a8, 1, 0.25); this.updateTip(null); return; }
     else if (s.tool !== 'deco') {
       const why = this.check(this.actionAt(t.x, t.y)), plot = this.plots[key(t.x, t.y)];
-      if (why === null) { if (s.tool === 'basket') this.diamond(this.mark, t.x - 1, t.y - 1, 3, 3, 0xc8ff9a, 0.6, 0.12); this.diamond(this.mark, t.x, t.y, 1, 1, 0xc8ff9a, 1, 0.3); }
+      if (why === null) { const a = this.actionAt(t.x, t.y), n = a?.type === 'clear' ? 1 : this.broad, lo = Math.floor((n - 1) / 2); if (n > 1) this.diamond(this.mark, t.x - lo, t.y - lo, n, n, 0xc8ff9a, 0.6, 0.12); this.diamond(this.mark, t.x, t.y, 1, 1, 0xc8ff9a, 1, 0.3); }
       else if (s.tool !== 'hand' && plot) this.diamond(this.mark, t.x, t.y, 1, 1, 0xff9a8a, 0.9, 0.15);
       else if (!this.blocked(t.x, t.y)) this.diamond(this.mark, t.x, t.y, 1, 1, 0xffffff, 0.55, 0.08);
     }
@@ -1166,20 +1201,21 @@ export class FarmScene extends Phaser.Scene {
     else if (!o && this.area === 'house' && t.x === HOUSE_EXIT.x && t.y >= HOUSE_EXIT.y && t.y < HOUSE_EXIT.y + 2) title = 'Hinausgehen';
     else if (s.tool !== 'deco' && this.onRoad(t)) { const { to } = this.onRoad(t)!; title = to === 'farm' ? 'Zu deiner Farm' : `Nach: ${areaName(to)}`; if (this.locked(to)) text = `Ab Stufe ${this.locked(to)}`; }
     else if (!o && s.tool === 'hand' && this.isWater(t)) { title = WATERS[this.area]!; text = met(s.state.bonds.ben) ? (this.season === 'winter' && this.area !== 'beach' && this.area !== 'sea' ? 'Eisloch schlagen und angeln' : 'Angel auswerfen') : 'Ben im Dorf leiht dir eine Angel'; }
-    else if (o) { const HINT = { wardrobe: 'Kleidung wechseln', storage: 'Lager öffnen', shop: 'Kaufen und verkaufen', sit: 'Hinsetzen', tasks: 'Aufgaben ansehen', door: 'Anklopfen', stable: 'Tiere versorgen', work: this.workTip(o.id), gather: this.nodeTip(o), sign: 'Karte ansehen', fest: 'Spenden und Belohnungen', boat: 'Aufs Meer hinausfahren', house: 'Hineingehen', mail: 'Nachrichten lesen', sleep: 'Hinlegen', bath: 'Ein Bad nehmen', lamp: o.on ? 'Ausschalten' : 'Einschalten', curios: 'Fundstücke ansehen', story: chapterDone(s.state.player, CHAPTERS[0]) ? 'Hineinschauen' : 'Genauer ansehen', gnomes: 'Anklopfen' }, d = objectDef(o.kind); title = d.name; text = s.tool !== 'hand' ? '' : d.use ? HINT[d.use] : playOf(o.kind)?.verb ?? ''; }
+    else if (o) { const HINT = { wardrobe: 'Kleidung wechseln', storage: 'Lager öffnen', shop: 'Kaufen und verkaufen', sit: 'Hinsetzen', tasks: 'Aufgaben ansehen', door: 'Anklopfen', stable: 'Tiere versorgen', work: this.workTip(o.id), gather: this.nodeTip(o), sign: 'Karte ansehen', fest: 'Spenden und Belohnungen', boat: 'Aufs Meer hinausfahren', house: 'Hineingehen', mail: 'Nachrichten lesen', sleep: 'Hinlegen', bath: 'Ein Bad nehmen', lamp: o.on ? 'Ausschalten' : 'Einschalten', curios: 'Fundstücke ansehen', story: chapterDone(s.state.player, CHAPTERS[0]) ? 'Hineinschauen' : 'Genauer ansehen', gnomes: 'Anklopfen', wild: this.wildTip(o) }, d = objectDef(o.kind); title = d.name; text = s.tool !== 'hand' ? '' : o.kind === 'smithy' ? 'Werkzeuge verbessern' : d.use ? HINT[d.use] : playOf(o.kind)?.verb ?? ''; }
     else if (o === undefined && s.hover && !plot) return;
     else if (plot) [title, text] = this.plotTip(plot);
     if (!title) { if (s.hover) set({ hover: null }); return; }
     if (s.hover?.title !== title || s.hover.text !== text || s.hover.x !== p.x * k || s.hover.y !== p.y * k) set({ hover: { x: p.x * k, y: p.y * k, title, text } });
   }
+  private wildTip(o: FarmObject) { if (!isWild(o.kind)) return ''; const d = wildDef(o.kind); return tierOf(get().state!.player, d.tool) >= d.tier ? d.verb : `Dafür brauchst du eine ${TOOLS[d.tool].name} aus ${TIER_LABEL[d.tier - 1]}`; }
   private workTip(id: string) { const l = jobsAt(this.works, id), t = now(), last = l[l.length - 1]; return !last ? 'Etwas herstellen' : last.end <= t ? 'Fertig zum Abholen' : `Arbeitet noch ${duration(last.end - t)}`; }
   private plotTip(p: Plot): [string, string] {
     const t = now(), wet = isWet(p, t);
     if (!p.crop) return ['Acker', wet ? 'Nass. Bereit zum Säen.' : 'Bereit zum Säen.'];
     return [CROPS[p.crop].name, isRipe(p, t) ? 'Reif zum Ernten!' : `Reif in ${duration(ripeAt(p) - t)}${wet ? '' : this.canHelp(p.x, p.y) ? '. Antippen und gießen helfen' : ' – gießen hilft'}`];
   }
-  private splash(x: number, y: number) {
-    for (let i = 0; i < 12; i++) {
+  private splash(x: number, y: number, drops = 12) {
+    for (let i = 0; i < drops; i++) {
       const tx = isoX(x + 0.5, y + 0.5) + (Math.random() - 0.5) * 40, ty = isoY(x + 0.5, y + 0.5) + (Math.random() - 0.5) * 18, d = this.add.image(tx + (isoX(this.me.x, this.me.y) - tx) * 0.4, ty - 26, 'drop').setDepth(x + y + 1.5);
       this.tweens.add({ targets: d, x: tx, y: ty, duration: 220 + Math.random() * 160, ease: 'Quad.in', onComplete: () => d.destroy() });
     }

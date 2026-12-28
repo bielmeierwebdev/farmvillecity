@@ -39,3 +39,5 @@ export * from './move';
 export * from './help';
 export * from './protocol';
 export * from './paint';
+export * from './tools';
+export * from './wild';

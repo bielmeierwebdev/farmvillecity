@@ -1,12 +1,12 @@
 import type { Paintwork } from './paint';
 import type { Season } from './time';
 
-export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard' | 'home' | /** Bodenschicht: Wasser und Beläge, darauf darf etwas stehen */ 'ground' | /** Steht nur im Wasser */ 'wet';
+export type ObjectCategory = 'building' | 'path' | 'fence' | 'plant' | 'decor' | 'yard' | 'home' | /** Wildwuchs zum Wegräumen */ 'wild' | /** Bodenschicht: Wasser und Beläge, darauf darf etwas stehen */ 'ground' | /** Steht nur im Wasser */ 'wet';
 export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
   price?: number; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
-  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
+  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes' | 'wild'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
   /** Möbel: Reiter im Katalog, Ebene (sonst Boden) und Sitzhöhe in Pixeln */ tab?: HomeTab; layer?: 'rug' | 'wall'; lift?: number;
 }
 const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
@@ -17,6 +17,7 @@ export type HomeTab = (typeof HOME_TABS)[number][0];
 const h = (name: string, tab: HomeTab, price: number, extra: Partial<ObjectDef> = {}): ObjectDef => ({ name, w: 1, h: 1, category: 'home', solid: tab !== 'rug' && tab !== 'wall', price, tab, ...(tab === 'rug' || tab === 'wall' ? { layer: tab } : {}), ...extra });
 
 const site = (name: string, w = 1, h = 1, use?: ObjectDef['use']): ObjectDef => ({ name, w, h, category: 'building', solid: true, use });
+const wild = (name: string, extra: Partial<ObjectDef> = {}): ObjectDef => ({ name, w: 1, h: 1, category: 'wild', solid: true, use: 'wild', ...extra });
 const fest = (name: string, marks: number, season: Season): ObjectDef => ({ name, w: 1, h: 1, category: 'decor', solid: true, marks, fest: season });
 
 export const OBJECTS = {
@@ -70,6 +71,8 @@ export const OBJECTS = {
   // Festschmuck, nur gegen Festmarken
   blossom_arch: { ...fest('Blütenbogen', 14, 'spring'), solid: false }, beehive: fest('Bienenkorb', 9, 'spring'), parasol: fest('Sonnenschirm', 9, 'summer'), lampion: fest('Lampionmast', 14, 'summer'),
   pumpkins: fest('Kürbisberg', 9, 'autumn'), harvest_crown: fest('Erntekrone', 14, 'autumn'), snowman: fest('Schneemann', 9, 'winter'), fairy_tree: fest('Lichterbaum', 14, 'winter'),
+  // Wildwuchs, siehe wild.ts
+  weeds: wild('Unkraut', { solid: false }), bramble: wild('Dornengestrüpp'), twigs: wild('Äste', { solid: false }), old_stump: wild('Morscher Baumstumpf'), trunk: wild('Umgestürzter Baum', { w: 2 }), rubble: wild('Geröll'), crag: wild('Großer Felsen', { w: 2, h: 2 }),
   // Möbel fürs Haus. Bei Drehung 0 steht die Rückseite an der hinteren rechten Wand.
   stool: h('Hocker', 'seat', 15, { use: 'sit', lift: 7 }), chair: h('Holzstuhl', 'seat', 25, { use: 'sit', rots: 4, lift: 7 }), armchair: h('Ohrensessel', 'seat', 90, { use: 'sit', rots: 4, lift: 6 }), sofa: h('Sofa', 'seat', 160, { w: 2, use: 'sit', rots: 4, lift: 6 }),
   bed: h('Bett', 'seat', 80, { h: 2, use: 'sleep', rots: 2 }), big_bed: h('Himmelbett', 'seat', 420, { w: 2, h: 2, use: 'sleep', rots: 2, level: 4 }),

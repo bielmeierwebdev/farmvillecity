@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, sql, inArray } from 'drizzle-orm';
 import { villageGifts, withVillage, STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
-  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, starterFarm,
+  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, starterFarm, landOf, overgrow,
   type Action, type Avatar, type Bonds, type NpcId, type FarmState, type Patch, type PhotoMeta, type Player, type FestState, type ItemId,
 } from '@fl/shared';
 import type { Db } from './db';
@@ -32,11 +32,14 @@ export class Game {
   }
   async load(id: string): Promise<FarmState> {
     const s = await this.db.transaction((tx) => this.read(tx, id));
-    // Farmen von früher bekommen ihre erste Einrichtung
-    return s.player.life.home.ready ? s : this.db.transaction(async (tx) => this.moveIn(tx, await this.read(tx, id, true)));
+    // Farmen von früher bekommen ihre erste Einrichtung und verwilderte Ecken
+    return this.settled(s) ? s : this.db.transaction(async (tx) => this.moveIn(tx, await this.read(tx, id, true)));
   }
-  /** Stellt einmalig die Startmöbel auf. */
+  private settled(s: FarmState) { return s.player.life.home.ready && s.player.life.wild > landOf(s.objects); }
+  /** Stellt einmalig die Startmöbel auf und lässt freie Ecken verwildern. */
   private async moveIn(tx: Tx, s: FarmState): Promise<FarmState> {
+    if (this.settled(s)) return s;
+    const wild = overgrow(s, randomUUID); if (wild) { await this.write(tx, s.player.id, wild); s = mergePatch(s, wild); }
     if (s.player.life.home.ready) return s;
     const patch: Patch = { player: { ...s.player, life: { ...s.player.life, home: { ...s.player.life.home, ready: true } } }, furniture: Object.fromEntries(STARTER_HOME.map((o) => { const id = randomUUID(); return [id, { ...o, id }]; })) };
     await this.write(tx, s.player.id, patch);

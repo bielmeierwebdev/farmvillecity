@@ -17,6 +17,7 @@ import { Barter } from './Market';
 import { Phone } from './Phone';
 import { Talk } from './Talk';
 import { Night } from './Sleep';
+import { Smithy } from './Smithy';
 import { Settings, Shop, Storage } from './Windows';
 import { BuildingWindow } from './Yard';
 
@@ -69,6 +70,7 @@ function Play() {
       {panel === 'boat' && <BoatWindow onClose={close} />}
       {panel === 'story' && <Glasshouse onClose={close} />}
       {panel === 'gnome' && <GnomeWindow onClose={close} />}
+      {panel === 'smithy' && <Smithy onClose={close} />}
       {panel === 'rooms' && <RoomsWindow onClose={close} />}
       <Phone />
       <Night />

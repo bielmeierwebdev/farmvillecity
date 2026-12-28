@@ -3,7 +3,7 @@ import {
   canFurnish, CURIOS, homeMask, HOUSE_EXIT, houseOcc, layerOf, lookOf, planOf, playOf, realDay, roomNear, seatOn, SEAT_REACH, SEATS, type Home, type Played, type PlayFx,
   activeFavors, seasonHint, ANIMALS, applyAction, ITEM_IDS, isWork, jobsAt, moodOf, recipe, BORDER, favorOf, AREAS, areaName, BIG_LAKE, duneY, SHORE, shoreY, exitAt, EXITS, gate, GATHER, isNode, itemName, LAG as FISH_LAG, landSize, leaving, nodeDef, nodeState, SIZE, festAt, isPlace, levelOf, met, NPC_IDS, npcAt, NPCS, outAgain, PLACES, canPlace, connections, CROPS, findPath, footprint, gameTime, hash, isBlocked, isPath, isRipe, isWet, key, LAKE_DY, MAP_SIZE, objectDef, Occupancy, occupancy, ripeAt, RuleError, SPAWN, stageOf, terrainAt, weatherOf,
   groundAt, lookSig, type Paintwork, isFlat, isGround, gnomeDef, type GnomeId, type Hideout, areaCells, type Design, designFits, lineCells, MAX_DESIGN, NO_DESIGN, pickArea, planCells, shift,
-  areaObjects, chopDef, dayIndexOf, regrowIn,
+  areaObjects, isSprinkler, sprayCells, sprayOn, chopDef, dayIndexOf, regrowIn,
   isFixed, isWild, wildDef, reachCells, sizeOf, tierOf, TIER_LABEL, TOOLS, type ToolId,
   type Action, type Animal, type Area, type PublicArea, type Job as WorkJob, type Entered, type Face, type FarmObject, type Goto, type Move, type Peer, type NpcId, type NpcPose, type FarmState, type Gain, type ObjectKind, type Exit, type Plot, type Pt, type Season, type Weather, BRINGS, CHAPTERS, chapterDone, glassLook, storyOf } from '@fl/shared';
 import { avatarPos, on, peers } from '../bus';
@@ -70,7 +70,7 @@ export class FarmScene extends Phaser.Scene {
   /** Ausgeworfene Angel */ private line: { /** Bis dahin zappelt der Schwimmer, null solange nichts beißt */ until: number | null; busy: boolean } | null = null; private rings!: Phaser.GameObjects.Graphics;
   private area: Area = 'farm'; private moving = false; private scenery: Img[] = []; private folk = new Map<NpcId, Folk>(); private seek: NpcId | null = null; private seekAt: Pt | null = null;
   private mates = new Map<string, Mate>(); private bubbles: Bubble[] = []; private sent: Move | null = null; private sendTimer = 0; private wardrobe: Promise<unknown> = Promise.resolve();
-  private frameTimer = 0; private slowTimer = 0; private smokeTimer = 0; private off: (() => void)[] = [];
+  private frameTimer = 0; private slowTimer = 0; private smokeTimer = 0; private sprayTick = 0; private off: (() => void)[] = [];
 
   constructor() { super('farm'); }
   private get objects(): Record<string, FarmObject> { return this.area === 'farm' ? this.farmObjects : this.area === 'house' ? (get().visit?.house?.furniture ?? get().state!.furniture) : this.around(this.area); }
@@ -466,7 +466,7 @@ export class FarmScene extends Phaser.Scene {
       if (c.night) c.i.setAlpha(0.4 + 0.6 * Math.abs(Math.sin(this.time.now / 700 + c.y * 3))); else if (gulls) c.i.setTexture(Math.floor(this.time.now / 260 + c.y) % 5 < 2 ? 'gull0' : 'gull1'); else c.i.setTexture(Math.floor(this.time.now / 110 + c.x) % 2 ? 'butterfly0' : 'butterfly1');
     }
     if ((this.smokeTimer += dms) > 620) {
-      this.smokeTimer = 0;
+      this.smokeTimer = 0; this.spray();
       for (const w of this.views.values()) {
         const sm = this.atlas.meta[w.sig.split(':')[0]]?.smoke; if (!sm || (isWork(w.obj.kind) && !w.busy)) continue;
         const [fw, fh] = footprint(w.obj.kind, w.obj.rot), p = this.add.image(isoX(w.obj.x + fw / 2, w.obj.y + fh / 2) + sm[0], isoY(w.obj.x + fw / 2, w.obj.y + fh / 2) + sm[1], 'puff').setName('puff').setDepth(890).setAlpha(0.8).setScale(0.6);
@@ -1165,6 +1165,17 @@ export class FarmScene extends Phaser.Scene {
     if (fill) g.fillStyle(color, fill).fillPoints(q, true);
     if (line) g.lineStyle(1, color, line).strokePoints(q, true, true);
   }
+  /** Zeigt, welche Kacheln ein Sprenger erreicht */
+  private sprayMark(o: { kind: ObjectKind; x: number; y: number }) { if (this.area === 'farm') for (const c of sprayCells(o)) this.diamond(this.mark, c.x, c.y, 1, 1, 0x7fd0ff, 0.8, 0.22); }
+  /** Wasserbogen von jedem Sprenger: am frühen Morgen dicht, danach ab und zu */
+  private spray() {
+    if (this.area !== 'farm' || this.weather === 'rain' || !sprayOn(now())) return; const early = gameTime(now()).clock < 8; this.sprayTick++;
+    for (const v of this.views.values()) if (isSprinkler(v.obj.kind) && (early || (this.sprayTick + v.obj.x + v.obj.y) % 8 === 0)) {
+      const { x, y } = v.obj, sx = isoX(x + 0.5, y + 0.5), sy = isoY(x + 0.5, y + 0.5) - 20; if (!this.cameras.main.worldView.contains(sx, sy)) continue;
+      const cells = sprayCells(v.obj); for (const c of cells.length > 8 ? cells : [...cells, ...cells]) { const tx = isoX(c.x + 0.5, c.y + 0.5) + (Math.random() - 0.5) * 36, ty = isoY(c.x + 0.5, c.y + 0.5) + (Math.random() - 0.5) * 16, d = this.add.image(sx, sy, 'drop').setDepth(890).setScale(2).setTint(Math.random() < 0.6 ? 0x4fa8e8 : 0xa8e0ff), top = Math.min(sy, ty) - 14, duration = 420 + Math.random() * 200;
+        this.tweens.add({ targets: d, x: tx, duration, delay: Math.random() * 380 }).on('start', () => this.tweens.chain({ targets: d, tweens: [{ y: top, duration: duration * 0.4, ease: 'Quad.out' }, { y: ty, duration: duration * 0.6, ease: 'Quad.in' }], onComplete: () => d.destroy() })); }
+    }
+  }
   private drawGrid() {
     this.grid.clear(); if (!get().settings.grid && !(get().tool === 'deco' && this.home)) return;
     for (let x = BORDER; x < this.wide - BORDER; x++) for (let y = BORDER; y < this.tall - BORDER; y++) if (terrainAt(x, y, this.area, this.land) === (this.area === 'house' ? 'floor' : 'grass')) this.diamond(this.grid, x, y, 1, 1, 0xffffff, 0.16, 0);
@@ -1193,6 +1204,7 @@ export class FarmScene extends Phaser.Scene {
       if (!at) return;
       const swap = !s.deco.moveId && w * h === 1 ? planCells(s.state, s.deco.kind, s.deco.rot, [at], now()).design : null, ok = swap ? swap.add.length + swap.stow.length > 0 : canPlace(s.state, s.deco.kind, at.x, at.y, s.deco.rot, s.deco.moveId);
       this.diamond(this.mark, at.x, at.y, w, h, ok ? 0xc8ff9a : 0xff7a6a, 1, 0.35);
+      this.sprayMark({ kind: s.deco.kind, ...at });
       const n = this.frameOf({ ...s.deco, ...at }), path = isFlat(s.deco.kind);
       const gx = isoX(at.x + w / 2, at.y + h / 2), gy = isoY(at.x + w / 2, at.y + h / 2);
       this.ghost = [...(s.deco.kind === 'mill' ? [this.sprite('sails.0', gx, gy).setDepth(951).setAlpha(0.75)] : []), this.sprite(n, isoX(at.x + (path ? 0 : w / 2), at.y + (path ? 0 : h / 2)), isoY(at.x + (path ? 0 : w / 2), at.y + (path ? 0 : h / 2))).setDepth(path ? DEPTH.mark : 950).setAlpha(0.75).setTint(ok ? 0xffffff : 0xff9a8a)];
@@ -1203,7 +1215,7 @@ export class FarmScene extends Phaser.Scene {
     const who = this.bare ? this.folkAt(w.x, w.y) : null;
     if (who || (this.bare && (this.mateAt(w.x, w.y) || this.canHelp(t.x, t.y) || (this.isWater(t) && !this.objectAt(w.x, w.y, (e) => this.usable(e))) || this.herd.at(w.x, w.y) || this.gnomes.at(w.x, w.y))) || (s.tool !== 'deco' && this.onRoad(t))) { this.game.canvas.style.cursor = 'pointer'; this.updateTip(null); return; }
     const o = s.tool === 'deco' ? this.objectAt(w.x, w.y, (e) => !isFixed(e.kind)) : this.bare ? this.target(w) ?? this.objectAt(w.x, w.y, (e) => this.usable(e)) : null;
-    if (o) this.views.get(o.id)?.imgs.forEach((i) => i.setTint(0xfff0b8));
+    if (o) { this.sprayMark(o); this.views.get(o.id)?.imgs.forEach((i) => i.setTint(0xfff0b8)); }
     else if (this.area === 'house' && t.x === HOUSE_EXIT.x && t.y >= HOUSE_EXIT.y && t.y < HOUSE_EXIT.y + 2) { this.game.canvas.style.cursor = 'pointer'; this.diamond(this.mark, HOUSE_EXIT.x, HOUSE_EXIT.y, 1, 1, 0xfff0a8, 1, 0.25); this.updateTip(null); return; }
     else if (s.tool !== 'deco') {
       const why = this.check(this.actionAt(t.x, t.y)), plot = this.plots[key(t.x, t.y)];
@@ -1238,7 +1250,7 @@ export class FarmScene extends Phaser.Scene {
   private plotTip(p: Plot): [string, string] {
     const t = now(), wet = isWet(p, t);
     if (!p.crop) return ['Acker', wet ? 'Nass. Bereit zum Säen.' : 'Bereit zum Säen.'];
-    return [CROPS[p.crop].name, isRipe(p, t) ? 'Reif zum Ernten!' : `Reif in ${duration(ripeAt(p) - t)}${wet ? '' : this.canHelp(p.x, p.y) ? '. Antippen und gießen helfen' : ' – gießen hilft'}`];
+    return [CROPS[p.crop].name, isRipe(p, t) ? 'Reif zum Ernten!' : `Reif in ${duration(ripeAt(p) - t)}${wet ? (p.spray ? ', der Sprenger gießt' : '') : this.canHelp(p.x, p.y) ? '. Antippen und gießen helfen' : ' – gießen hilft'}`];
   }
   private splash(x: number, y: number, drops = 12) {
     for (let i = 0; i < drops; i++) {

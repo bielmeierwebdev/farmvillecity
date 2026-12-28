@@ -33,7 +33,14 @@ export function bed(kind: 'sun' | 'lavender' | 'rose', season: Season): Model {
   }
   return m;
 }
+/** Rasensprenger: Fuß, Rohr und drehbare Arme mit Düsen. Je besser, desto mehr Arme. */
+const sprinkler = (metal: string, light: string, arms: number) => () => {
+  const m = new Model(); m.add(STONE, stones(0.2), cyl(0, 0, 0, 0.09, 0.27, 0.23)); m.add(metal, undefined, cyl(0, 0, 0.09, 0.15, 0.15, 0.12), cyl(0, 0, 0.12, 0.5, 0.05)); m.add(light, undefined, torus(0, 0, 0.3, 0.06, 0.022), sph(0, 0, 0.56, 0.085));
+  for (let i = 0; i < arms; i++) { const a = i * Math.PI * 2 / arms + (arms === 2 ? -0.7 : 0.4), u = Math.cos(a), v = Math.sin(a); m.add(metal, undefined, cap([0, 0, 0.53], [u * 0.25, v * 0.25, 0.58], 0.034)); m.add(light, undefined, cap([u * 0.25, v * 0.25, 0.58], [u * 0.28, v * 0.28, 0.67], 0.045, 0.032)); }
+  return m;
+};
 export const GARDEN: Record<string, () => Model> = {
+  sprinkler: sprinkler('#c4713f', '#f0a56c', 2), sprinkler_steel: sprinkler('#7f93ab', '#d3e0ea', 3), sprinkler_gold: sprinkler('#d99a2b', '#ffdf7a', 4),
   bird_bath: () => { const m = new Model(); m.add(STONE, speckle(0.8, 0.06), cyl(0, 0, 0, 0.08, 0.24), cyl(0, 0, 0.08, 0.5, 0.1, 0.07), cut(cyl(0, 0, 0.5, 0.64, 0.16, 0.32), cyl(0, 0, 0.58, 0.9, 0.26))); m.add('#6fc0dc', undefined, cyl(0, 0, 0.56, 0.6, 0.27)); m.add('#5b8bc9', undefined, ell(0.2, -0.16, 0.73, 0.1, 0.075, 0.075), sph(0.27, -0.1, 0.81, 0.055), cap([0.13, -0.22, 0.74], [0.02, -0.32, 0.8], 0.03, 0.015)); m.add('#f0a35a', undefined, cap([0.31, -0.06, 0.8], [0.35, -0.02, 0.79], 0.018, 0.006), ell(0.25, -0.1, 0.71, 0.06, 0.055, 0.05)); return m; },
   windwheel: () => { const m = new Model(); m.add(CREAM, undefined, cyl(0, 0, 0, 1.05, 0.028)); const C = ['#d9544a', GOLD, '#5b8bc9', '#7dbb4e', '#f29ac0', '#f0953c']; C.forEach((c, i) => { const a = i * 1.047 + 0.2, u = Math.cos(a), v = Math.sin(a), p = (r: number, k: number): [number, number, number] => [0.05 + r * (u * 0.7 - v * k * 0.7), 0.05 - r * (u * 0.7 - v * k * 0.7), 1.05 + r * (v + u * k)]; m.add(c, undefined, cap(p(0.08, 0), p(0.27, 0.12), 0.03, 0.085)); }); m.add(GOLD, undefined, sph(0.09, 0.09, 1.05, 0.05)); return m; },
   log_pile: () => { const m = new Model(); for (const x of [-0.4, 0.4]) m.add(DARK, grain, box(x, 0, 0.3, 0.03, 0.05, 0.3)); [[0, 4], [1, 3], [2, 2]].forEach(([r, n]) => { for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 0.19, z = 0.1 + r * 0.165; m.add('#8a5f42', grain, cap([x, -0.2, z], [x, 0.2, z], 0.092)); m.add('#edcb96', (a, _b, c) => (Math.floor(Math.hypot(a - x, c - z) / 0.03) % 2 ? -0.7 : 0.2), ell(x, 0.28, z, 0.08, 0.025, 0.08)); } }); return m; },

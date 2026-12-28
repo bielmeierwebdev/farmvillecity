@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DAY_MS, dayStart, DEFAULT_AVATAR, findPath, isBlocked, MAP_SIZE, npcAt, occupancy, SPAWN, VILLAGE_OCC, weatherOf, type Action, type Area, type ClientEvents, type FarmState, type Patch, type Reply, type ServerEvents } from '@fl/shared';
+import { starterFarm, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, isBlocked, MAP_SIZE, npcAt, occupancy, SPAWN, VILLAGE_OCC, weatherOf, type Action, type Area, type ClientEvents, type FarmState, type Patch, type Reply, type ServerEvents } from '@fl/shared';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
 import { startServer } from '../src/server';
@@ -22,7 +22,7 @@ const ok = <T>(r: Reply<T>): T => { if (!r.ok) throw new Error(r.error); return 
 
 beforeAll(async () => {
   const d = await openDb({});
-  game = new Game(d.db);
+  game = new Game(d.db, starterFarm);
   const s = startServer(game, { port: 0, clock: () => t });
   port = await s.ready;
   stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); };

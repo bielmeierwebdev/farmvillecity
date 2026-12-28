@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dayStart, DEFAULT_AVATAR, findPath, isBlocked, MAP_SIZE, occupancy, weatherOf, type ClientEvents, type Entered, type FarmState, type Goto, type Message, type Peer, type Person, type Profile, type Reply, type ServerEvents, type Social } from '@fl/shared';
+import { starterFarm, dayStart, DEFAULT_AVATAR, findPath, isBlocked, MAP_SIZE, occupancy, weatherOf, type ClientEvents, type Entered, type FarmState, type Goto, type Message, type Peer, type Person, type Profile, type Reply, type ServerEvents, type Social } from '@fl/shared';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
 import { players, plots, reports, sessions } from '../src/schema';
@@ -23,7 +23,7 @@ type P = Awaited<ReturnType<typeof person>>;
 async function befriend(a: P, b: P) { ok(await ask(a.c, 'social:act', { type: 'request', id: b.id })); ok(await ask(b.c, 'social:act', { type: 'accept', id: a.id })); }
 
 async function start() {
-  const d = await openDb({}); game = new Game(d.db);
+  const d = await openDb({}); game = new Game(d.db, starterFarm);
   const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready;
   stop = async () => { clients.splice(0).forEach((c) => c.disconnect()); await s.close(); await d.close(); };
 }

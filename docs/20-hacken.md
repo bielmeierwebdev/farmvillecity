@@ -18,4 +18,4 @@ Vierter Schritt des Umbaus, zweiter Teil.
 - Aktion `chop` mit `area`. `world.ts` prüft Gebiet und Abstand.
 
 ## Danach
-Sprinkler, tiefere Freundschaften bis zur Hochzeit.
+Sprenger, siehe `21-sprenger.md`. Dann tiefere Freundschaften bis zur Hochzeit.

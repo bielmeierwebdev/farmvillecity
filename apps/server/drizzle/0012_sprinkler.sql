@@ -1,0 +1,1 @@
+ALTER TABLE "plots" ADD COLUMN "spray" boolean DEFAULT false NOT NULL;

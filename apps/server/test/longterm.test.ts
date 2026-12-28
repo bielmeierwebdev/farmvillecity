@@ -1,13 +1,13 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { areaBlocked, chopDef, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
+import { starterFarm, areaBlocked, canPlace, key, NO_DESIGN, chopDef, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
 import { players } from '../src/schema';
 import { startServer } from '../src/server';
 
-let t = dayStart(480 + 6), port = 0, stop: () => Promise<void>, game: Game;
+let t = dayStart(480 + 6), db: Awaited<ReturnType<typeof openDb>>['db'], port = 0, stop: () => Promise<void>, game: Game;
 type C = Socket<ServerEvents, ClientEvents>;
 const clients: C[] = [];
 const raw = (c: C) => c as unknown as { emit: (...x: unknown[]) => void };
@@ -21,7 +21,7 @@ async function walk(c: C, area: PublicArea, from: { x: number; y: number }, x: n
   const path = findPath(MAP_SIZE, block, () => 1, { x: Math.floor(from.x), y: Math.floor(from.y) }, goals)!;
   for (const p of path) { t += 600; c.emit('world:move', { x: p.x + 0.5, y: p.y + 0.5, dir: 0, anim: 'walk' }); await new Promise((r) => setTimeout(r, 12)); }
 }
-beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
+beforeAll(async () => { const d = await openDb({}); db = d.db; game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
 afterAll(() => stop());
 
 describe('Gebiete und Feste auf dem Server', () => {
@@ -86,6 +86,12 @@ describe('Gebiete und Feste auf dem Server', () => {
     expect(await chop(far)).toMatchObject({ ok: false, error: 'Dafür stehst du zu weit weg.' }); expect((await chop(near, 'farm')).ok).toBe(false); expect((await chop(Object.values(MAPS.forest).find((o) => o.kind === 'oak')!, 'forest')).ok).toBe(false);
     await walk(c, 'village', e, near.x, near.y); const r = await Promise.all([chop(near), chop(near), chop(near)]); expect(r.filter((x) => x.ok)).toHaveLength(1);
     const s = await game.load(id); expect(s.player.stats.chop).toBe(1); expect(Object.keys(s.player.life.cut)).toEqual([near.id]);
+  });
+  it('Sprenger baut man nur in der Schmiede, und die Felder merken sich das Gießen', async () => {
+    const { c, id } = await person('Greta'); expect(await ask(c, 'action', { type: 'forge', kind: 'sprinkler' })).toMatchObject({ ok: false, error: 'Das macht Oskar in der Schmiede im Dorf.' });
+    await db.update(players).set({ xp: xpForLevel(4), coins: 900 }).where(eq(players.id, id)); await db.transaction((tx) => game.write(tx, id, { inventory: { wood: 9, stone: 9 } }));
+    await game.act(id, { type: 'forge', kind: 'sprinkler' }, Date.now()); let s = await game.load(id); const p = Object.values(s.plots)[0], free = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, y]) => ({ x: p.x + x, y: p.y + y })).find((e) => canPlace(s, 'sprinkler', e.x, e.y, 0))!;
+    await game.act(id, { type: 'design', ...NO_DESIGN, add: [{ kind: 'sprinkler', ...free, rot: 0 }] }, Date.now()); s = await game.load(id); expect(s.plots[key(p.x, p.y)].spray).toBe(true); expect(Object.values(s.plots).filter((e) => !e.spray).length).toBeGreaterThan(3);
   });
   it('liest alte Spielstände ohne Langzeitwerte', async () => {
     const { id } = await person('Alt'); await game.db.update(players).set({ life: {} }).where(eq(players.id, id)); expect((await game.load(id)).player.life).toEqual({ ...NEW_LIFE, wild: 1, home: { ...NEW_LIFE.home, ready: true } });

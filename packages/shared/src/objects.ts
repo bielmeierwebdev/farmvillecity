@@ -6,7 +6,7 @@ export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
   price?: number; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
-  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes' | 'wild'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number;
+  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes' | 'wild'; /** ab dieser Stufe */ level?: number; /** höchstens so viele je Farm */ max?: number; /** Baut nur Oskar in der Schmiede */ made?: boolean;
   /** Möbel: Reiter im Katalog, Ebene (sonst Boden) und Sitzhöhe in Pixeln */ tab?: HomeTab; layer?: 'rug' | 'wall'; lift?: number;
 }
 const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
@@ -51,6 +51,7 @@ export const OBJECTS = {
   coop: d('Hühnerstall', 'yard', 120, { w: 3, h: 2, use: 'stable', level: 2, max: 2 }), shed: d('Weidestall', 'yard', 350, { w: 4, h: 3, use: 'stable', level: 3, max: 2 }),
   mill: d('Windmühle', 'yard', 180, { w: 2, h: 2, use: 'work', level: 2, max: 1 }), oven: d('Backofen', 'yard', 240, { w: 2, h: 2, use: 'work', level: 3, max: 1 }),
   dairy: d('Käserei', 'yard', 420, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), jam_kitchen: d('Marmeladenküche', 'yard', 380, { w: 3, h: 2, use: 'work', level: 4, max: 1 }), loom: d('Webstube', 'yard', 560, { w: 3, h: 2, use: 'work', level: 5, max: 1 }),
+  sprinkler: d('Kupfersprenger', 'yard', 100, { made: true }), sprinkler_steel: d('Stahlsprenger', 'yard', 340, { made: true }), sprinkler_gold: d('Goldsprenger', 'yard', 1000, { made: true }),
   path_dirt: d('Erdweg', 'path', 2), path_stone: d('Steinweg', 'path', 5), path_brick: d('Ziegelweg', 'path', 6),
   fence: d('Holzzaun', 'fence', 4), wall_stone: d('Steinmauer', 'fence', 8), hedge: d('Hecke', 'fence', 7), gate: d('Gartentor', 'fence', 15, { solid: false }),
   // Gelände. `lawn` ist nur der Pinsel, der Wasser und Beläge wieder wegnimmt.
@@ -86,6 +87,8 @@ export const OBJECTS = {
 
 export type ObjectKind = keyof typeof OBJECTS;
 export const OBJECT_KINDS = Object.keys(OBJECTS) as [ObjectKind, ...ObjectKind[]];
+/** Gebäude, die man einlagern und wieder aufstellen, aber weder kaufen noch verkaufen kann */
+export const isLoose = (k: ObjectKind) => k === 'barn' || k === 'board';
 export const objectDef = (k: ObjectKind): ObjectDef => OBJECTS[k];
 export interface FarmObject { id: string; kind: ObjectKind; x: number; y: number; rot: number; /** Lampe, Kamin oder Grammofon ist an */ on?: boolean; /** Anstrich */ look?: Paintwork | null }
 export function footprint(kind: ObjectKind, rot: number): [number, number] {

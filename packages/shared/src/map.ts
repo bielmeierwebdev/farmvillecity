@@ -119,8 +119,14 @@ export function connections(occ: Occupancy, o: Pick<FarmObject, 'kind' | 'x' | '
 
 /** Die Kachel vor der Haustür. */
 export function doorOf(objects: Record<string, FarmObject>): Pt { const h = Object.values(objects).find((o) => objectDef(o.kind).use === 'house'); return h ? { x: h.x + 2, y: h.y + 4 } : { x: 13, y: 10 }; }
-/** Startzustand eines neuen Grundstücks. */
-export function starterFarm(now: number): { plots: Plot[]; objects: Omit<FarmObject, 'id'>[]; inventory: Record<string, number> } {
+/** Neue Farm: nur Haus und Verkaufsstand. Die übrige Ausstattung liegt im Lager, jede Person stellt sie hin, wo sie mag. */
+export function newFarm(now: number): ReturnType<typeof starterFarm> {
+  const { objects, inventory } = starterFarm(now), kit: Record<string, number> = { ...inventory }, stays = (k: ObjectKind) => k === 'house' || k === 'stall';
+  for (const { kind } of objects) if (!stays(kind)) kit[`home_${kind}`] = (kit[`home_${kind}`] ?? 0) + 1;
+  return { plots: [], objects: objects.filter((o) => stays(o.kind)), inventory: kit, wild: 1 };
+}
+/** Eingerichtete Farm von früher. Daraus stammt die Ausstattung im Lager neuer Farmen. */
+export function starterFarm(now: number): { plots: Plot[]; objects: Omit<FarmObject, 'id'>[]; inventory: Record<string, number>; /** Schon verwilderte Landstücke, siehe `overgrow` */ wild: number } {
   const objects: Omit<FarmObject, 'id'>[] = [];
   const used = new Set<string>();
   const put = (kind: ObjectKind, x: number, y: number, rot = 0) => {
@@ -150,5 +156,5 @@ export function starterFarm(now: number): { plots: Plot[]; objects: Omit<FarmObj
     ['rock', 20, 21], ['rock', 27, 25], ['stump', 23, 16], ['bush', 25, 26], ['bush', 18, 22], ['flowers_blue', 21, 26], ['flowers_yellow', 19, 24],
     ['flowers_red', 24, 17], ['flowers_yellow', 16, 20], ['flowers_red', 15, 24],
   ] as [ObjectKind, number, number][]) put(k, x, y);
-  return { plots, objects, inventory: { seed_wheat: 8, seed_carrot: 4 } };
+  return { plots, objects, inventory: { seed_wheat: 8, seed_carrot: 4 }, wild: 0 };
 }

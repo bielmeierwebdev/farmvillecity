@@ -4,16 +4,20 @@ import { DAY_MS, dayIndexOf, dayStart, weatherOf } from './time';
 
 export const WET_MS = 10 * 60_000;
 export const growMs = (p: Plot) => (p.crop ? CROPS[p.crop].minutes * 60_000 : 0);
-export const isWet = (p: Plot, now: number) => p.wetUntil > now || weatherOf(dayIndexOf(now)) === 'rain';
+/** Sprenger halten die Felder von 6 bis 16 Uhr nass. */
+export const SPRAY_FROM = DAY_MS * 6 / 24, SPRAY_TO = DAY_MS * 16 / 24;
+export const sprayOn = (now: number) => { const t = now - dayStart(dayIndexOf(now)); return t >= SPRAY_FROM && t < SPRAY_TO; };
+export const isWet = (p: Plot, now: number) => p.wetUntil > now || (!!p.spray && sprayOn(now)) || weatherOf(dayIndexOf(now)) === 'rain';
 
 /** Läuft die Zeit abschnittsweise ab: trocken zählt einfach, nass doppelt. */
 function walk(p: Plot, visit: (from: number, to: number, rate: number) => boolean) {
   let t = p.at;
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 2000; i++) {
     const day = dayIndexOf(t), dayEnd = dayStart(day) + DAY_MS;
     const rain = weatherOf(day) === 'rain';
-    const wet = rain || p.wetUntil > t;
-    const end = !rain && wet ? Math.min(dayEnd, p.wetUntil) : dayEnd;
+    const wet = rain || p.wetUntil > t || (!!p.spray && sprayOn(t));
+    // Bis zur nächsten Stelle, an der sich nass und trocken ändern kann
+    const end = rain ? dayEnd : Math.min(...[dayEnd, p.wetUntil, ...(p.spray ? [dayStart(day) + SPRAY_FROM, dayStart(day) + SPRAY_TO] : [])].filter((e) => e > t));
     if (!visit(t, end, wet ? 2 : 1)) return;
     t = end;
   }

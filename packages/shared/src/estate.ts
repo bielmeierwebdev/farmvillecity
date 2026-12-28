@@ -32,7 +32,7 @@ export function rateFarm(s: Pick<FarmState, 'objects' | 'plots' | 'animals'>): R
   let green = 0, deco = 0, yard = 0, ways = 0;
   for (const [k, n] of count) {
     const c = objectDef(k).category, v = 8 + Math.min(10, n) * 2;
-    if (c === 'plant' || (c === 'wet' && k !== 'bridge')) green += v; else if (c === 'decor' || k === 'bridge') deco += v + (objectDef(k).marks ? 12 : 0); else if (c === 'yard') yard += n * 25; else if (c === 'path' || c === 'fence' || (c === 'ground' && k !== 'water')) ways += Math.min(20, Math.floor(n / 4));
+    if (c === 'plant' || (c === 'wet' && k !== 'bridge')) green += v; else if (c === 'decor' || k === 'bridge') deco += v + (objectDef(k).marks ? 12 : 0); else if (c === 'yard' && !objectDef(k).made) yard += n * 25; else if (c === 'path' || c === 'fence' || (c === 'ground' && k !== 'water')) ways += Math.min(20, Math.floor(n / 4));
   }
   const parts: [string, number][] = [['Pflanzen', green], ['Dekoration', deco], ['Wege, Zäune, Böden', ways], ['Hofgebäude', yard], ['Tiere', Object.keys(s.animals).length * 8], ['Felder', Object.keys(s.plots).length * 2], ['Haus und Land', landOf(s.objects) * 50 + houseLevel(s.objects) * 70]];
   const points = parts.reduce((a, p) => a + p[1], 0), stars = STARS.filter((e) => points >= e).length;

@@ -21,6 +21,8 @@ import { FEED_PRICE, ITEM_IDS, itemDef, stored, storePrice, storeRoom, STORE_MAX
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
 import { lookFits } from './paint';
+import { isLoose } from './objects';
+import { respray, SPRINKLER_KINDS, SPRINKLERS } from './sprinkler';
 import { chopAt, chopDef, keepCut, regrowIn } from './chop';
 import { extraOf, reachCells, sizeOf, tierOf, TIER_LABEL, TOOL_IDS, TOOL_MAX, TOOL_PLAN, TOOLS, type ToolId } from './tools';
 import { isFixed, isWild, overgrow, wildDef } from './wild';
@@ -52,12 +54,14 @@ export const ActionSchema = z.discriminatedUnion('type', [
   /** Wildwuchs wegräumen */ z.object({ type: z.literal('cut'), id, size: z.number().int().min(1).max(5).optional() }),
   /** Bäume, Findlinge und Herumliegendes hacken, überall */ z.object({ type: z.literal('chop'), id: z.string().max(60), area: z.enum(['farm', ...PUBLIC_AREAS]) }),
   /** Bei Oskar oder an der Schmiede */ z.object({ type: z.literal('upgradeTool'), tool: z.enum(TOOL_IDS) }),
+  /** Sprenger bauen lassen, er kommt ins Dekolager */ z.object({ type: z.literal('forge'), kind: z.enum(SPRINKLER_KINDS) }),
   z.object({ type: z.literal('buySeed'), crop: z.enum(CROP_IDS), qty }),
   z.object({ type: z.literal('sell'), item: z.enum(ITEM_IDS), qty }),
   z.object({ type: z.literal('place'), kind: z.enum(OBJECT_KINDS), ...xy, rot }),
   z.object({ type: z.literal('move'), id, ...xy, rot }),
   z.object({ type: z.literal('remove'), id }),
   /** Umbau in einem Rutsch: aufstellen, versetzen, einlagern */ z.object({ type: z.literal('design'), add: z.array(z.object({ kind: z.enum(OBJECT_KINDS), ...xy, rot, look: look.nullish() })).max(MAX_DESIGN), paint: z.array(z.object({ id, look: look.nullable() })).max(MAX_DESIGN).default([]), move: z.array(z.object({ id, ...xy, rot })).max(MAX_DESIGN), stow: z.array(id).max(MAX_DESIGN), plots: z.array(z.object({ ...xy, tx: xy.x, ty: xy.y })).max(MAX_DESIGN) }),
+  /** Farm leerräumen: alles kommt ins Lager, mit `wild` verschwindet auch der Wildwuchs. */ z.object({ type: z.literal('sweep'), wild: z.boolean() }),
   z.object({ type: z.literal('sellStored'), kind: z.enum(OBJECT_KINDS) }),
   z.object({ type: z.literal('claim'), quest: id }),
   z.object({ type: z.literal('talk'), npc: z.enum(NPC_IDS) }),
@@ -133,7 +137,8 @@ function chain(s: FarmState, first: Patch, list: Action[], now: number, newId: (
   return { patch: out, n, why };
 }
 /** Wendet eine Aktion an. Ändert `s` nicht, sondern liefert die Unterschiede. */
-export function applyAction(s: FarmState, a: Action, now: number, newId: () => string): Patch {
+export function applyAction(s: FarmState, a: Action, now: number, newId: () => string): Patch { return respray(s, perform(s, a, now, newId), now); }
+function perform(s: FarmState, a: Action, now: number, newId: () => string): Patch {
   const player = { ...s.player };
   const patch: Required<Omit<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought'>> & Pick<Patch, 'levelUp' | 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
   const have = (i: string) => patch.inventory[i] ?? s.inventory[i] ?? 0;
@@ -168,7 +173,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
   };
   /** Kauft ein Teil für die Farm. `n` stehen davon schon da. */
   const buy = (kind: ObjectKind, n: number) => {
-    const def = objectDef(kind); outdoors(kind, n);
+    const def = objectDef(kind); outdoors(kind, n); need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(!def.made, `${def.name} baut dir Oskar in der Schmiede.`);
     need(level >= (def.level ?? 1), `${def.name} gibt es ab Stufe ${def.level}.`);
     need(player.coins >= (def.price ?? 0), 'Dafür reichen deine Münzen nicht.');
     need(player.gems >= (def.gems ?? 0), 'Dafür reichen deine Sonnentaler nicht.');
@@ -177,7 +182,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
     if (def.marks) player.life = { ...player.life, marks: player.life.marks - def.marks };
     player.coins -= def.price ?? 0; player.gems -= def.gems ?? 0; countStat(player, 'place', 1, now);
   };
-  const outdoors = (kind: ObjectKind, n: number) => { const def = objectDef(kind); need(kind !== 'lawn', 'Wiese wächst von selbst.'); need(def.category !== 'wild', 'Das wächst von ganz allein.'); need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.'); need(!def.max || n < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`); };
+  const outdoors = (kind: ObjectKind, n: number) => { const def = objectDef(kind); need(kind !== 'lawn', 'Wiese wächst von selbst.'); need(def.category !== 'wild', 'Das wächst von ganz allein.'); need(def.category !== 'building' || isLoose(kind), 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.'); need(!def.max || n < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`); };
   /** Bearbeitete Kacheln. Größer als die Werkzeugstufe geht es nicht. */
   const cells = (e: { x: number; y: number; size?: number }, t: ToolId) => { const n = e.size ?? 1; need(n <= sizeOf(player, t), `Dafür brauchst du eine bessere ${TOOLS[t].name}.`); return reachCells(e.x, e.y, n); };
   const near = (n: NpcId) => need(canTalk(n, now, s.objects), `${NPCS[n].name} ist gerade nicht zu sprechen.`);
@@ -273,6 +278,12 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       countStat(player, wild ? 'clear' : 'chop', 1, now);
       break;
     }
+    case 'forge': {
+      const def = SPRINKLERS[a.kind]; need(level >= def.level, `Dafür brauchst du Stufe ${def.level}.`); need(player.coins >= def.coins, 'Dafür reichen deine Münzen nicht.');
+      for (const [i, q] of Object.entries(def.items)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
+      player.coins -= def.coins; player.xp += 10; patch.gains.push({ xp: 10 }); add(boxKey(a.kind), 1); countStat(player, 'spray', 1, now);
+      break;
+    }
     case 'upgradeTool': {
       const tier = tierOf(player, a.tool), plan = TOOL_PLAN[tier - 1]; need(plan, 'Besser geht es nicht.');
       need(level >= plan.level, `Dafür brauchst du Stufe ${plan.level}.`); need(player.coins >= plan.coins, 'Dafür reichen deine Münzen nicht.');
@@ -310,7 +321,7 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       need(designFits(s, { add: adds, move: moves, stow: a.stow, plots: a.plots, paint: [] }), 'Hier ist kein Platz.');
       const n = new Map<ObjectKind, number>(); for (const o of Object.values(s.objects)) if (!a.stow.includes(o.id)) n.set(o.kind, (n.get(o.kind) ?? 0) + 1);
       for (const e of adds) {
-        const c = n.get(e.kind) ?? 0, box = boxKey(e.kind); if (have(box) > 0) { outdoors(e.kind, c); add(box, -1); } else buy(e.kind, c);
+        const c = n.get(e.kind) ?? 0, box = boxKey(e.kind); if (have(box) > 0) { outdoors(e.kind, c); add(box, -1); countStat(player, 'place', 1, now); } else buy(e.kind, c);
         n.set(e.kind, c + 1); const nid = newId(); patch.objects[nid] = { id: nid, ...e };
       }
       for (const e of a.stow) { const o = s.objects[e]; need(canStow(s, o), `${objectDef(o.kind).name} lässt sich gerade nicht einlagern.`); patch.objects[e] = null; add(boxKey(o.kind), 1); }
@@ -320,8 +331,14 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
       for (const k of from) patch.plots[k] = null; for (const p of a.plots) patch.plots[key(p.tx, p.ty)] = { ...s.plots[key(p.x, p.y)], x: p.tx, y: p.ty };
       break;
     }
+    case 'sweep': {
+      let n = 0; for (const o of Object.values(s.objects)) { const wild = isWild(o.kind); if (wild ? !a.wild : !canStow(s, o)) continue; patch.objects[o.id] = null; n++; if (!wild) add(boxKey(o.kind), 1); }
+      for (const [k, p] of Object.entries(s.plots)) if (!p.crop) { patch.plots[k] = null; n++; }
+      need(n, 'Hier gibt es nichts mehr wegzuräumen.');
+      break;
+    }
     case 'sellStored': {
-      const def = objectDef(a.kind), box = boxKey(a.kind); need(def.category !== 'home' && have(box) > 0, 'Davon liegt nichts im Lager.');
+      const def = objectDef(a.kind), box = boxKey(a.kind); need(def.category !== 'home' && have(box) > 0, 'Davon liegt nichts im Lager.'); need(def.category !== 'building', 'Das lässt sich nicht verkaufen.');
       add(box, -1); player.coins += Math.floor((def.price ?? 0) / 2); player.gems += Math.floor((def.gems ?? 0) / 2);
       break;
     }

@@ -9,8 +9,10 @@ const p = (verb: string, anim: PlayDef['anim'], fx: PlayFx, lines: string[], ext
 const WISH = ['Plitsch! Meinen Wunsch verrate ich nicht.', 'Ich wünsche mir einen Goldkarpfen!', 'Bitte Sonne für morgen!', 'Ob das wirklich Glück bringt?'];
 const TREE = ['Da raschelt doch was!', 'Achtung, Blätterregen!', 'Hallo? Wohnt hier jemand?', 'Huch, das kitzelt im Nacken!'], SNIFF = ['Mmh, das duftet!', 'Ha… ha… hatschi!', 'So müsste Seife riechen.', 'Oh, eine Biene! Entschuldigung!'];
 const tree = (...items: ItemId[]) => p('Schütteln', 'use', 'leaves', TREE, { items, shake: true }), flower = p('Daran riechen', 'harvest', 'petals', SNIFF), look = (...lines: string[]) => p('Betrachten', 'use', 'hearts', lines);
+const SPRAY = p('Aufdrehen', 'use', 'splash', ['Iih, direkt ins Gesicht!', 'Der dreht sich wie ein Karussell.', 'Tsch-tsch-tsch-tsch!']);
 export const PLAYS: Partial<Record<ObjectKind, PlayDef>> = {
   // Farm und Dorf
+  sprinkler: SPRAY, sprinkler_steel: SPRAY, sprinkler_gold: SPRAY,
   well: p('Münze hineinwerfen', 'use', 'coin', WISH, { cost: 1 }), fountain: p('Münze hineinwerfen', 'use', 'coin', WISH, { cost: 1 }),
   oak: tree('wood'), birch: tree('wood'), pine: tree('wood'), apple: tree('apple'), palm: p('Schütteln', 'use', 'leaves', ['Kokosnuss von oben!', 'Aloha!', 'Die Palme schüttelt zurück.'], { shake: true }),
   bush: p('Hineinfassen', 'harvest', 'leaves', ['Irgendwas hat gequiekt.', 'Autsch, Dornen!', 'Nur ein Vogelnest. Pst!'], { items: ['berry'], shake: true }),

@@ -13,8 +13,8 @@ import type { CurioId, Played } from './plays';
 import type { Gnomes } from './gnomes';
 import { NEW_TOOLS, type Tools } from './tools';
 
-export interface Plot { x: number; y: number; crop: CropId | null; /** wirksame Wachstumszeit bis `at` */ progress: number; at: number; wetUntil: number }
-export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Gesuche im Dorf erfüllt oder bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest' | /** Dinge ausprobiert */ 'play' | /** Möbel aufgestellt */ 'furnish' | /** Wildwuchs weggeräumt */ 'clear' | /** Werkzeuge verbessert */ 'tool' | /** Bäume gefällt und Findlinge zerschlagen */ 'chop';
+export interface Plot { x: number; y: number; crop: CropId | null; /** wirksame Wachstumszeit bis `at` */ progress: number; at: number; wetUntil: number; /** Ein Sprenger gießt hier jeden Morgen */ spray?: boolean }
+export type StatKey = 'till' | 'plant' | 'water' | 'harvest' | 'sell' | 'earned' | 'place' | 'photo' | 'meet' | 'gift' | 'favor' | 'animal' | 'feed' | 'collect' | 'craft' | 'trade' | /** Gesuche im Dorf erfüllt oder bei Freunden gegossen */ 'help' | 'gather' | 'fish' | /** Bootsfahrten */ 'sail' | /** Festaufgaben geschafft */ 'fest' | /** Dinge ausprobiert */ 'play' | /** Möbel aufgestellt */ 'furnish' | /** Wildwuchs weggeräumt */ 'clear' | /** Werkzeuge verbessert */ 'tool' | /** Bäume gefällt und Findlinge zerschlagen */ 'chop' | /** Sprenger bauen lassen */ 'spray';
 export type Counters = Partial<Record<StatKey, number>>;
 /** Langzeitstand: Sammelstellen, Angel, Wochenaufgaben, Erfolge und Feste. */
 export interface Life {

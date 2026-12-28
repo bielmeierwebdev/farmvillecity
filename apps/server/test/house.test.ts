@@ -18,6 +18,9 @@ beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const
 afterAll(() => stop());
 
 describe('Haus auf dem Server', () => {
+  it('neue Farmen sind bis auf Haus und Verkaufsstand leer und bleiben es', async () => {
+    const p = await person('Leer'), s = await game.load(p.id); expect(Object.values(s.objects).map((o) => o.kind).sort()).toEqual(['house', 'stall']); expect(s.plots).toEqual({}); expect(s.inventory.home_barn).toBe(1);
+  });
   it('richtet neue und alte Farmen genau einmal ein', async () => {
     const p = await person('Neu'); expect(Object.keys(p.state.furniture)).toHaveLength(STARTER_HOME.length); expect(p.state.player.life.home.ready).toBe(true);
     await game.db.delete(furniture).where(eq(furniture.playerId, p.id)); await game.db.update(players).set({ life: {} }).where(eq(players.id, p.id));

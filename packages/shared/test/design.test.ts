@@ -18,7 +18,7 @@ describe('Pinsel', () => {
   it('rechnet Lager und Münzen genau ab und hört auf, wenn das Geld alle ist', () => {
     const s = fresh(23); s.inventory = { [boxKey('path_stone')]: 2 }; const a = spot(s, 5, 2), p = planCells(s, 'path_stone', 0, areaCells(a, { x: a.x + 4, y: a.y + 1 }, false), now);
     expect(p).toMatchObject({ stock: 2, coins: 20 }); expect(p.design.add).toHaveLength(6); expect(p.why).toContain('Münzen');
-    const r = run(s, p.design).s; expect(r.player.coins).toBe(3); expect(r.inventory[boxKey('path_stone')]).toBe(0); expect(count(r, 'path_stone') - count(s, 'path_stone')).toBe(6); expect(r.player.stats.place).toBe(4);
+    const r = run(s, p.design).s; expect(r.player.coins).toBe(3); expect(r.inventory[boxKey('path_stone')]).toBe(0); expect(count(r, 'path_stone') - count(s, 'path_stone')).toBe(6); expect(r.player.stats.place).toBe(6);
   });
   it('tauscht Beläge und Zäune aus, das Alte kommt ins Lager', () => {
     const s = fresh(), a = spot(s, 3, 1), cells = areaCells(a, { x: a.x + 2, y: a.y }, false), one = run(s, planCells(s, 'path_dirt', 0, cells, now).design).s, two = run(one, planCells(one, 'path_brick', 0, cells, now).design).s;

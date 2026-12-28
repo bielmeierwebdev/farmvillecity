@@ -3,7 +3,7 @@ import { boxKey } from './house';
 import { key, type FarmState } from './state';
 import { fits, isGround, occupancy, put, terrainAt } from './map';
 import { festAt } from './fests';
-import { isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
+import { isLoose, isPath, objectDef, type FarmObject, type ObjectKind } from './objects';
 import type { Paintwork } from './paint';
 import type { Pt } from './path';
 import { isFixed, isWild } from './wild';
@@ -29,7 +29,7 @@ export function designFits(s: Ground, d: Design): boolean {
   return ![...gone].some((id) => s.objects[id]?.kind === 'water') || Object.values(objects).every((o) => objectDef(o.kind).category !== 'wet' || occ.ground.get(key(o.x, o.y))?.kind === 'water');
 }
 /** Kann man das einlagern? Gebäude, Grenzsteine, bewohnte Ställe und laufende Betriebe bleiben stehen. */
-export const canStow = (s: FarmState, o: FarmObject) => objectDef(o.kind).category !== 'building' && !isFixed(o.kind) && !Object.values(s.animals).some((a) => a.home === o.id) && !Object.values(s.jobs).some((j) => j.at === o.id);
+export const canStow = (s: FarmState, o: FarmObject) => (objectDef(o.kind).category !== 'building' || isLoose(o.kind)) && !isFixed(o.kind) && !Object.values(s.animals).some((a) => a.home === o.id) && !Object.values(s.jobs).some((j) => j.at === o.id);
 
 /** Kacheln zwischen zwei Punkten, ohne Lücken über Eck, damit Zäune geschlossen bleiben. */
 export function lineCells(a: Pt, b: Pt): Pt[] {
@@ -47,7 +47,7 @@ export interface Plan { design: Design; /** Aus dem Lager genommen */ stock: num
 export function planCells(s: FarmState, kind: ObjectKind, rot: number, cells: Pt[], now: number): Plan {
   const d = objectDef(kind), occ = occupancy(s.objects), p = s.player, design: Design = { ...NO_DESIGN, add: [], stow: [] }, seen = new Set<string>();
   const out: Plan = { design, stock: 0, coins: 0, gems: 0, marks: 0, why: null }; let box = s.inventory[boxKey(kind)] ?? 0, count = d.max ? Object.values(s.objects).filter((o) => o.kind === kind).length : 0;
-  const buyable = levelOf(p.xp) >= (d.level ?? 1) && (!d.fest || festAt(now)?.season === d.fest);
+  const buyable = !d.made && d.category !== 'building' && levelOf(p.xp) >= (d.level ?? 1) && (!d.fest || festAt(now)?.season === d.fest);
   for (const c of cells) {
     const k = key(c.x, c.y), ground = isGround(kind), layer = ground ? occ.ground : occ, old = layer.get(k); if (seen.has(k)) continue; seen.add(k);
     if (design.add.length + design.stow.length >= MAX_DESIGN - 1) { out.why = 'Mehr geht nicht auf einmal.'; break; }
@@ -55,7 +55,7 @@ export function planCells(s: FarmState, kind: ObjectKind, rot: number, cells: Pt
     const swap = !!old && old.kind !== kind && (ground ? old.kind !== 'water' : isPath(kind) ? isPath(old.kind) : d.category === 'fence' && objectDef(old.kind).category === 'fence');
     if (old?.kind === kind) continue;
     if (swap) layer.delete(k);
-    if (!fits(occ, s.plots, { kind, ...c, rot })) { if (swap) layer.set(k, old); out.why ??= occ.has(k) && isWild(occ.get(k)!.kind) ? 'Hier wuchert es noch. Räum die Stelle zuerst frei.' : d.category === 'wet' && !occ.has(k) ? 'Das gehört ins Wasser.' : 'Hier ist kein Platz.'; continue; }
+    if (!fits(occ, s.plots, { kind, ...c, rot })) { if (swap) layer.set(k, old); out.why ??= s.plots[k] && !occ.has(k) && !ground ? 'Hier ist ein Beet. Nimm es zuerst mit der Sichel weg.' : occ.has(k) && isWild(occ.get(k)!.kind) ? 'Hier wuchert es noch. Räum die Stelle zuerst frei.' : d.category === 'wet' && !occ.has(k) ? 'Das gehört ins Wasser.' : 'Hier ist kein Platz.'; continue; }
     if (d.max && count >= d.max) { out.why = `Mehr davon passt nicht auf deine Farm (höchstens ${d.max}).`; break; }
     if (box > 0) { box--; out.stock++; }
     else {

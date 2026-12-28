@@ -6,6 +6,7 @@ import { realDay, realWeek } from './time';
 export interface QuestDef { id: string; title: string; text: string; stat: StatKey; goal: number; coins?: number; gems?: number; marks?: number; xp: number }
 /** Einstieg: wird der Reihe nach freigeschaltet, je drei gleichzeitig. */
 export const STORY_QUESTS: QuestDef[] = [
+  { id: 's_till', title: 'Dein erstes Feld', text: 'Such dir einen Platz aus und lege mit der Hacke 4 Felder an.', stat: 'till', goal: 4, coins: 40, xp: 10 },
   { id: 's_plant', title: 'Die erste Saat', text: 'Wähle das Saatgut und säe 4 Pflanzen.', stat: 'plant', goal: 4, coins: 20, xp: 5 },
   { id: 's_water', title: 'Durstige Keime', text: 'Gieße 4 Felder. Nasse Pflanzen wachsen doppelt so schnell.', stat: 'water', goal: 4, coins: 20, xp: 5 },
   { id: 's_harvest', title: 'Erntezeit', text: 'Ernte 6 reife Pflanzen.', stat: 'harvest', goal: 6, coins: 40, xp: 10 },
@@ -13,9 +14,8 @@ export const STORY_QUESTS: QuestDef[] = [
   { id: 's_furnish', title: 'Vier Wände', text: 'Geh in dein Haus und stelle 3 neue Möbel auf.', stat: 'furnish', goal: 3, coins: 60, xp: 15 },
   { id: 's_meet', title: 'Gute Nachbarschaft', text: 'Folge dem Weg nach Süden ins Dorf und lerne 3 Leute kennen.', stat: 'meet', goal: 3, coins: 50, xp: 15 },
   { id: 's_play', title: 'Neugierige Nase', text: 'Klicke unterwegs auf Bäume, Brunnen und alles, was dir auffällt. Probiere 8 Dinge aus.', stat: 'play', goal: 8, coins: 50, xp: 15 },
-  { id: 's_clear', title: 'Wilde Ecken', text: 'Am Rand deiner Farm wuchert es. Räume mit der Hand 10 Stellen frei, das richtige Werkzeug hast du dabei.', stat: 'clear', goal: 10, coins: 60, xp: 15 },
-  { id: 's_till', title: 'Mehr Ackerland', text: 'Lege mit der Hacke 4 neue Felder an.', stat: 'till', goal: 4, coins: 40, xp: 10 },
-  { id: 's_place', title: 'Ein Zuhause', text: 'Stelle 5 Dekorationen auf.', stat: 'place', goal: 5, gems: 3, xp: 15 },
+  { id: 's_clear', title: 'Wilde Ecken', text: 'Im Dorf, im Wald und auf neuem Land liegen Äste, Steine und Unkraut. Räume 10 Stellen frei, das richtige Werkzeug hast du dabei.', stat: 'clear', goal: 10, coins: 60, xp: 15 },
+  { id: 's_place', title: 'Ein Zuhause', text: 'In deinem Lager wartet eine ganze Ausstattung. Stelle beim Gestalten 5 Dinge auf.', stat: 'place', goal: 5, gems: 3, xp: 15 },
   { id: 's_photo', title: 'Bitte lächeln!', text: 'Mach mit dem Smartphone ein Foto deiner Farm.', stat: 'photo', goal: 1, gems: 2, xp: 10 },
   { id: 's_gift', title: 'Kleine Freude', text: 'Verschenke im Dorf 3 Dinge aus deiner Ernte.', stat: 'gift', goal: 3, coins: 60, xp: 15 },
   { id: 's_favor', title: 'Auf dich ist Verlass', text: 'Erledige 5 Aufträge für die Leute im Dorf.', stat: 'favor', goal: 5, gems: 4, xp: 40 },
@@ -27,6 +27,7 @@ export const STORY_QUESTS: QuestDef[] = [
   { id: 's_trade', title: 'Handel und Wandel', text: 'Öffne im Smartphone den Marktplatz. Kaufe bei den Leuten im Dorf oder verkaufe ihnen etwas, insgesamt 3-mal.', stat: 'trade', goal: 3, gems: 4, xp: 40 },
   { id: 's_gather', title: 'In den Wald', text: 'Geh im Dorf nach Westen in den Flüsterwald und sammle 6-mal etwas.', stat: 'gather', goal: 6, coins: 80, xp: 20 },
   { id: 's_chop', title: 'Holz vor der Hütte', text: 'Nimm draußen die Axt aus der Leiste und fälle 5 Bäume. Nach drei Tagen sind sie nachgewachsen.', stat: 'chop', goal: 5, coins: 80, xp: 20 },
+  { id: 's_spray', title: 'Von selbst gegossen', text: 'Lass bei Oskar in der Schmiede einen Sprenger bauen und stell ihn beim Gestalten zwischen deine Felder.', stat: 'spray', goal: 1, coins: 60, xp: 25 },
   { id: 's_tool', title: 'Heißes Eisen', text: 'Lass bei Oskar in der Schmiede ein Werkzeug verbessern.', stat: 'tool', goal: 1, gems: 2, xp: 25 },
   { id: 's_fish', title: 'Bens Angel', text: 'Ben im Dorf leiht dir eine Angel. Fange 3 Fische, im Spiegelsee, am Dorfsteg oder im Teich auf deiner Farm.', stat: 'fish', goal: 3, coins: 100, gems: 1, xp: 25 },
   { id: 's_fest', title: 'Mitten im Trubel', text: 'Schaffe 2 Festaufgaben. Die Festwiese liegt südlich vom Dorf.', stat: 'fest', goal: 2, gems: 3, xp: 30 },

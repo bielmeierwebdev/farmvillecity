@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, sql, inArray } from 'drizzle-orm';
 import { villageGifts, withVillage, STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
-  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, starterFarm, landOf, overgrow,
+  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, newFarm, landOf, overgrow,
   type Action, type Avatar, type Bonds, type NpcId, type FarmState, type Patch, type PhotoMeta, type Player, type FestState, type ItemId,
 } from '@fl/shared';
 import type { Db } from './db';
@@ -13,17 +13,18 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Alle Zugriffe auf Spielstände. Jede Änderung läuft in einer Transaktion mit gesperrter Spielerzeile. */
 export class Game {
-  constructor(readonly db: Db) {}
+  /** `start` legt fest, womit neue Farmen beginnen */
+  constructor(readonly db: Db, private readonly start = newFarm) {}
   /** Verschlafene Zeit der Welt. Muss Neustarts überstehen, sonst liefe die Uhr rückwärts. */
   async slept(): Promise<number> { const [r] = await this.db.select().from(worldState).where(eq(worldState.key, 'slept')); return r?.value ?? 0; }
   async saveSlept(value: number) { await this.db.insert(worldState).values({ key: 'slept', value }).onConflictDoUpdate({ target: worldState.key, set: { value } }); }
 
   async create(name: string, avatar: Avatar, now: number): Promise<{ token: string; state: FarmState }> {
-    const token = newToken(), id = randomUUID(), s = starterFarm(now);
+    const token = newToken(), id = randomUUID(), s = this.start(now);
     const state = await this.db.transaction(async (tx) => {
-      await tx.insert(players).values({ id, code: newCode(7), seenAt: now, name, avatar, coins: 150, gems: 5, xp: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, createdAt: now });
+      await tx.insert(players).values({ id, code: newCode(7), seenAt: now, name, avatar, coins: 150, gems: 5, xp: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, createdAt: now, /** Das Grundstück ist frei, nur neues Land verwildert */ life: { wild: s.wild } });
+      if (s.plots.length) await tx.insert(plots).values(s.plots.map((p) => ({ ...p, playerId: id })));
       await tx.insert(sessions).values({ tokenHash: hashToken(token), playerId: id, createdAt: now, seenAt: now });
-      await tx.insert(plots).values(s.plots.map((p) => ({ ...p, playerId: id })));
       await tx.insert(objects).values(s.objects.map((o) => ({ ...o, id: randomUUID(), playerId: id })));
       await tx.insert(inventory).values(Object.entries(s.inventory).map(([item, qty]) => ({ playerId: id, item, qty })));
       return this.moveIn(tx, await this.read(tx, id));
@@ -64,7 +65,7 @@ export class Game {
     return this.db.transaction(async (tx) => {
       await tx.select({ id: players.id }).from(players).where(inArray(players.id, [id, owner])).orderBy(players.id).for('update');
       const [row] = await tx.select().from(plots).where(and(eq(plots.playerId, owner), eq(plots.x, x), eq(plots.y, y)));
-      const { plot, patch } = helpWater(row && { x, y, crop: row.crop, progress: row.progress, at: row.at, wetUntil: row.wetUntil }, await this.player(tx, id), now), theirs = { plots: plotPatch(plot) };
+      const { plot, patch } = helpWater(row && { x, y, crop: row.crop, progress: row.progress, at: row.at, wetUntil: row.wetUntil, spray: row.spray }, await this.player(tx, id), now), theirs = { plots: plotPatch(plot) };
       await this.write(tx, id, patch); await this.write(tx, owner, theirs);
       return { mine: patch, theirs };
     });
@@ -166,7 +167,7 @@ export class Game {
     for (const [k, v] of Object.entries(p.plots ?? {})) {
       const [x, y] = k.split(',').map(Number);
       if (!v) await tx.delete(plots).where(and(eq(plots.playerId, id), eq(plots.x, x), eq(plots.y, y)));
-      else await tx.insert(plots).values({ ...v, playerId: id }).onConflictDoUpdate({ target: [plots.playerId, plots.x, plots.y], set: { crop: v.crop, progress: v.progress, at: v.at, wetUntil: v.wetUntil } });
+      else await tx.insert(plots).values({ ...v, playerId: id }).onConflictDoUpdate({ target: [plots.playerId, plots.x, plots.y], set: { crop: v.crop, progress: v.progress, at: v.at, wetUntil: v.wetUntil, spray: v.spray ?? false } });
     }
     const gone = Object.entries(p.objects ?? {}).filter(([, v]) => !v).map(([oid]) => oid), built = Object.values(p.objects ?? {}).filter((v) => !!v);
     if (gone.length) await tx.delete(objects).where(and(eq(objects.playerId, id), inArray(objects.id, gone)));

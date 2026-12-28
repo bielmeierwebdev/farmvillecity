@@ -28,7 +28,7 @@ export const fests = pgTable('fests', { key: text('key').primaryKey(), points: i
 
 export const plots = pgTable('plots', {
   playerId: owner(), x: integer('x').notNull(), y: integer('y').notNull(),
-  crop: text('crop').$type<CropId>(), progress: doublePrecision('progress').notNull(), at: ms('at'), wetUntil: ms('wet_until'),
+  crop: text('crop').$type<CropId>(), progress: doublePrecision('progress').notNull(), at: ms('at'), wetUntil: ms('wet_until'), /** Ein Sprenger gießt hier */ spray: boolean('spray').notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.playerId, t.x, t.y] })]);
 
 export const objects = pgTable('objects', {

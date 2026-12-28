@@ -26,6 +26,7 @@ export const STORY_QUESTS: QuestDef[] = [
   { id: 's_craft', title: 'Handarbeit', text: 'Stelle in deinen Betrieben 8 Waren her.', stat: 'craft', goal: 8, coins: 150, gems: 2, xp: 35 },
   { id: 's_trade', title: 'Handel und Wandel', text: 'Öffne im Smartphone den Marktplatz. Kaufe bei den Leuten im Dorf oder verkaufe ihnen etwas, insgesamt 3-mal.', stat: 'trade', goal: 3, gems: 4, xp: 40 },
   { id: 's_gather', title: 'In den Wald', text: 'Geh im Dorf nach Westen in den Flüsterwald und sammle 6-mal etwas.', stat: 'gather', goal: 6, coins: 80, xp: 20 },
+  { id: 's_chop', title: 'Holz vor der Hütte', text: 'Nimm draußen die Axt aus der Leiste und fälle 5 Bäume. Nach drei Tagen sind sie nachgewachsen.', stat: 'chop', goal: 5, coins: 80, xp: 20 },
   { id: 's_tool', title: 'Heißes Eisen', text: 'Lass bei Oskar in der Schmiede ein Werkzeug verbessern.', stat: 'tool', goal: 1, gems: 2, xp: 25 },
   { id: 's_fish', title: 'Bens Angel', text: 'Ben im Dorf leiht dir eine Angel. Fange 3 Fische, im Spiegelsee, am Dorfsteg oder im Teich auf deiner Farm.', stat: 'fish', goal: 3, coins: 100, gems: 1, xp: 25 },
   { id: 's_fest', title: 'Mitten im Trubel', text: 'Schaffe 2 Festaufgaben. Die Festwiese liegt südlich vom Dorf.', stat: 'fest', goal: 2, gems: 3, xp: 30 },

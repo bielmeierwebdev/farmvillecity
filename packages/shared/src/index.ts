@@ -41,3 +41,4 @@ export * from './protocol';
 export * from './paint';
 export * from './tools';
 export * from './wild';
+export * from './chop';

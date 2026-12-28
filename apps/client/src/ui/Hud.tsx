@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, levelOf, SEASON_NAMES, seedId, WEATHER_NAMES, weatherOf, xpForLevel, type FavorDef, type ItemId, type ObjectKind, type QuestView, TIER_LABEL, tierOf, TOOLS as KIT, type ToolId } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
-import { atHome, inMyHouse, set, setTool, toast, useStore, type Tool } from '../store';
+import { atHome, inMyHouse, outdoors, set, setTool, toast, useStore, type Tool } from '../store';
 import { AvatarView, Bar, Btn, Icon, useNow } from './bits';
 import { AtSea } from './Boat';
 import { Bed } from './Sleep';
@@ -19,8 +19,8 @@ import { useOffers } from './Market';
 import { MiniMap } from './MiniMap';
 
 export function Hud() {
-  const farm = useStore(atHome), house = useStore(inMyHouse);
-  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Bed /><Chat />{farm && <ToolArea />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  const farm = useStore(atHome), out = useStore(outdoors), house = useStore(inMyHouse);
+  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><Fishing /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {
@@ -85,14 +85,15 @@ function Quests() {
     </aside>
   );
 }
-const TOOLS: [Tool, string, string][] = [['hand', 'hand', 'Hand'], ['hoe', 'hoe', 'Hacke'], ['seeds', 'seeds', 'Saatgut'], ['can', 'can', 'Gießkanne'], ['sickle', 'sickle', 'Sichel'], ['basket', 'basket', 'Erntekorb'], ['deco', 'deco', 'Dekoration']];
-function ToolArea() {
+const TOOLS: [Tool, string, string][] = [['hand', 'hand', 'Hand'], ['hoe', 'hoe', 'Hacke'], ['seeds', 'seeds', 'Saatgut'], ['can', 'can', 'Gießkanne'], ['sickle', 'sickle', 'Sichel'], ['basket', 'basket', 'Erntekorb'], ['deco', 'deco', 'Dekoration'], ['axe', 'axe', 'Axt'], ['pick', 'pick', 'Spitzhacke']];
+const OUTSIDE = TOOLS.filter(([t]) => t === 'hand' || t === 'axe' || t === 'pick');
+function ToolArea({ list }: { list: typeof TOOLS }) {
   const tool = useStore((s) => s.tool), seed = useStore((s) => s.seed), me = useStore((s) => s.state!.player), better = (id: Tool): id is ToolId & Tool => id in KIT;
   return (
     <div className="toolarea">
       {better(tool) && <Breadth tool={tool} />}
       {tool === 'seeds' && <Seeds />}{tool === 'deco' && <DecoBar />}
-      <div className="tools panel">{TOOLS.map(([id, icon, name], i) => { const tier = better(id) ? tierOf(me, id) : 1, label = tier > 1 ? `${name} aus ${TIER_LABEL[tier - 1]}` : name; return <button key={id} type="button" className={`slot ${tool === id ? 'on' : ''}`} title={`${label} (${i + 1})`} aria-label={label} aria-pressed={tool === id} onClick={() => { sfx('click'); setTool(id); }}><Icon n={id === 'seeds' ? seedId(seed) : toolIcon(icon, tier)} s={48} /><kbd>{i + 1}</kbd></button>; })}</div>
+      <div className="tools panel" style={{ '--n': list.length } as CSSProperties}>{list.map(([id, icon, name], i) => { const tier = better(id) ? tierOf(me, id) : 1, label = tier > 1 ? `${name} aus ${TIER_LABEL[tier - 1]}` : name; return <button key={id} type="button" className={`slot ${tool === id ? 'on' : ''}`} title={`${label} (${i + 1})`} aria-label={label} aria-pressed={tool === id} onClick={() => { sfx('click'); setTool(id); }}><Icon n={id === 'seeds' ? seedId(seed) : toolIcon(icon, tier)} s={48} /><kbd>{i + 1}</kbd></button>; })}</div>
     </div>
   );
 }

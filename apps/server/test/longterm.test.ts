@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { areaBlocked, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
+import { areaBlocked, chopDef, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, xpForLevel, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -79,6 +79,13 @@ describe('Gebiete und Feste auf dem Server', () => {
     const s = Object.values(MAPS.village).find((o) => o.kind === 'smithy')!, [w, h] = footprint(s.kind, s.rot); await walk(c, 'village', e, s.x, s.y, w, h);
     const r = await Promise.all([1, 2, 3].map(() => ask(c, 'action', { type: 'upgradeTool', tool: 'hoe' }))); expect(r.filter((x) => x.ok)).toHaveLength(1);
     const end = await game.load(id); expect(end.player.life.tools.hoe).toBe(2); expect(end.player.coins).toBe(8800); expect(end.inventory).toMatchObject({ wood: 12, stone: 12 });
+  });
+  it('gehackt wird nur, was in Reichweite steht, und nur einmal', async () => {
+    const { c, id } = await person('Holger'), e = ok(await go(c, 'village')), l = Object.values(MAPS.village).filter((o) => chopDef(o.kind)), d = (o: { x: number; y: number }) => Math.hypot(o.x - e.x, o.y - e.y); l.sort((p, q) => d(p) - d(q));
+    const near = l.find((o) => !MAPS.village[o.id].on)!, far = l.at(-1)!, chop = (o: { id: string }, area = 'village') => ask(c, 'action', { type: 'chop', id: o.id, area });
+    expect(await chop(far)).toMatchObject({ ok: false, error: 'Dafür stehst du zu weit weg.' }); expect((await chop(near, 'farm')).ok).toBe(false); expect((await chop(Object.values(MAPS.forest).find((o) => o.kind === 'oak')!, 'forest')).ok).toBe(false);
+    await walk(c, 'village', e, near.x, near.y); const r = await Promise.all([chop(near), chop(near), chop(near)]); expect(r.filter((x) => x.ok)).toHaveLength(1);
+    const s = await game.load(id); expect(s.player.stats.chop).toBe(1); expect(Object.keys(s.player.life.cut)).toEqual([near.id]);
   });
   it('liest alte Spielstände ohne Langzeitwerte', async () => {
     const { id } = await person('Alt'); await game.db.update(players).set({ life: {} }).where(eq(players.id, id)); expect((await game.load(id)).player.life).toEqual({ ...NEW_LIFE, wild: 1, home: { ...NEW_LIFE.home, ready: true } });

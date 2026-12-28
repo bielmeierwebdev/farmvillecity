@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Brush, GnomeId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, Paintwork, PhotoMeta, Social, Visit } from '@fl/shared';
 
-export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | /** Wände und Böden im Haus */ 'paint';
+export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | 'axe' | 'pick' | /** Wände und Böden im Haus */ 'paint';
 export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | 'smithy' | null;
 export type AppId = 'home' | 'map' | 'tasks' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'curios' | 'gnomes';
 /** Was im Dekorationsmodus gerade am Zeiger hängt. */
@@ -65,4 +65,6 @@ export function setSettings(p: Partial<Settings>) {
 /** Steht die Figur auf der eigenen Farm? */
 export const atHome = (s: Store) => s.area === 'farm' && !s.visit;
 /** Steht die Figur im eigenen Haus? */
+/** Draußen im Tal, wo man Axt und Spitzhacke braucht */
+export const outdoors = (s: Store) => !['farm', 'house', 'sea'].includes(s.area);
 export const inMyHouse = (s: Store) => s.area === 'house' && !s.visit;

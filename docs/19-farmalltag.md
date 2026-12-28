@@ -15,7 +15,7 @@ Vierter Schritt des Umbaus, erster Teil.
 | Gold | 4500 Münzen, 60 Holz, 60 Stein, 20 Erz | 10 | 3×3, gleich nass | 5×5, doppelt so lange nass | 5×5, jede dritte Pflanze 1 mehr | 3 mehr, ein Schlag |
 
 - Über der Werkzeugleiste lässt sich die Breite wählen. Beim Ziehen legen sich die Flächen nebeneinander.
-- Axt und Spitzhacke bringen auch im Wald, im Steinbruch und am Strand mehr. Die Sichel mäht ab Kupfer Unkraut im Umkreis mit.
+- Axt und Spitzhacke bringen auch in den anderen Gebieten mehr. Die Sichel mäht ab Kupfer Unkraut im Umkreis mit.
 
 ## Technik
 - `packages/shared/src/wild.ts`: Arten, Erträge und `overgrow`. `life.wild` zählt, wie viele Landstücke schon verwildert sind. `Game.load` und das Erstellen der Farm rufen es auf, ebenso `expand` für neues Land. Wildwuchs sind normale Objekte der Kategorie `wild`, eine Migration war nicht nötig.
@@ -24,4 +24,4 @@ Vierter Schritt des Umbaus, erster Teil.
 - Modelle: `tools/assets/src/models/wild.ts` (Bildblatt `land.png`), Werkzeugsymbole je Stufe in `icons.ts`. Die eigene Figur hält das Werkzeug in der Farbe seiner Stufe.
 
 ## Danach
-Bäume, Äste und Steine auch in Wald, Steinbruch und den anderen Gebieten frei hacken (gewünscht am 28.12.2026), dann Sprinkler und tiefere Freundschaften bis zur Hochzeit.
+Hacken überall, siehe `20-hacken.md`. Dann Sprinkler und tiefere Freundschaften bis zur Hochzeit.

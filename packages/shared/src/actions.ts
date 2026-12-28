@@ -21,6 +21,7 @@ import { FEED_PRICE, ITEM_IDS, itemDef, stored, storePrice, storeRoom, STORE_MAX
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
 import { lookFits } from './paint';
+import { chopAt, chopDef, keepCut, regrowIn } from './chop';
 import { extraOf, reachCells, sizeOf, tierOf, TIER_LABEL, TOOL_IDS, TOOL_MAX, TOOL_PLAN, TOOLS, type ToolId } from './tools';
 import { isFixed, isWild, overgrow, wildDef } from './wild';
 import { canPlace, groundAt, isGround, occupancy, PUBLIC_AREAS, terrainAt } from './map';
@@ -49,6 +50,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('harvest'), ...xy, area: z.boolean().optional(), size: z.number().int().min(1).max(5).optional() }),
   z.object({ type: z.literal('clear'), ...xy }),
   /** Wildwuchs wegräumen */ z.object({ type: z.literal('cut'), id, size: z.number().int().min(1).max(5).optional() }),
+  /** Bäume, Findlinge und Herumliegendes hacken, überall */ z.object({ type: z.literal('chop'), id: z.string().max(60), area: z.enum(['farm', ...PUBLIC_AREAS]) }),
   /** Bei Oskar oder an der Schmiede */ z.object({ type: z.literal('upgradeTool'), tool: z.enum(TOOL_IDS) }),
   z.object({ type: z.literal('buySeed'), crop: z.enum(CROP_IDS), qty }),
   z.object({ type: z.literal('sell'), item: z.enum(ITEM_IDS), qty }),
@@ -254,6 +256,21 @@ export function applyAction(s: FarmState, a: Action, now: number, newId: () => s
         player.xp += def.xp; patch.gains.push({ x: e.x, y: e.y, xp: def.xp }); patch.objects[e.id] = null; n++;
       }
       need(n, FULL); countStat(player, 'clear', n, now);
+      break;
+    }
+    case 'chop': {
+      const own = a.area === 'farm', o = own ? s.objects[a.id] : undefined, d = o && chopDef(o.kind), hit = a.area === 'farm' ? (o && d ? { o, def: d, wild: false } : null) : chopAt(a.area, a.id, now);
+      need(hit, 'Hier gibt es nichts mehr zu hacken.'); need(a.area === 'farm' || level >= AREAS[a.area].level, 'Dafür ist deine Stufe noch zu niedrig.');
+      const { def, wild } = hit, days = own ? 0 : regrowIn(a.id, player.life.cut, now); need(!days, wild ? 'Das ist schon weggeräumt.' : `Das wächst nach. Noch ${days} ${days === 1 ? 'Tag' : 'Tage'}.`);
+      need(tierOf(player, def.tool) >= def.tier, `Dafür brauchst du eine ${TOOLS[def.tool].name} aus ${TIER_LABEL[def.tier - 1]}.`);
+      // Eigene Bäume bringen keinen Zuschlag, sonst lohnte sich Kaufen und Fällen
+      const got = def.items.map(([item, lo, hi], i) => ({ item, qty: lo + Math.floor(hash(Math.floor(now) % 1e9, hit.o.x, hit.o.y, i) * (hi - lo + 1)) + (own ? 0 : extraOf(player, item)) }));
+      need(room() >= got.reduce((q, g) => q + g.qty, 0), FULL);
+      for (const g of got) { add(g.item, g.qty); patch.gains.push({ x: hit.o.x, y: hit.o.y, ...g }); }
+      player.xp += def.xp; patch.gains.push({ x: hit.o.x, y: hit.o.y, xp: def.xp });
+      if (own) { patch.objects[a.id] = null; if (def.tool === 'axe') { const k = newId(); patch.objects[k] = { id: k, kind: 'old_stump', x: hit.o.x, y: hit.o.y, rot: 0 }; } }
+      else player.life = { ...player.life, cut: { ...keepCut(player.life.cut, now), [a.id]: dayIndexOf(now) } };
+      countStat(player, wild ? 'clear' : 'chop', 1, now);
       break;
     }
     case 'upgradeTool': {

@@ -15,7 +15,7 @@ export const GOODS: Record<GoodId, { name: string; sellPrice: number; text: stri
   goat_cheese: { name: 'Ziegenkäse', sellPrice: 62, text: 'Klein, rund und kräftig.' },
   jam: { name: 'Marmelade', sellPrice: 48, text: 'Ein ganzer Sommer im Glas.' },
   cloth: { name: 'Stoff', sellPrice: 92, text: 'Fein gewebt.' },
-  wood: { name: 'Holz', sellPrice: 8, text: 'Trocken und gerade, gut zum Bauen.' }, stone: { name: 'Stein', sellPrice: 9, text: 'Trägt ganze Häuser.' }, ore: { name: 'Erz', sellPrice: 28, text: 'Funkelt im Laternenlicht.' },
+  wood: { name: 'Holz', sellPrice: 4, text: 'Trocken und gerade, gut zum Bauen.' }, stone: { name: 'Stein', sellPrice: 4, text: 'Trägt ganze Häuser.' }, ore: { name: 'Erz', sellPrice: 28, text: 'Funkelt im Laternenlicht.' },
   mushroom: { name: 'Waldpilze', sellPrice: 14, text: 'Duften nach Moos und Regen.' }, berry: { name: 'Waldbeeren', sellPrice: 9, text: 'Färben Finger und Zunge blau.' },
   perch: { name: 'Barsch', sellPrice: 14, text: 'Klein, gestreift und frech.' }, carp: { name: 'Karpfen', sellPrice: 20, text: 'Gemütlich und rund.' }, trout: { name: 'Forelle', sellPrice: 30, text: 'Schnell wie der Morgen.' },
   pike: { name: 'Hecht', sellPrice: 52, text: 'Viele Zähne, wenig Geduld.' }, moonfish: { name: 'Mondfisch', sellPrice: 70, text: 'Leuchtet noch im Korb.' }, goldfish: { name: 'Goldkarpfen', sellPrice: 220, text: 'Es gibt ihn also doch.' },

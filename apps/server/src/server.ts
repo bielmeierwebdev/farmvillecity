@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import {
-  ActionSchema, isBedtime, nextMorning, setSlept, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
+  ActionSchema, isBedtime, nextMorning, nextSpring, setSlept, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
   type Ack, type ClientEvents, type FarmState, type Patch, type Profile, type PublicArea, type ServerEvents,
   mateOf,
 } from '@fl/shared';
@@ -179,6 +179,20 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.on('account:logout', (ack) => answer(ack, async () => {
       const id = me(); if (!(await social.me(id)).email) throw new RuleError('Lege zuerst ein Konto an, sonst verlierst du deine Farm.');
       await accounts.close(s.data.token!); leave(); s.data = {}; return null;
+    }));
+
+    s.on('farm:restart', (sure, ack) => answer(ack, async () => {
+      const id = me(); if (sure !== true) throw new RuleError('Ungültige Anfrage.');
+      slow(creations(ip), 'Du hast gerade erst neu angefangen. Bitte warte eine Minute.');
+      for (const g of world.guests(id)) await sendHome(g.id, 'Diese Farm fängt gerade ganz neu an.');
+      // Die Uhr gehört allen: in den Frühling springt sie nur, wenn seit einem Tag niemand sonst gespielt hat
+      const t = now(), to = nextSpring(t);
+      if (to > t && !turning && online.size === 1 && !(await game.othersSince(id, real() - 86_400_000))) {
+        turning = true;
+        try { const next = slept + Math.ceil(to - t); await game.saveSlept(next); slept = next; setSlept(next); io.emit('world:clock', { now: now(), slept, woke: false }); } finally { turning = false; }
+      }
+      leave(); world.forget(id); s.data = {}; await game.restart(id, now());
+      return { spring: nextSpring(now()) <= now() };
     }));
 
     s.on('action', (a, ack) => answer(ack, async () => {

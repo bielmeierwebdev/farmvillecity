@@ -3,7 +3,7 @@ import { KEEPSAKES, CROP_IDS, CROPS, FEED_PRICE, GOODS, isCrop, isItem, ITEM_IDS
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
 import { MAX_ZOOM, set, setSettings, setTool, useStore } from '../store';
-import { AccountBox, PrivacyBox } from './Account';
+import { AccountBox, PrivacyBox, RestartBox } from './Account';
 import { Bar, Btn, Icon, Window } from './bits';
 import { num } from './format';
 
@@ -49,6 +49,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <label className="set">Raster anzeigen<input type="checkbox" checked={s.grid} onChange={(e) => setSettings({ grid: e.target.checked })} /></label>
       <AccountBox />
       <PrivacyBox />
+      <RestartBox />
       <h3>Steuerung</h3>
       <p>Tippen oder klicken: hingehen und Werkzeug benutzen. Über Felder ziehen: mehrere nacheinander bearbeiten. Auf freier Fläche ziehen: Kamera bewegen. Mausrad oder zwei Finger: zoomen.</p>
       <p>Tastatur: WASD oder Pfeile laufen, E oder Leertaste Werkzeug, 1 bis 7 Werkzeugwahl, Q winken, R drehen, Enter chatten.</p>

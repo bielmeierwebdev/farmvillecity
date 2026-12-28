@@ -170,6 +170,8 @@ export async function register(email: string, password: string) {
   if (r) set((s) => ({ recovery: r.code, social: s.social && { ...s.social, me: r.me } }));
   return !!r;
 }
+/** Löscht den Spielstand und lädt die frische Farm. */
+export async function restartFarm() { const r = await ask('farm:restart', true); if (r) location.reload(); return !!r; }
 export async function logout() { if (await done('account:logout')) { localStorage.removeItem(KEY); location.reload(); } }
 
 // ---------- Nachrichten ----------

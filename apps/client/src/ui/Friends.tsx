@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { itemName, lettersFor, unopened, type Letter, areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
+import { farmYear, itemName, lettersFor, unopened, type Letter, areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act as play, ask, done, groupAct, openThread, write } from '../net/session';
@@ -40,7 +40,7 @@ export function PlayerCard({ id }: { id: string }) {
   const run = async (type: SocialAction['type'], ok?: string) => { setBusy(true); if (await act(type, id) && ok) toast(ok, { icon: 'friends' }); setBusy(false); setSure(null); }, g = gameTime(p.since), r = p.relation;
   return (
     <Window title={p.name} icon={r === 'friend' ? 'friends' : 'profile'} onClose={close}>
-      <div className="me"><div className="platform"><AvatarView avatar={p.avatar} scale={3} /></div><div>{p.title && <em className="title">{p.title}</em>}<small>{p.online ? 'Gerade online' : friend ? status(friend, Date.now()) : 'Nicht online'}</small><small>Dabei seit dem {g.day}. {SEASON_NAMES[g.season]}, Jahr {g.year}</small>
+      <div className="me"><div className="platform"><AvatarView avatar={p.avatar} scale={3} /></div><div>{p.title && <em className="title">{p.title}</em>}<small>{p.online ? 'Gerade online' : friend ? status(friend, Date.now()) : 'Nicht online'}</small><small>Dabei seit dem {g.day}. {SEASON_NAMES[g.season]}, Jahr {farmYear(p.since, get().state!.player.createdAt)}</small>
         {p.group && <small className="row tight"><Crest g={p.group} />{p.group.name}</small>}
         {r === 'friend' && <small className="heartline"><Icon n="heart" />Ihr seid befreundet</small>}</div></div>
       <div className="row deeds">

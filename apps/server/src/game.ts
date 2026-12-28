@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, eq, sql, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, gt, ne, sql, inArray } from 'drizzle-orm';
 import { villageGifts, withVillage, STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
   applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, newFarm, landOf, overgrow,
   type Action, type Avatar, type Bonds, type NpcId, type FarmState, type Patch, type PhotoMeta, type Player, type FestState, type ItemId,
 } from '@fl/shared';
 import type { Db } from './db';
 import { hashToken, newCode, newToken } from './accounts';
-import { animals, bonds, fests, furniture, inventory, jobs, memories, objects, photos, players, plots, sessions, worldState } from './schema';
+import { animals, bonds, fests, furniture, inventory, jobs, memories, objects, offers, photos, players, plots, sessions, worldState } from './schema';
 import type { Farm, House } from './world';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -31,6 +31,23 @@ export class Game {
     });
     return { token, state };
   }
+  /** Ganz von vorn: der Spielstand wird gelöscht und neu angelegt. Name, Aussehen, Konto, Freunde, Gruppe und Fotos bleiben. */
+  async restart(id: string, now: number): Promise<void> {
+    const s = this.start(now);
+    await this.db.transaction(async (tx) => {
+      await tx.select({ id: players.id }).from(players).where(eq(players.id, id)).for('update');
+      // Tiere und Aufträge hängen an den Gebäuden und gehen mit ihnen
+      await tx.delete(offers).where(and(eq(offers.fromId, id), eq(offers.state, 'open')));
+      for (const t of [jobs, animals, objects, plots, inventory, furniture, bonds, memories]) await tx.delete(t).where(eq(t.playerId, id));
+      await tx.update(players).set({ coins: 150, gems: 5, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: { wild: s.wild }, createdAt: now }).where(eq(players.id, id));
+      if (s.plots.length) await tx.insert(plots).values(s.plots.map((p) => ({ ...p, playerId: id })));
+      await tx.insert(objects).values(s.objects.map((o) => ({ ...o, id: randomUUID(), playerId: id })));
+      await tx.insert(inventory).values(Object.entries(s.inventory).map(([item, qty]) => ({ playerId: id, item, qty })));
+      await this.moveIn(tx, await this.read(tx, id));
+    });
+  }
+  /** Hat außer dieser Person kürzlich jemand richtig gespielt? */
+  async othersSince(id: string, since: number): Promise<boolean> { return (await this.db.select({ id: players.id }).from(players).where(and(ne(players.id, id), gt(players.seenAt, since), gt(players.playSeconds, 600))).limit(1)).length > 0; }
   async load(id: string): Promise<FarmState> {
     const s = await this.db.transaction((tx) => this.read(tx, id));
     // Farmen von früher bekommen ihre erste Einrichtung und verwilderte Ecken

@@ -42,6 +42,7 @@ export interface ClientEvents {
   'account:recover': (input: { email: string; code: string; password: string }, ack: Ack<{ token: string; state: FarmState; code: string }>) => void;
   'account:password': (input: { old: string; password: string }, ack: Ack<null>) => void;
   'account:logout': (ack: Ack<null>) => void;
+  /** Löscht den ganzen Spielstand und beginnt von vorn. Name, Aussehen, Konto, Freunde und Fotos bleiben. `spring`: es ist jetzt der 1. Frühling */ 'farm:restart': (sure: true, ack: Ack<{ spring: boolean }>) => void;
   'privacy:set': (input: { visits: Visits; sharePos: boolean }, ack: Ack<Me>) => void;
   'world:enter': (to: Goto, ack: Ack<Entered>) => void;
   'world:move': (m: Move) => void;

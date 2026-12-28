@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, gameTime, SEASON_NAMES, rateFarm, seedId, WEATHER_NAMES, weatherOf, type FavorDef, type ItemId, type ObjectKind, type QuestView, TIER_LABEL, tierOf, TOOLS as KIT, type ToolId } from '@fl/shared';
+import { storyOf, activeFavors, activeQuests, CROP_IDS, NPCS, CROPS, itemName, FACES, farmYear, gameTime, SEASON_NAMES, rateFarm, seedId, WEATHER_NAMES, weatherOf, type FavorDef, type ItemId, type ObjectKind, type QuestView, TIER_LABEL, tierOf, TOOLS as KIT, type ToolId } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
@@ -47,8 +47,8 @@ function PlayerCard() {
   );
 }
 function Clock() {
-  const t = useNow(500), g = gameTime(t), w = weatherOf(g.dayIndex), night = g.hour >= 21 || g.hour < 6;
-  return <button type="button" className="clock panel" onClick={() => set({ phone: 'calendar' })} aria-label="Kalender öffnen"><Icon n={night && w === 'sun' ? 'moon' : w} s={48} alt={WEATHER_NAMES[w]} /><span><b>{two(g.hour)}:{two(g.minute - (g.minute % 10))}</b><small>{g.day}. {SEASON_NAMES[g.season]}, Jahr {g.year}</small></span></button>;
+  const t = useNow(500), g = gameTime(t), w = weatherOf(g.dayIndex), night = g.hour >= 21 || g.hour < 6, since = useStore((s) => s.state!.player.createdAt);
+  return <button type="button" className="clock panel" onClick={() => set({ phone: 'calendar' })} aria-label="Kalender öffnen"><Icon n={night && w === 'sun' ? 'moon' : w} s={48} alt={WEATHER_NAMES[w]} /><span><b>{two(g.hour)}:{two(g.minute - (g.minute % 10))}</b><small>{g.day}. {SEASON_NAMES[g.season]}, Jahr {farmYear(t, since)}</small></span></button>;
 }
 function SideMenu() {
   const home = useStore(atHome), indoors = useStore(inMyHouse), unread = useUnread(), asks = useAsks(), offers = useOffers();

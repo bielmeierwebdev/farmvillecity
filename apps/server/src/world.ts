@@ -80,6 +80,8 @@ export class World {
     this.parked.set(id, { key: w.room.key, body: free ? { ...w.body, x: free.x + 0.5, y: free.y + 0.5 } : w.body, at: now }); this.drop(w);
     if (this.parked.size > 500) for (const [k, p] of this.parked) if (now - p.at > PARK_MS) this.parked.delete(k);
   }
+  /** Vergisst den gemerkten Platz, etwa nach einem Neuanfang. */
+  forget(id: string) { this.parked.delete(id); }
   /** Gäste auf der Farm und im Haus von `owner`. */
   guests(owner: string): Who[] { return ['farm', 'house'].flatMap((k) => [...(this.rooms.get(`${k}:${owner}`)?.members.values() ?? [])]).filter((m) => m.id !== owner); }
 

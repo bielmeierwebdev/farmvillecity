@@ -25,6 +25,10 @@ export function gameTime(now: number): GameTime {
     hour: Math.floor(clock), minute: Math.floor((clock % 1) * 60), clock,
   };
 }
+/** Jahr auf der eigenen Farm: das Jahr, in dem sie begonnen hat, ist Jahr 1. */
+export const farmYear = (now: number, since: number) => Math.max(1, gameTime(now).year - gameTime(since).year + 1);
+/** Morgen des nächsten 1. Frühlings. Am 1. Frühling selbst ist schon Neuanfang. */
+export const nextSpring = (now: number) => { const len = DAYS_PER_SEASON * 4, d = dayIndexOf(now); return d % len === 0 ? now : dayStart((Math.floor(d / len) + 1) * len) + (WAKE / 24) * DAY_MS; };
 export function seasonOf(dayIndex: number): Season {
   return SEASONS[((Math.floor(dayIndex / DAYS_PER_SEASON) % 4) + 4) % 4];
 }

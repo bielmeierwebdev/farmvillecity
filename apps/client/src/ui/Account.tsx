@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ChangePasswordSchema, LoginSchema, RecoverSchema, RegisterSchema, VISITS, type Visits } from '@fl/shared';
-import { ask, done, farmKey, login, logout, openWithKey, recover, register } from '../net/session';
+import { ask, done, farmKey, login, logout, openWithKey, recover, register, restartFarm } from '../net/session';
 import { get, set, toast, useStore } from '../store';
 import { Btn, Icon } from './bits';
 
@@ -53,6 +53,21 @@ export function AccountBox() {
       <h3>Konto</h3>
       <div className="set">{me.email}<span className="row"><Btn onClick={() => setOpen(!open)}>Passwort ändern</Btn><Btn onClick={() => void logout()}>Abmelden</Btn></span></div>
       {open && <Form check={ChangePasswordSchema} values={{ old, password: pw }} submit={async () => { if (await done('account:password', { old, password: pw })) { toast('Passwort geändert. Andere Geräte sind abgemeldet.'); setOpen(false); setOld(''); setPw(''); } }} label="Passwort speichern"><Field label="Bisher" type="password" value={old} set={setOld} auto="current-password" /><Field label="Neu" type="password" value={pw} set={setPw} auto="new-password" /></Form>}
+    </>
+  );
+}
+/** Ganz von vorn anfangen, mit Rückfrage. */
+export function RestartBox() {
+  const [open, setOpen] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  return (
+    <>
+      <h3>Spielstand</h3>
+      {!open ? <div className="set">Ganz von vorn anfangen<Btn onClick={() => { setSure(false); setOpen(true); }}>Neu anfangen</Btn></div> : <>
+        <p><b>Wirklich alles auf Anfang?</b> Farm, Haus, Tiere, Münzen, Lager, Werkzeuge, Freundschaften im Dorf, Wichtel und Geschichte werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+        <p>Du startest mit Haus, Verkaufsstand, Teich und 150 Münzen. Spielt gerade niemand sonst im Tal, beginnt es am 1. Frühling. Name, Aussehen, Konto, Freunde und Fotos bleiben.</p>
+        <label className="set">Ja, alten Spielstand löschen<input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /></label>
+        <div className="row"><Btn onClick={() => setOpen(false)}>Doch nicht</Btn><Btn color="red" disabled={!sure || busy} onClick={() => { setBusy(true); void restartFarm().then((ok) => { if (!ok) setBusy(false); }); }}>{busy ? 'Einen Moment …' : 'Neu anfangen'}</Btn></div>
+      </>}
     </>
   );
 }

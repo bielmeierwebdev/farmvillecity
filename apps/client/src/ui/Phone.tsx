@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { activeFavors, activeQuests, CROPS, arrived, feastHours, feastsOf, nextFeast, met, nextBirthday, NPC_IDS, NPCS, AREAS, areaName, nextFest, PUBLIC_AREAS, rateFarm, weekEnd, type Area, type FriendSpot, DAY_MS, DAYS_PER_SEASON, dayIndexOf, dayStart, gameTime, isRipe, ANIMALS, itemName, moodOf, recipe, MAX_PHOTOS, ripeAt, SEASON_NAMES, SEASONS, seasonOf, type Season, STORY_QUESTS, WEATHER_NAMES, weatherOf, type StatKey } from '@fl/shared';
+import { farmYear, activeFavors, activeQuests, CROPS, arrived, feastHours, feastsOf, nextFeast, met, nextBirthday, NPC_IDS, NPCS, AREAS, areaName, nextFest, PUBLIC_AREAS, rateFarm, weekEnd, type Area, type FriendSpot, DAY_MS, DAYS_PER_SEASON, dayIndexOf, dayStart, gameTime, isRipe, ANIMALS, itemName, moodOf, recipe, MAX_PHOTOS, ripeAt, SEASON_NAMES, SEASONS, seasonOf, type Season, STORY_QUESTS, WEATHER_NAMES, weatherOf, type StatKey } from '@fl/shared';
 import { emit } from '../bus';
 import { loadAtlas } from '../game/assets';
 import { sfx } from '../game/sfx';
@@ -100,7 +100,7 @@ function Tasks() {
   return <><StoryBook />{favors.length > 0 && <><h3>Für das Dorf</h3><ul>{favors.map((f) => <FavorRow key={f.id} f={f} />)}</ul></>}<h3>Dein Start auf dem Hof</h3><small>{p.claimed.length} von {STORY_QUESTS.length} geschafft</small><ul>{q.filter((e) => e.kind === 'story').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Heute</h3><small>Neue Aufgaben in {duration(left)}</small><ul>{q.filter((e) => e.kind === 'daily').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Diese Woche</h3><small>Neue Aufgaben in {duration(weekEnd(t) - t)}</small><ul>{q.filter((e) => e.kind === 'week').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul>{q.some((e) => e.kind === 'fest') && <Btn onClick={() => set({ phone: 'fest' })}><Icon n="fest" />Zu den Festaufgaben</Btn>}</>;
 }
 function Calendar() {
-  const t = useNow(1000), g = gameTime(t), plots = useStore((s) => s.state!.plots), first = g.dayIndex - g.day + 1, next = SEASONS[(SEASONS.indexOf(g.season) + 1) % 4];
+  const t = useNow(1000), since = useStore((s) => s.state!.player.createdAt), g = gameTime(t), plots = useStore((s) => s.state!.plots), first = g.dayIndex - g.day + 1, next = SEASONS[(SEASONS.indexOf(g.season) + 1) % 4];
   const ripe = Object.values(plots).filter((p) => p.crop && !isRipe(p, t)).map((p) => ({ c: p.crop!, at: ripeAt(p) })).sort((a, b) => a.at - b.at), ready = Object.values(plots).filter((p) => isRipe(p, t)).length;
   const groups = ripe.reduce<{ c: typeof ripe[0]['c']; at: number; n: number }[]>((l, r) => { const e = l.find((x) => x.c === r.c && Math.abs(x.at - r.at) < 60_000); if (e) e.n++; else l.push({ ...r, n: 1 }); return l; }, []);
   const animals = useStore((s) => s.state!.animals), jobs = useStore((s) => s.state!.jobs), farmyard = [...Object.values(animals).map((a) => { const m = moodOf(a, t); return { id: a.id, icon: ANIMALS[a.kind].product as string, text: a.name, at: m.ready ? t : m.readyAt }; }), ...Object.values(jobs).map((j) => ({ id: j.id, icon: recipe(j.recipe).makes as string, text: itemName(recipe(j.recipe).makes), at: j.end as number | null }))].sort((a, b) => (a.at ?? 1e15) - (b.at ?? 1e15));
@@ -109,7 +109,7 @@ function Calendar() {
   const dates = [...feastsOf(t).filter((e) => e.end > t).map((e) => ({ d: e.day, icon: 'feast', text: `${e.def.name}, ${feastHours(e.def)}` })), { d: Math.max(g.dayIndex, gameTime(season.start).dayIndex), icon: 'fest', text: `${season.def.name}, bis zum ${gameTime(season.end - 1).day}. ${SEASON_NAMES[season.season]}` }, ...known.map((n) => ({ d: nextBirthday(n, t), icon: 'gift', text: `Geburtstag von ${NPCS[n].name}` }))].sort((a, b) => a.d - b.d);
   return (
     <>
-      <h3>{SEASON_NAMES[g.season]}, Jahr {g.year}</h3>
+      <h3>{SEASON_NAMES[g.season]}, Jahr {farmYear(t, since)}</h3>
       <div className="days">{Array.from({ length: DAYS_PER_SEASON }, (_, i) => { const d = first + i, near = d >= g.dayIndex && d < g.dayIndex + 4, date = dates.find((e) => e.d === d); return <div key={i} className={`${d === g.dayIndex ? 'today' : d < g.dayIndex ? 'past' : ''} ${feastDay(d) ? 'feast' : ''}`} title={date?.text ?? (near ? WEATHER_NAMES[weatherOf(d)] : undefined)}>{date ? <Icon n={date.icon} alt={date.text} /> : near ? <Icon n={weatherOf(d)} alt={WEATHER_NAMES[weatherOf(d)]} /> : null}<span>{i + 1}</span></div>; })}</div>
       <p>Ein Tag dauert {DAY_MS / 60_000} Minuten. {SEASON_NAMES[next]} beginnt in {duration(dayStart(first + DAYS_PER_SEASON) - t).replace(/\.$/, '')}.</p>
       <h3>Stadtfeste</h3>
@@ -141,10 +141,10 @@ function Profile() {
   );
 }
 function Album() {
-  const photos = useStore((s) => s.photos), [open, setOpen] = useState<string | null>(null), [sure, setSure] = useState(false), p = photos?.find((f) => f.id === open);
+  const since = useStore((s) => s.state!.player.createdAt), photos = useStore((s) => s.photos), [open, setOpen] = useState<string | null>(null), [sure, setSure] = useState(false), p = photos?.find((f) => f.id === open);
   useEffect(() => { if (!get().photos) void loadPhotos(); }, []);
   if (!photos) return <p>Fotos werden geladen …</p>;
-  if (p) { const g = gameTime(p.at); return <><figure className="polaroid"><img src={p.data} alt="Farmfoto" /><figcaption>{g.day}. {SEASON_NAMES[g.season]}, Jahr {g.year}</figcaption></figure><label className="set">Freunden im Profil zeigen<input type="checkbox" checked={p.shared} onChange={(e) => void sharePhoto(p.id, e.target.checked)} /></label><div className="row"><Btn onClick={() => { setOpen(null); setSure(false); }}>Zurück</Btn><a className="btn wood" href={p.data} download="farmfoto.jpg">Speichern</a><Btn color="red" onClick={() => { if (!sure) { setSure(true); return; } void deletePhoto(p.id); setOpen(null); setSure(false); }}>{sure ? 'Wirklich löschen?' : 'Löschen'}</Btn></div></>; }
+  if (p) { const g = gameTime(p.at); return <><figure className="polaroid"><img src={p.data} alt="Farmfoto" /><figcaption>{g.day}. {SEASON_NAMES[g.season]}, Jahr {farmYear(p.at, since)}</figcaption></figure><label className="set">Freunden im Profil zeigen<input type="checkbox" checked={p.shared} onChange={(e) => void sharePhoto(p.id, e.target.checked)} /></label><div className="row"><Btn onClick={() => { setOpen(null); setSure(false); }}>Zurück</Btn><a className="btn wood" href={p.data} download="farmfoto.jpg">Speichern</a><Btn color="red" onClick={() => { if (!sure) { setSure(true); return; } void deletePhoto(p.id); setOpen(null); setSure(false); }}>{sure ? 'Wirklich löschen?' : 'Löschen'}</Btn></div></>; }
   return <><small>{photos.length} von {MAX_PHOTOS} Fotos</small>{photos.length ? <div className="thumbs">{[...photos].reverse().map((f) => <button key={f.id} type="button" onClick={() => setOpen(f.id)}><img src={f.data} alt="Farmfoto öffnen" /></button>)}</div> : <p className="empty">Noch keine Fotos. Öffne die Kamera und mach dein erstes Bild.</p>}<Btn color="green" onClick={() => set({ phone: 'camera' })}><Icon n="camera" />Foto machen</Btn></>;
 }
 function Camera() {

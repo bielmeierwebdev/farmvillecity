@@ -36,7 +36,7 @@ export const VOICES: Record<NpcId, Voice> = {
     recallGift: l('smile', 'Von deinem Geschenk schwärme ich immer noch. {item}, einfach so!'), recallFavor: l('laugh', 'Erinnerst du dich an „{favor}“? Ich erzähle jedem an der Theke davon.'), birthday: l('laugh', 'Heute ist mein Geburtstag! Ich habe mir selbst einen Kuchen gebacken. Drei Etagen!'),
   },
   ben: {
-    first: [l('neutral', 'Hm? Ach. Du bist neu.'), l('neutral', 'Ben. Ich fische. Meine alte Angel steht herum. Nimm sie. Auswerfen, warten, und wenn der Schwimmer taucht: ziehen.'), l('smile', '... Willkommen, {name}.')],
+    first: [l('neutral', 'Hm? Ach. Du. Wieder trocken?'), l('neutral', 'Ben. Ich fische. Meine alte Angel steht herum. Nimm sie. Auswerfen, warten, und wenn der Schwimmer taucht: ziehen.'), l('smile', '... Willkommen, {name}.')],
     hello: [l('neutral', 'Tag.'), l('smile', 'Ah, {name}. Dachte mir schon, dass du kommst. Die Enten waren unruhig.'), l('smile', '{name}. Setz dich. Bei dir beißen sie besser, ich schwöre es.')],
     again: l('neutral', 'Noch da? Gut. Stört mich nicht.'),
     weather: { sun: l('neutral', 'Zu hell. Da sehen einen die Fische kommen.'), cloud: l('smile', 'Wolken. Gutes Licht. Gute Ruhe.'), rain: l('laugh', 'Regen! Endlich. Alle rennen rein, und der See gehört mir.'), snow: l('neutral', 'Das Eis knackt manchmal. Es redet mehr als ich.') },

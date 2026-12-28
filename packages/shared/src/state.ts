@@ -36,9 +36,10 @@ export interface Life {
   /** Alter Stollen */ mine: MineLife;
   /** Paar, Verlobung oder Ehe */ love: Love | null;
   /** Stadtfest, bei dem man zuletzt mitgemacht hat */ feast: FeastPart; /** Bestellungen beim Talversand */ orders: Order[];
+  /** Anfangsszene gesehen */ intro: boolean;
   marks: number; fest: { key: string; counts: Counters; claimed: string[]; given: number };
 }
-export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, story: {}, mail: [], basket: -1, stall: { day: -1, bought: [], filled: [] }, gnomes: {}, spirits: {}, tools: NEW_TOOLS, wild: 0, grown: -1, fresh: -1, cut: {}, mine: NEW_MINE, love: null, feast: NEW_FEAST, orders: [], marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
+export const NEW_LIFE: Life = { gathered: {}, cast: null, fish: {}, haul: { hour: 0, n: 0 }, week: { week: 0, counts: {}, claimed: [] }, trophies: [], title: null, trip: null, home: NEW_HOME, curios: {}, played: {}, luck: { hour: 0, n: 0 }, story: {}, mail: [], basket: -1, stall: { day: -1, bought: [], filled: [] }, gnomes: {}, spirits: {}, tools: NEW_TOOLS, wild: 0, grown: -1, fresh: -1, cut: {}, mine: NEW_MINE, love: null, feast: NEW_FEAST, orders: [], intro: false, marks: 0, fest: { key: '', counts: {}, claimed: [], given: 0 } };
 export interface Player {
   id: string; name: string; avatar: Avatar; coins: number; gems: number;
   stats: Counters; claimed: string[]; daily: { day: number; counts: Counters; claimed: string[] };

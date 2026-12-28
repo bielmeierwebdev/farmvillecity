@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import {
   FEAST_FINDS, feastAt, feastPart, parcelSpot, potOf, article,
   caveOf, digDef, liftStops, mineObjects, mineOcc,
-  bridal, freeNear, indoors, mateOf, openScenes, type Scene,
+  introScene, bridal, freeNear, indoors, mateOf, openScenes, type Scene,
   canFurnish, CURIOS, homeMask, HOUSE_EXIT, houseOcc, layerOf, lookOf, planOf, playOf, realDay, roomNear, seatOn, SEAT_REACH, SEATS, type Home, type Played, type PlayFx,
   activeFavors, seasonHint, ANIMALS, applyAction, ITEM_IDS, isWork, jobsAt, moodOf, recipe, BORDER, favorOf, AREAS, areaName, BIG_LAKE, duneY, SHORE, shoreY, exitAt, EXITS, gate, GATHER, isNode, itemName, LAG as FISH_LAG, landSize, leaving, nodeDef, nodeState, SIZE, festAt, isPlace, met, NPC_IDS, npcAt, NPCS, outAgain, PLACES, canPlace, connections, CROPS, findPath, footprint, gameTime, hash, isBlocked, isPath, isRipe, isWet, key, LAKE_DY, MAP_SIZE, objectDef, Occupancy, occupancy, ripeAt, RuleError, SPAWN, stageOf, terrainAt, weatherOf,
   groundAt, lookSig, type Paintwork, isFlat, isGround, gnomeDef, type GnomeId, spiritDef, type SpiritId, type Hideout, areaCells, type Design, designFits, lineCells, MAX_DESIGN, NO_DESIGN, pickArea, planCells, shift,
@@ -427,7 +427,7 @@ export class FarmScene extends Phaser.Scene {
   // ---------- Schleife ----------
   update(_t: number, dms: number) {
     const dt = Math.min(dms, 60) / 1000, cam = this.cameras.main;
-    if (!this.moving) { this.move(dt); this.work(); this.checkGate(); } this.fishing(); this.me.update(dms); this.moveFolk(dms, dt); this.moveMates(dms); if (!this.moving) { this.seekNpc(); this.seekScene(); }
+    if (!this.moving) { this.move(dt); this.work(); this.checkGate(); } this.fishing(); this.me.update(dms); this.moveFolk(dms, dt); this.moveMates(dms); if (!this.moving) { this.seekNpc(); this.seekScene(); if (get().intro === 'farm' && !this.greeting) void this.greet(); }
     this.herd.update(dms, now(), this.home, cam.zoom); this.gnomes.update(dms, now(), this.area, this.home, this.me, cam.zoom); this.spirits.update(dms, now(), this.area, this.me, cam.zoom); this.feast.update(dms, now(), this.area, this.home, this.dark, cam.zoom); this.band();
     for (const v of this.views.values()) { if (v.sails && v.busy) this.reframe(v.sails, `sails.${Math.floor(this.time.now / 95) % 6}`); if (v.mark?.visible) v.mark.setScale(cam.zoom > 2 ? 2 / cam.zoom : 1).setY(v.markY - Math.abs(Math.sin(this.time.now / 380 + v.seed)) * 4); }
     if ((this.sendTimer += dms) >= 100) { this.sendTimer = 0; this.report(); }
@@ -513,7 +513,7 @@ export class FarmScene extends Phaser.Scene {
   // ---------- Dorfbewohner ----------
   /** Szene, die in diesem Gebiet gerade wartet oder läuft */ private stage: Scene | null = null; private sceneGoal: string | null = null; private gesture: AnimName | null = null;
   private setStage(s: FarmState, t: number) {
-    if (get().scene) return;
+    if (get().scene || get().intro) return;
     const next = get().visit ? null : openScenes(s, t).find((e) => e.area === this.area) ?? null; if (next?.id === this.stage?.id) return;
     this.stage = next; this.adorn(next?.id === 'wedding'); if (next) toast(next.id === 'wedding' ? 'Heute ist eure Hochzeit! Alle warten am Brunnen.' : `${NPCS[next.npc].name} wartet hier auf dich.`, { icon: 'heart' });
   }
@@ -544,7 +544,30 @@ export class FarmScene extends Phaser.Scene {
     if (sc.id === 'wedding') { void this.me.dress(bridal(get().state!.player.avatar), this.tones(get().state!)); void this.folk.get(sc.npc)!.me.dress(bridal(NPCS[sc.npc].look)); }
     set({ scene: sc, hover: null, card: null });
   }
+  /** Anfang des Spiels: Clara und Finn kommen über den Hof gelaufen und begrüßen einen vor dem Haus. */ private greeting = false;
+  private async greet() {
+    this.greeting = true; if (!this.home) await this.travel({ to: 'home', door: true });
+    if (!this.home) { this.greeting = false; set({ intro: null }); return; }
+    this.standUp(); this.path = []; this.jobs = []; this.follow = true; const m = { x: Math.floor(this.me.x), y: Math.floor(this.me.y) }, used = new Set<string>();
+    const spot = (l: number[][]): Pt => { const p = l.map(([i, j]) => ({ x: m.x + i, y: m.y + j })).find((q) => !this.blocked(q.x, q.y) && !used.has(`${q.x},${q.y}`)) ?? freeNear(this.occ, 'farm', m.x + l[0][0], m.y + l[0][1]) ?? m; used.add(`${p.x},${p.y}`); return p; };
+    const dir = (p: Pt) => (Math.round((Math.atan2(m.y - p.y, m.x - p.x) / Math.PI) * 4) + 8) % 8, c = spot([[1, -1], [2, -1], [2, -2], [2, 0], [2, 1]]), f = spot([[-1, 1], [-1, 2], [-2, 1], [-2, 2], [0, 2]]);
+    this.stage = introScene({ ...c, dir: dir(c) }, { ...f, dir: dir(f) }, m); this.me.dir = 1; this.me.play('idle');
+    const run = (id: NpcId, to: Pt, from: number[][]) => {
+      const e = this.folk.get(id)!, a = from.map(([i, j]) => ({ x: m.x + i, y: m.y + j })).find((q) => { if (this.blocked(q.x, q.y)) return false; const r = findPath(MAP_SIZE, (x, y) => this.blocked(x, y), () => 1, q, [to]); return !!r && r.length < 16; }) ?? to;
+      e.on = true; e.chase = []; e.me.x = a.x + 0.5; e.me.y = a.y + 0.5; e.me.setShown(true); void e.me.dress(NPCS[id].look); return e;
+    };
+    const l = [run('clara', c, [[5, 5], [6, 3], [4, 6], [3, 5], [6, 1], [4, 2]]), run('finn', f, [[3, 7], [4, 5], [1, 7], [2, 5], [-3, 5], [0, 5]])], goal = [c, f], t0 = this.time.now;
+    while (this.time.now - t0 < 6000 && this.home && l.some((e, i) => Math.hypot(e.me.x - goal[i].x - 0.5, e.me.y - goal[i].y - 0.5) > 0.6)) await new Promise<void>((r) => { this.time.delayedCall(100, () => r()); });
+    if (get().intro !== 'farm' || !this.stage) { this.greeting = false; return; }
+    l.forEach((e, i) => { e.chase = []; e.me.x = goal[i].x + 0.5; e.me.y = goal[i].y + 0.5; });
+    this.me.face(c.x - m.x, c.y - m.y); sfx('talk'); set({ scene: this.stage, hover: null, card: null });
+  }
   private endScene(sc: Scene) {
+    if (sc.id === 'intro') {
+      this.gesture = null; const cam = this.cameras.main;
+      cam.once('camerafadeoutcomplete', () => { this.stage = null; for (const id of ['clara', 'finn'] as const) { const f = this.folk.get(id)!; f.on = false; f.chase = []; f.me.setShown(false); } this.greeting = false; set({ intro: null }); cam.fadeIn(400, 43, 31, 58); this.me.dir = 1; this.slow(); });
+      cam.fadeOut(400, 43, 31, 58); return;
+    }
     this.gesture = null; this.stage = null; if (sc.id === 'wedding') { const s = get().state!; void this.me.dress(s.player.avatar, this.tones(s)); void this.folk.get(sc.npc)!.me.dress(NPCS[sc.npc].look); }
     // Wer eine Szene abbricht, wird nicht sofort wieder gerufen
     this.time.delayedCall(400, () => this.slow());
@@ -580,7 +603,7 @@ export class FarmScene extends Phaser.Scene {
       }
       f.me.rest(held ? undefined : p.face); f.me.update(dms);
       const z = this.cameras.main.zoom, k = z > 2 ? 2 / z : 1;
-      f.mark.setVisible(!!f.icon && !held && !get().scene).setPosition(Math.round(isoX(f.me.x, f.me.y)), Math.round(isoY(f.me.x, f.me.y) - 84 - Math.abs(Math.sin(this.time.now / 380)) * 4)).setScale(k);
+      f.mark.setVisible(!!f.icon && !held && !get().scene && !get().intro).setPosition(Math.round(isoX(f.me.x, f.me.y)), Math.round(isoY(f.me.x, f.me.y) - 84 - Math.abs(Math.sin(this.time.now / 380)) * 4)).setScale(k);
     }
   }
   /** Zeichen über den Köpfen: unbekannt, neuer Auftrag, Auftrag kann abgegeben werden. */
@@ -784,7 +807,7 @@ export class FarmScene extends Phaser.Scene {
     if (this.me.busy) return;
     const typing = document.activeElement instanceof HTMLInputElement, k = this.keys, d = (...n: string[]) => (!typing && n.some((e) => k[e].isDown) ? 1 : 0);
     const h = d('D', 'RIGHT') - d('A', 'LEFT'), v = d('S', 'DOWN') - d('W', 'UP');
-    if ((h || v) && !get().panel && !get().phone && !get().talk && !get().scene) {
+    if ((h || v) && !get().panel && !get().phone && !get().talk && !get().scene && !get().intro) {
       this.sceneGoal = null;
       this.dropLine(); this.standUp(); this.seek = null; this.path = []; this.jobs = []; this.follow = true;
       let dx = v + h, dy = v - h; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
@@ -1154,7 +1177,7 @@ export class FarmScene extends Phaser.Scene {
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { if (this.time.now - this.wheelAt > 180) { this.wheelAt = this.time.now; this.zoomBy(dy < 0 ? 1 : -1); } });
     const kb = this.input.keyboard!, tools = ['hand', 'hoe', 'seeds', 'can', 'sickle', 'basket', 'deco', 'axe', 'pick'] as const;
     kb.on('keydown', (e: KeyboardEvent) => {
-      if (document.activeElement instanceof HTMLInputElement || get().panel || get().phone || get().talk || get().scene || e.repeat) return;
+      if (document.activeElement instanceof HTMLInputElement || get().panel || get().phone || get().talk || get().scene || get().intro || e.repeat) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { if (get().tool === 'deco' && this.home) { e.preventDefault(); void undo(); } return; }
       const n = Number(e.key);
       if (n >= 1 && n <= 3 && inMyHouse(get())) set({ tool: (['hand', 'deco', 'paint'] as const)[n - 1], deco: null, selected: null });
@@ -1188,7 +1211,7 @@ export class FarmScene extends Phaser.Scene {
   }
   private tap(p: Phaser.Input.Pointer) {
     const s = get(), w = this.cameras.main.getWorldPoint(p.x, p.y), t = this.tileAt(p);
-    if (s.talk || s.scene || this.moving) return; this.sceneGoal = null;
+    if (s.talk || s.scene || s.intro || this.moving) return; this.sceneGoal = null;
     if (this.line) { void this.reel(); return; }
     const who = this.bare ? this.folkAt(w.x, w.y) : null, mate = this.bare ? this.mateAt(w.x, w.y) : null;
     if (mate && !(who && who.me.x + who.me.y > mate.me.x + mate.me.y)) { sfx('click'); set({ card: mate.id, hover: null }); return; }

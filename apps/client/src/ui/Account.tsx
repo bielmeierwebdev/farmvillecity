@@ -62,6 +62,7 @@ export function RestartBox() {
   return (
     <>
       <h3>Spielstand</h3>
+      <div className="set">Wie alles begann<Btn onClick={() => set({ panel: null, intro: 'film' })}>Anfang ansehen</Btn></div>
       {!open ? <div className="set">Ganz von vorn anfangen<Btn onClick={() => { setSure(false); setOpen(true); }}>Neu anfangen</Btn></div> : <>
         <p><b>Wirklich alles auf Anfang?</b> Farm, Haus, Tiere, Münzen, Lager, Werkzeuge, Freundschaften im Dorf, Wichtel und Geschichte werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
         <p>Du startest mit Haus, Verkaufsstand, Teich und 150 Münzen. Spielt gerade niemand sonst im Tal, beginnt es am 1. Frühling. Name, Aussehen, Konto, Freunde und Fotos bleiben.</p>

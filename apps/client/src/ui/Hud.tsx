@@ -8,6 +8,7 @@ import { AvatarView, Bar, Btn, Icon, useNow } from './bits';
 import { AtSea, InMine } from './Boat';
 import { Bed } from './Sleep';
 import { FeastBar } from './Feast';
+import { GuideBar, useGuide } from './Guide';
 import { Chat } from './Chat';
 import { DecoBar } from './Design';
 import { num, two } from './format';
@@ -21,7 +22,7 @@ import { MiniMap } from './MiniMap';
 
 export function Hud() {
   const farm = useStore(atHome), out = useStore(outdoors), house = useStore(inMyHouse), pit = useStore((s) => s.area === 'mine');
-  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><InMine /><FeastBar /><Fishing /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={pit ? OUTSIDE.filter((t) => t[0] === 'hand' || t[0] === 'pick') : OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Quests /><Visiting /><AtSea /><InMine /><FeastBar /><GuideBar /><Fishing /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={pit ? OUTSIDE.filter((t) => t[0] === 'hand' || t[0] === 'pick') : OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {
@@ -92,12 +93,12 @@ function Quests() {
 const TOOLS: [Tool, string, string][] = [['hand', 'hand', 'Hand'], ['hoe', 'hoe', 'Hacke'], ['seeds', 'seeds', 'Saatgut'], ['can', 'can', 'Gießkanne'], ['sickle', 'sickle', 'Sichel'], ['basket', 'basket', 'Erntekorb'], ['deco', 'deco', 'Dekoration'], ['axe', 'axe', 'Axt'], ['pick', 'pick', 'Spitzhacke']];
 const OUTSIDE = TOOLS.filter(([t]) => t === 'hand' || t === 'sickle' || t === 'axe' || t === 'pick');
 function ToolArea({ list }: { list: typeof TOOLS }) {
-  const tool = useStore((s) => s.tool), seed = useStore((s) => s.seed), me = useStore((s) => s.state!.player), better = (id: Tool): id is ToolId & Tool => id in KIT;
+  const tool = useStore((s) => s.tool), seed = useStore((s) => s.seed), me = useStore((s) => s.state!.player), tip = useGuide()?.tool, better = (id: Tool): id is ToolId & Tool => id in KIT;
   return (
     <div className="toolarea">
       {better(tool) && <Breadth tool={tool} />}
       {tool === 'seeds' && <Seeds />}{tool === 'deco' && <DecoBar />}
-      <div className="tools panel" style={{ '--n': list.length } as CSSProperties}>{list.map(([id, icon, name], i) => { const tier = better(id) ? tierOf(me, id) : 1, label = tier > 1 ? `${name} aus ${TIER_LABEL[tier - 1]}` : name; return <button key={id} type="button" className={`slot ${tool === id ? 'on' : ''}`} title={`${label} (${i + 1})`} aria-label={label} aria-pressed={tool === id} onClick={() => { sfx('click'); setTool(id); }}><Icon n={id === 'seeds' ? seedId(seed) : toolIcon(icon, tier)} s={48} /><kbd>{i + 1}</kbd></button>; })}</div>
+      <div className="tools panel" style={{ '--n': list.length } as CSSProperties}>{list.map(([id, icon, name], i) => { const tier = better(id) ? tierOf(me, id) : 1, label = tier > 1 ? `${name} aus ${TIER_LABEL[tier - 1]}` : name; return <button key={id} type="button" className={`slot ${tool === id ? 'on' : tip === id ? 'tip-here' : ''}`} title={`${label} (${i + 1})`} aria-label={label} aria-pressed={tool === id} onClick={() => { sfx('click'); setTool(id); }}><Icon n={id === 'seeds' ? seedId(seed) : toolIcon(icon, tier)} s={48} /><kbd>{i + 1}</kbd></button>; })}</div>
     </div>
   );
 }

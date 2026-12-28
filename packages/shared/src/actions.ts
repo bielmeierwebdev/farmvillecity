@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AvatarSchema } from './avatar';
 import { KEEPSAKE_IDS, KEEPSAKES, MATE_HELP, mateOf, PART_HEARTS, pointCap, WED_AFTER, weddingReady, whyNotCourt, whyNotPropose } from './romance';
+import { INTRO_OPTIONS } from './intro';
 import { nextScene, sceneDef, sceneLate, WEDDING_FROM, WEDDING_TO } from './scenes';
 import { HEARTS, favorOf, hasItems, heartReward, heartsOf, met, NO_BOND, remember, TALK_POINTS, TASTE_POINTS, tasteOf, type Bond } from './bonds';
 import { favorDef, type FavorDef } from './favors';
@@ -78,6 +79,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('answer'), npc: z.enum(NPC_IDS), topic: id, option: rot }),
   z.object({ type: z.literal('gift'), npc: z.enum(NPC_IDS), item: z.enum(ITEM_IDS) }),
   z.object({ type: z.literal('favor'), npc: z.enum(NPC_IDS), favor: id, step: z.enum(['accept', 'deliver']) }),
+  /** Anfangsszene erlebt. Ohne Antwort wurde sie übersprungen. */ z.object({ type: z.literal('intro'), option: rot.optional() }),
   /** Herzszene erleben. Die Antwort zählt für die Freundschaft. */ z.object({ type: z.literal('scene'), id: z.string().max(40), option: rot }),
   /** Strauß binden oder Ring schmieden lassen */ z.object({ type: z.literal('keepsake'), kind: z.enum(KEEPSAKE_IDS) }),
   /** Strauß überreichen, Antrag machen, heiraten, sich trennen */ z.object({ type: z.literal('court'), npc: z.enum(NPC_IDS) }), z.object({ type: z.literal('propose'), npc: z.enum(NPC_IDS) }), z.object({ type: z.literal('wed') }), z.object({ type: z.literal('part') }),
@@ -459,6 +461,13 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
         player.coins += coins; if (coins) patch.gains.push({ coins }); for (const [i, q] of Object.entries(items)) { add(i, q!); patch.gains.push({ item: i, qty: q }); }
         if (job) return { ...chain(s, patch, job === 'water' ? Object.values(s.plots).filter((p) => p.crop && !isRipe(p, now)).map((p) => ({ type: 'water', x: p.x, y: p.y })) : [...new Set(Object.values(s.animals).map((e) => e.home))].map((home) => ({ type: 'brush', home })), now, newId).patch, helped: a.npc };
       }
+      break;
+    }
+    case 'intro': {
+      need(!player.life.intro, 'Den Anfang hast du schon erlebt.'); player.life = { ...player.life, intro: true }; if (a.option === undefined) break;
+      const choice = INTRO_OPTIONS[a.option]; need(choice, 'Das ist gerade nicht dran.');
+      // Clara und Finn haben sich dabei vorgestellt
+      for (const n of ['clara', 'finn'] as const) { let b = bond(n); if (!met(b)) { b = remember(b, 'met', 'first', now); countStat(player, 'meet', 1, now); } befriend(n, b, choice.points); }
       break;
     }
     case 'scene': {

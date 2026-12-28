@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { type GroupAction, type GroupInput, FEST_GOALS, festAt, mergePatch, type ItemId, type Ack, type Action, type Avatar, type ClientEvents, type Entered, type Face, type FarmState, type Goto, type Move, type Patch, type Reply, type ServerEvents, setSlept } from '@fl/shared';
+import { type GroupAction, type GroupInput, FEST_GOALS, festAt, introOpen, mergePatch, type ItemId, type Ack, type Action, type Avatar, type ClientEvents, type Entered, type Face, type FarmState, type Goto, type Move, type Patch, type Reply, type ServerEvents, setSlept } from '@fl/shared';
 import { emit, peers } from '../bus';
 import { sfx } from '../game/sfx';
 import { get, now, set, toast } from '../store';
@@ -75,7 +75,7 @@ export async function claimGroup() { const p = await ask('group:claim'); if (p) 
 async function begin(state: FarmState, token?: string) {
   if (token) localStorage.setItem(KEY, token);
   const again = get().phase === 'play';
-  set({ state, phase: 'play' });
+  set({ state, phase: 'play', ...(!again && introOpen(state.player) ? { intro: 'film' as const } : {}) });
   if (again) emit('rejoin');
   const [social, deals, group] = await Promise.all([peek('social:get'), peek('deal:list'), peek('group:get'), loadFest(), loadGroupLines()]); if (group) set({ group }); if (social) set({ social }); if (deals) set({ deals });
 }

@@ -14,6 +14,7 @@ import { GnomeWindow } from './Gnomes';
 import { SpiritTalk } from './Spirits';
 import { RoomsWindow } from './House';
 import { Hud } from './Hud';
+import { IntroFilm } from './Intro';
 import { Barter } from './Market';
 import { Phone } from './Phone';
 import { FeastPot, ParcelNews } from './Feast';
@@ -56,13 +57,14 @@ function Create() {
   );
 }
 function Play() {
-  const panel = useStore((s) => s.panel), online = useStore((s) => s.online), phone = useStore((s) => s.phone), talk = useStore((s) => s.talk), scene = useStore((s) => s.scene), card = useStore((s) => s.card), barter = useStore((s) => s.barter);
+  const panel = useStore((s) => s.panel), online = useStore((s) => s.online), phone = useStore((s) => s.phone), talk = useStore((s) => s.talk), scene = useStore((s) => s.scene), card = useStore((s) => s.card), barter = useStore((s) => s.barter), intro = useStore((s) => s.intro);
   const close = () => set({ panel: null });
   return (
     <>
       <GameView />
       <Tip />
-      {phone !== 'camera' && !talk && !scene && <Hud />}
+      {phone !== 'camera' && !talk && !scene && !intro && <Hud />}
+      {intro === 'film' && <IntroFilm />}
       {scene && <SceneView key={scene.id} />}
       {talk && <Talk key={talk} id={talk} />}
       {panel === 'shop' && <Shop onClose={close} />}

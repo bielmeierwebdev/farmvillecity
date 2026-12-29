@@ -1,5 +1,6 @@
+import { EXHIBIT_ITEMS } from './museum';
 import { heartsOf } from './bonds';
-import { FISH, FISH_IDS } from './fishing';
+import { LEGEND_IDS, FISH, FISH_IDS } from './fishing';
 import { rateFarm } from './estate';
 import { comfortOf } from './house';
 import { CURIO_IDS } from './plays';
@@ -23,6 +24,9 @@ export const TROPHIES: TrophyDef[] = [
   { id: 'fish', name: 'Petri Heil', text: 'Fische gefangen', icon: 'perch', tiers: [8, 80, 400], title: 'Ruhe am Steg', value: stat('fish') },
   { id: 'species', name: 'Fischkunde', text: 'Verschiedene Fische entdeckt', icon: 'goldfish', tiers: [2, 4, 6], title: 'Kennt jede Flosse', value: (s) => Object.keys(s.player.life.fish).length },
   { id: 'sail', name: 'Leinen los', text: 'Mit dem Kutter hinausgefahren', icon: 'boat', tiers: [1, 10, 50], title: 'Käpt’n der Möwe', value: stat('sail') },
+  { id: 'critters', name: 'Höhlenfreund', text: 'Höhlenwesen verscheucht', icon: 'goo', tiers: [5, 40, 150], title: 'Schreck der Tiefe', value: stat('shoo') },
+  { id: 'museum', name: 'Hinter Glas', text: 'Dem Museum gestiftet', icon: 'museum', tiers: [6, 20, EXHIBIT_ITEMS.length], title: 'Gedächtnis des Tals', value: (s) => s.player.life.museum.length },
+  { id: 'legends', name: 'Anglerlatein', text: 'Sagenhafte Fische gefangen', icon: 'old_wels', tiers: [1, 2, 4], title: 'Stoff für Geschichten', value: (s) => LEGEND_IDS.filter((f) => s.player.life.fish[f]).length },
   { id: 'seafish', name: 'Meereskunde', text: 'Verschiedene Meeresfische entdeckt', icon: 'tuna', tiers: [2, 4, 7], title: 'Seebär', value: (s) => FISH_IDS.filter((f) => s.player.life.fish[f] && FISH[f].where.includes('sea')).length },
   { id: 'hearts', name: 'Herzenssache', text: 'Herzen im Dorf gesammelt', icon: 'heart', tiers: [3, 12, 25], title: 'Seele des Dorfs', value: (s) => NPC_IDS.reduce((n, i) => n + heartsOf(s.bonds[i]?.points ?? 0), 0) },
   { id: 'help', name: 'Gute Nachbarschaft', text: 'Gesuche erfüllt oder bei Freunden gegossen', icon: 'friends', tiers: [5, 50, 250], title: 'Herz der Nachbarschaft', value: stat('help') },

@@ -20,6 +20,8 @@ export const WILDS = {
   trunk: { verb: 'Stamm zersägen', tool: 'axe', tier: 2, hits: 4, items: [['wood', 6, 9]] },
   rubble: { verb: 'Geröll wegräumen', tool: 'pick', tier: 1, hits: 2, items: [['stone', 1, 2]] },
   crag: { verb: 'Felsen zerschlagen', tool: 'pick', tier: 2, hits: 4, items: [['stone', 6, 9], ['ore', 1, 2]] },
+  meteorite: { verb: 'Meteorit zerlegen', tool: 'pick', tier: 1, hits: 8, items: [['meteor', 2, 3], ['geode', 1, 2], ['ore', 3, 5]] },
+  giant_pumpkin: { verb: 'Riesenkürbis zerteilen', tool: 'axe', tier: 1, hits: 6, items: [['pumpkin', 15, 21]] }, giant_melon: { verb: 'Riesenmelone zerteilen', tool: 'axe', tier: 1, hits: 6, items: [['melon', 15, 21]] }, giant_kale: { verb: 'Riesenkohl zerteilen', tool: 'axe', tier: 1, hits: 6, items: [['kale', 15, 21]] },
 } satisfies Partial<Record<ObjectKind, WildDef>>;
 export type WildKind = keyof typeof WILDS;
 export const isWild = (k: ObjectKind): k is WildKind => k in WILDS;

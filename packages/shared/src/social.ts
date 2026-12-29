@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AvatarSchema, FACES, type Avatar, type Face } from './avatar';
 import { MAP_SIZE } from './config';
-import { PUBLIC_AREAS, type Area, type SharedArea } from './map';
+import { INNER_AREAS, PUBLIC_AREAS, type Area, type SharedArea } from './map';
 import type { Rating } from './estate';
 import type { GroupTag } from './groups';
 import type { FarmObject } from './objects';
@@ -43,7 +43,7 @@ export const REASONS = [['insult', 'Beleidigung'], ['spam', 'Werbung oder Spam']
 export const ReportSchema = z.object({ id: uuid, reason: z.enum(REASONS.map((r) => r[0]) as [string, ...string[]]) });
 export const SearchSchema = z.string().max(40).transform(tidy).pipe(z.string().min(2, 'Gib mindestens 2 Zeichen ein.').max(16));
 export const IdSchema = uuid;
-export const GotoSchema = z.discriminatedUnion('to', [z.object({ to: z.literal('home'), back: z.boolean().optional(), door: z.boolean().optional() }), z.object({ /** Ohne `id` das eigene Haus */ to: z.literal('house'), id: uuid.optional(), back: z.boolean().optional() }), z.object({ to: z.enum([...PUBLIC_AREAS, 'sea', 'mine']), back: z.boolean().optional() }), z.object({ to: z.literal('visit'), id: uuid, back: z.boolean().optional(), door: z.boolean().optional() })]);
+export const GotoSchema = z.discriminatedUnion('to', [z.object({ to: z.literal('home'), back: z.boolean().optional(), door: z.boolean().optional() }), z.object({ /** Ohne `id` das eigene Haus */ to: z.literal('house'), id: uuid.optional(), back: z.boolean().optional() }), z.object({ to: z.enum([...PUBLIC_AREAS, ...INNER_AREAS, 'sea', 'mine']), back: z.boolean().optional() }), z.object({ to: z.literal('visit'), id: uuid, back: z.boolean().optional(), door: z.boolean().optional() })]);
 export type Goto = z.infer<typeof GotoSchema>;
 const coord = z.number().min(0).max(MAP_SIZE);
 export const MoveSchema = z.object({ x: coord, y: coord, dir: z.number().int().min(0).max(7), anim: z.enum(Object.keys(ANIMS) as [AnimName, ...AnimName[]]) });

@@ -9,7 +9,7 @@ let serial = 0;
 /** Figur in der Welt: die eigene und die der Dorfbewohner. */
 export class AvatarSprite {
   x = 0; y = 0; dir = 1;
-  /** Verschiebung in der Tiefensortierung, z. B. auf einer Bank */ bias = 0; lift = 0; /** Hüpfer beim Tanzen, der Schatten bleibt am Boden */ hop = 0; /** Nur den Oberkörper zeigen, etwa unter der Bettdecke */ half = false;
+  /** Verschiebung in der Tiefensortierung, z. B. auf einer Bank */ bias = 0; lift = 0; /** Sitzhöhe auf dem Pferd, 0 heißt zu Fuß */ saddle = 0; /** Größe, Kinder sind kleiner */ size = 1; /** Hüpfer beim Tanzen, der Schatten bleibt am Boden */ hop = 0; /** Nur den Oberkörper zeigen, etwa unter der Bettdecke */ half = false;
   /** Dehnt Dauerbewegungen, damit Arbeit ruhig aussieht */ tempo = 1; private shown = true; private base: Face | null = null;
   private anim: AnimName = 'idle'; private t = 0; private once: (() => void) | null = null; private tex = '';
   private look: Look | null = null; private tones: Tones = NO_TONES; private faces = new Map<Face, string>(); private mood: Face = 'neutral'; private moodLeft = 0; private retired: string[] = [];
@@ -32,6 +32,7 @@ export class AvatarSprite {
   feel(face: Face, ms: number) { if (!this.look) return; this.mood = face; this.moodLeft = ms; void this.show(face); }
   /** Gesicht, das die Figur ohne besonderen Anlass macht */
   rest(face: Face | undefined) { const f = face ?? null; if (f === this.base) return; this.base = f; if (this.moodLeft <= 0 && this.look) this.feel(f ?? this.look.face, 0); }
+  get visible() { return this.shown; }
   get current() { return this.anim; }
   tint(color: string) { this.label.setColor(color); }
   setShown(on: boolean) { if (on === this.shown) return; this.shown = on; this.sprite.setVisible(on && !!this.tex); this.shadow.setVisible(on); this.label.setVisible(on); }
@@ -66,14 +67,14 @@ export class AvatarSprite {
     this.t += dt;
     if (this.moodLeft > 0 && (this.moodLeft -= dt) <= 0) this.feel(this.base ?? this.look!.face, 0);
     if (this.once && this.t >= this.end) { const f = this.once; this.once = null; this.anim = 'idle'; this.t = 0; f(); }
-    const [start, n] = ANIMS[this.anim];
+    const [start, n] = ANIMS[this.saddle && !this.once ? 'sit' : this.anim];
     let i = Math.floor(this.t / (SPEED[this.anim] * (this.once ? 1 : this.tempo)));
     if (this.anim === 'idle') i = i % 14 === 13 ? 3 : [0, 1, 2, 1][i % 4]; // selten blinzeln
     if (this.tex) this.sprite.setFrame(this.dir * FRAMES_PER_DIR + start + (i % n));
     const sx = Math.round(isoX(this.x, this.y)), sy = Math.round(isoY(this.x, this.y));
     if (this.half !== this.sprite.isCropped) { if (this.half) this.sprite.setCrop(0, 0, F.w, F.oy - 13); else this.sprite.setCrop(); }
-    this.sprite.setPosition(sx, sy - this.lift - this.hop).setDepth(this.x + this.y + this.bias);
-    this.shadow.setPosition(sx, sy).setVisible(this.shown && !this.lift);
-    this.label.setPosition(sx, sy - 76 - this.lift);
+    this.sprite.setPosition(sx, sy - this.lift - this.saddle - this.hop).setScale(ART * this.size).setDepth(this.x + this.y + this.bias);
+    this.shadow.setPosition(sx, sy).setVisible(this.shown && !this.lift && !this.saddle);
+    this.label.setPosition(sx, sy - 76 * this.size - this.lift - this.saddle);
   }
 }

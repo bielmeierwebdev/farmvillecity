@@ -2,13 +2,14 @@ import { hash } from './config';
 import { festAt } from './fests';
 import { itemName, type ItemId } from './goods';
 import { layout } from './layout';
-import { isBlocked, occupancy, type Area, terrainAt, DECK, type Occupancy, type SharedArea } from './map';
+import { isBlocked, occupancy, type Area, terrainAt, DECK, type Occupancy, type InnerArea, type SharedArea } from './map';
 import type { FarmObject, ObjectKind } from './objects';
 import { gameTime, SEASON_NAMES, SEASONS, type Season } from './time';
-import { VILLAGE, VILLAGE_OCC } from './village';
+import { PLACES, VILLAGE, VILLAGE_OCC, type PlaceId } from './village';
+import { INNER, innerOcc } from './inner';
 
 export interface AreaDef { name: string; icon: string; text: string }
-export const AREAS: Record<SharedArea, AreaDef> = {
+export const AREAS: Record<SharedArea, AreaDef> = { ...(Object.fromEntries(Object.entries(PLACES).map(([k, p]) => [`in_${k}`, { name: p.name, icon: 'home', text: '' }])) as Record<InnerArea, AreaDef>),
   village: { name: 'Sonnental', icon: 'village', text: 'Das Dorf mit Bäckerei, Schmiede, Rathaus und Wirtshaus.' },
   forest: { name: 'Flüsterwald', icon: 'mushroom', text: 'Holz, Pilze, Beeren und Heddas Zimmerei. Der Weg beginnt im Westen des Dorfs.' },
   lake: { name: 'Spiegelsee', icon: 'perch', text: 'Hier beißen die Fische. Der Weg beginnt im Osten des Dorfs.' },
@@ -121,8 +122,8 @@ function sea() {
   return Object.fromEntries(list.map(([kind, a, b]): [string, FarmObject] => { const id = `s_${kind}`; return [id, { id, kind, x: a, y: b, rot: 0 }]; }));
 }
 /** Die gemeinsamen Gebiete sind für alle gleich und stehen deshalb als Daten im Code. */
-export const MAPS: Record<SharedArea, Record<string, FarmObject>> = { village: VILLAGE, forest: forest(), lake: lake(), orchard: orchard(), quarry: quarry(), fair: fair(), beach: beach(), sea: sea() };
-export const OCCS: Record<SharedArea, Occupancy> = { village: VILLAGE_OCC, forest: occupancy(MAPS.forest), lake: occupancy(MAPS.lake), orchard: occupancy(MAPS.orchard), quarry: occupancy(MAPS.quarry), fair: occupancy(MAPS.fair), beach: occupancy(MAPS.beach), sea: occupancy(MAPS.sea) };
+export const MAPS: Record<SharedArea, Record<string, FarmObject>> = { village: VILLAGE, forest: forest(), lake: lake(), orchard: orchard(), quarry: quarry(), fair: fair(), beach: beach(), sea: sea(), ...(Object.fromEntries(Object.entries(INNER).map(([k, v]) => [`in_${k}`, v.furniture])) as Record<InnerArea, Record<string, FarmObject>>) };
+export const OCCS: Record<SharedArea, Occupancy> = { village: VILLAGE_OCC, forest: occupancy(MAPS.forest), lake: occupancy(MAPS.lake), orchard: occupancy(MAPS.orchard), quarry: occupancy(MAPS.quarry), fair: occupancy(MAPS.fair), beach: occupancy(MAPS.beach), sea: occupancy(MAPS.sea), ...(Object.fromEntries(Object.keys(INNER).map((k) => [`in_${k}`, innerOcc(k as PlaceId)])) as Record<InnerArea, Occupancy>) };
 export const areaBlocked = (area: SharedArea) => (x: number, y: number) => isBlocked(OCCS[area], x, y, area);
 
 export interface GatherNode { id: string; kind: NodeKind; area: SharedArea; x: number; y: number }

@@ -1,5 +1,5 @@
 import { FOLK_CHAT } from './folk';
-import { isItem, type ItemId } from './goods';
+import { countOf, isItem, type ItemId } from './goods';
 import type { NpcId } from './npcs';
 import type { FarmState, Player } from './state';
 import type { Line } from './lines';
@@ -60,7 +60,7 @@ export function storyOf(p: Player): StoryView | null {
   const chapter = CHAPTERS.find((c) => !chapterDone(p, c)); if (!chapter) return null;
   const index = p.life.story[chapter.id] ?? 0; return { chapter, step: chapter.steps[index], index };
 }
-export const storyReady = (st: StoryStep, s: FarmState) => s.player.coins >= (st.coins ?? 0) && Object.entries(st.items ?? {}).every(([i, n]) => isItem(i) && (s.inventory[i] ?? 0) >= n);
+export const storyReady = (st: StoryStep, s: FarmState) => s.player.coins >= (st.coins ?? 0) && Object.entries(st.items ?? {}).every(([i, n]) => isItem(i) && countOf(s.inventory, i) >= n);
 /** So steht das Glashaus im eigenen Spielstand da. */
 export function glassLook(p: Player): Look {
   const c = CHAPTERS[0], n = p.life.story[c.id] ?? 0; return c.steps.slice(0, n).reduce<Look>((r, e) => e.look ?? r, 'ruin');

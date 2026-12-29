@@ -30,7 +30,7 @@ describe('Verstecke', () => {
     }
   });
   it('bleibt nachts über Mitternacht im selben Versteck', () => { const t = dayStart(DAY); expect(gnomeSpot('funkel', t - H, farm)!.object).toBe(gnomeSpot('funkel', t + H, farm)!.object); });
-  it('steckt in jedem Gebiet mindestens eine', () => { expect(new Set(HIDDEN_IDS.map((g) => gnomeDef(g).area)).size).toBe(Object.keys(AREAS).length); });
+  it('steckt in jedem Gebiet mindestens eine', () => { expect(new Set(HIDDEN_IDS.map((g) => gnomeDef(g).area)).size).toBe(Object.keys(AREAS).filter((a) => !a.startsWith('in_')).length); });
 });
 describe('Finden und helfen', () => {
   it('jede lässt sich genau einmal finden, alle zusammen bringen eine Zugabe', () => {

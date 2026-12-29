@@ -1,4 +1,4 @@
-import type { ObjectKind, Paintwork } from '@fl/shared';
+import { baseOf, gradeOf, type ObjectKind, type Paintwork } from '@fl/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Avatar, Face } from '@fl/shared';
 import { AVATAR_FRAME as F, PORTRAIT as P } from '@fl/shared/pixel';
@@ -7,7 +7,7 @@ import { sfx } from '../game/sfx';
 import { now } from '../store';
 
 /** Pixelsymbol. `s` ist ein Vielfaches von 24, damit die Pixel gleich groß bleiben. */
-export const Icon = ({ n, s = 24, alt = '' }: { n: string; s?: 24 | 48 | 72; alt?: string }) => <img className="icon" src={`/assets/icons/${n}.png`} width={s} height={s} alt={alt} draggable={false} />;
+export const Icon = ({ n, s = 24, alt = '' }: { n: string; s?: 24 | 48 | 72; alt?: string }) => { const g = gradeOf(n), img = <img className="icon" src={`/assets/icons/${g ? baseOf(n) : n}.png`} width={s} height={s} alt={alt} draggable={false} />; return g ? <span className="graded">{img}<img className="icon star" src={`/assets/icons/grade_${g}.png`} width={24} height={24} alt="" draggable={false} /></span> : img; };
 
 export function Btn({ children, onClick, color = 'wood', disabled, className = '', title }: { children: ReactNode; onClick: () => void; color?: 'wood' | 'green' | 'red'; disabled?: boolean; className?: string; title?: string }) {
   return <button type="button" title={title} className={`btn ${disabled ? 'off' : color} ${className}`} disabled={disabled} onClick={() => { sfx('click'); onClick(); }}>{children}</button>;

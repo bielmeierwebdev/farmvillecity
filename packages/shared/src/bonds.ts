@@ -1,5 +1,5 @@
 import { CROP_IDS, seedId } from './crops';
-import type { ItemId } from './goods';
+import { baseOf } from './goods';
 import { NPCS, type NpcId } from './npcs';
 
 export type MemoryKind = 'met' | 'gift' | 'favor' | 'choice' | 'birthday' | /** gemeinsam erlebte Szene */ 'scene' | /** Paar, Hochzeit, Trennung */ 'love';
@@ -16,7 +16,7 @@ export const BOND_NAMES = ['Neu im Dorf', 'Bekannt', 'Vertraut', 'Befreundet', '
 export const TALK_POINTS = 6;
 export const TASTE_POINTS = { love: 18, like: 12, neutral: 5, dislike: 1 } as const;
 export type Taste = keyof typeof TASTE_POINTS;
-export function tasteOf(id: NpcId, item: ItemId): Taste { const n = NPCS[id]; return n.love.includes(item) ? 'love' : n.like.includes(item) ? 'like' : n.dislike.includes(item) || item === 'feed' ? 'dislike' : 'neutral'; }
+export function tasteOf(id: NpcId, ware: string): Taste { const n = NPCS[id], item = baseOf(ware); return n.love.includes(item) ? 'love' : n.like.includes(item) ? 'like' : n.dislike.includes(item) || item === 'feed' ? 'dislike' : 'neutral'; }
 
 export interface Reward { coins?: number; gems?: number; items?: Record<string, number> }
 /** Dankeschön beim Erreichen eines Herzens. Saatgut richtet sich nach deiner Stufe. */

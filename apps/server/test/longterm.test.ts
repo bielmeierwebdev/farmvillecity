@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { starterFarm, areaBlocked, canPlace, key, NO_DESIGN, chopDef, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
+import { PACE, countOf, starterFarm, areaBlocked, canPlace, key, NO_DESIGN, chopDef, dayStart, DEFAULT_AVATAR, findPath, footprint, GATHER, isWild, MAP_SIZE, MAPS, NEW_LIFE, terrainAt, type ClientEvents, type Entered, type FarmState, type FestState, type Patch, type Profile, type PublicArea, type Reply, type ServerEvents, villageGifts } from '@fl/shared';
 import { eq } from 'drizzle-orm';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
@@ -45,8 +45,8 @@ describe('Gebiete und Feste auf dem Server', () => {
     const cast = ok(await ask<Patch>(c, 'action', { type: 'cast', area: 'lake', ...w })).player!.life.cast!; expect(cast).toEqual({ x: w.x, y: w.y });
     const bite = (await game.load(id)).player.life.cast!.bite!, told = new Promise<{ ms: number }>((r) => c.once('world:bite', r)); let early = false; void told.then(() => { early = true; });
     await new Promise((r) => setTimeout(r, 250)); expect(early).toBe(false); t = bite.at + 500; expect((await told).ms).toBe(bite.until - t);
-    const p = ok(await ask<Patch>(c, 'action', { type: 'reel' })); expect(p.caught).toMatchObject({ why: 'ok', fish: bite.fish });
-    expect((await game.load(id)).inventory[bite.fish]).toBe(1);
+    expect(ok(await ask<Patch>(c, 'action', { type: 'reel' })).caught).toMatchObject({ why: 'hooked' }); t += 4000 * PACE; const p = ok(await ask<Patch>(c, 'action', { type: 'land', won: true })); expect(p.caught).toMatchObject({ why: 'ok', fish: bite.fish });
+    expect(countOf((await game.load(id)).inventory, bite.fish)).toBe(1);
   });
   it('sammelt Spenden vieler Leute in einem Topf, auch gleichzeitig', async () => {
     const stall = Object.values(MAPS.fair).find((o) => o.kind === 'fest_stall')!, [w, h] = footprint('fest_stall', 0), a = await person('Anna'), b = await person('Bert');

@@ -1,10 +1,6 @@
 import { createServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
-import {
-  ActionSchema, FIRST_MORNING, PACE, setRealClock, tooLate, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil,
-  type Ack, type ClientEvents, type FarmState, type Patch, type Profile, type PublicArea, type ServerEvents,
-  mateOf,
-} from '@fl/shared';
+import { type InnerArea, heartsOf, PLACES, shut, placeIn, isInner, ActionSchema, FIRST_MORNING, PACE, setRealClock, tooLate, BOAT, LAST_CALL, tripAt, rateFarm, GiveSchema, StepSchema, BrowseSchema, GiftSchema, SellSchema, TradeSchema, ChangePasswordSchema, CreateSchema, GotoSchema, IdSchema, LoginSchema, MessageSchema, MoodSchema, MoveSchema, PhotoSchema, PrivacySchema, RecoverSchema, RegisterSchema, ReportSchema, RuleError, SaySchema, SearchSchema, SocialSchema, SpotSchema, TokenSchema, GroupActSchema, GroupFindSchema, GroupSchema, veil, type Ack, type ClientEvents, type FarmState, type Patch, type Profile, type PublicArea, type ServerEvents, mateOf } from '@fl/shared';
 import { Accounts } from './accounts';
 import { DealBook, type News } from './deals';
 import type { Game } from './game';
@@ -65,7 +61,8 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
   const night = async (id: string, faint: boolean) => {
     if (turning.has(id)) return; turning.add(id);
     try {
-      const r = await game.sleep(id, clock(id), faint);
+      const r = await game.sleep(id, clock(id), faint), d = await game.act(id, { type: 'dawn' }, r.wake).catch((e: unknown) => { if (!(e instanceof RuleError)) throw e; return null; });
+      if (d) r.patch = { ...d, inventory: { ...r.patch.inventory, ...d.inventory }, objects: { ...r.patch.objects, ...d.objects } };
       if (clocks.has(id)) clocks.set(id, r.wake);
       world.applied(id, r.patch); const w = online.get(id); w?.emit('world:clock', time(id)); w?.emit('day:new', { patch: veil(r.patch), report: r.report });
     } finally { turning.delete(id); }
@@ -120,10 +117,10 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     const me = () => { if (!s.data.playerId || online.get(s.data.playerId) !== s) throw new RuleError('Du bist nicht angemeldet.'); return s.data.playerId; };
     const slow = (ok: boolean, msg = 'Das ging etwas zu schnell. Warte einen Moment.') => { if (!ok) throw new RuleError(msg); };
     /** Betritt ein Gebiet und wechselt den Socket.IO-Raum. */
-    const go = async (state: Pick<FarmState, 'player'>, target: { farm: string } | { house: string } | PublicArea | Cruise | Shaft, opt: { back?: boolean; door?: boolean }) => {
+    const go = async (state: Pick<FarmState, 'player'>, target: { farm: string } | { house: string } | PublicArea | InnerArea | Cruise | Shaft, opt: { back?: boolean; door?: boolean }) => {
       const { id, name, avatar } = state.player, [farm, fr, walls] = await Promise.all([typeof target === 'object' && 'farm' in target ? game.farm(target.farm) : typeof target === 'object' && 'house' in target ? game.house(target.house) : target, social.friendIds(id), social.walls(id)]);
       if (s.disconnected || online.get(id) !== s) throw new RuleError('Du bist nicht angemeldet.');
-      const { who, left, result } = world.enter({ id, name, avatar, mate: mateOf(state.player), friends: new Set(fr), walls: new Set(walls) }, farm, real(), opt);
+      const { who, left, result } = world.enter({ id, name, avatar, mate: mateOf(state.player), gait: state.player.life, friends: new Set(fr), walls: new Set(walls) }, farm, real(), opt);
       if (left) await s.leave(left);
       await s.join(who.room.key);
       void announce(id, fr).catch(console.error);
@@ -211,6 +208,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
       if (g.to === 'house') return go(state, { house: host }, { back: g.back });
       if (g.to === 'sea') { const t = tripAt(state.player.life, clock(id)); if (!t) throw new RuleError('Die Bootsfahrt ist vorbei.'); return go(state, { sea: t.host, until: t.until }, { back: g.back }); }
       if (g.to === 'mine') { const life = state.player.life.mine; if (!life.floor) throw new RuleError('Der Eingang zum Stollen ist im Alten Steinbruch.'); return go(state, { mine: id, life }, { back: g.back }); }
+      if (isInner(g.to) && !g.back) { const p = placeIn(g.to), no = shut(p, heartsOf(state.bonds[PLACES[p].npc]?.points ?? 0), clock(id)); if (no) throw new RuleError(no); }
       return go(state, g.to, { back: g.back });
     }));
     s.on('world:move', (m) => { const id = s.data.playerId; if (!id || online.get(id) !== s || !steps()) return; const r = MoveSchema.safeParse(m); if (r.success) world.move(id, r.data, real()); });

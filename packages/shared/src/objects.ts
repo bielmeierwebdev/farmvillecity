@@ -7,7 +7,7 @@ export interface ObjectDef {
   name: string; w: number; h: number; category: ObjectCategory;
   /** blockiert das Laufen */ solid: boolean;
   price?: number; /** Baustoffe für Hofgebäude */ needs?: Partial<Record<ItemId, number>>; gems?: number; /** Preis in Festmarken, nur während des Festes dieser Jahreszeit */ marks?: number; fest?: Season; /** Anzahl Drehungen */ rots?: number;
-  use?: 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes' | 'wild' | 'chest' | /** Obst vom eigenen Baum */ 'fruit' | 'tower' | /** In der Mine: abbauen */ 'dig' | /** Leiter, Förderkorb, Truhe und Eingang der Mine */ 'mine'; /** höchstens so viele je Farm */ max?: number; /** Baut nur Oskar in der Schmiede */ made?: boolean; /** Andenken eines Wesens, nicht zu kaufen */ spirit?: string;
+  use?: 'cook' | 'tv' | /** Tresen in einem Dorfhaus */ 'serve' | /** Vitrine im Museum */ 'exhibit' | /** fahrender Händler */ 'trader' | 'cradle' | 'wardrobe' | 'storage' | 'shop' | 'sit' | 'tasks' | 'door' | 'stable' | 'work' | 'gather' | 'sign' | 'fest' | 'boat' | 'house' | 'mail' | 'sleep' | 'bath' | 'lamp' | 'curios' | 'story' | 'gnomes' | 'wild' | 'chest' | /** Obst vom eigenen Baum */ 'fruit' | 'tower' | /** In der Mine: abbauen */ 'dig' | /** Leiter, Förderkorb, Truhe und Eingang der Mine */ 'mine'; /** höchstens so viele je Farm */ max?: number; /** Baut nur Oskar in der Schmiede */ made?: boolean; /** Andenken eines Wesens, nicht zu kaufen */ spirit?: string;
   /** Möbel: Reiter im Katalog, Ebene (sonst Boden) und Sitzhöhe in Pixeln */ tab?: HomeTab; layer?: 'rug' | 'wall'; lift?: number;
 }
 const d = (name: string, category: ObjectCategory, price: number, extra: Partial<ObjectDef> = {}): ObjectDef =>
@@ -19,6 +19,8 @@ const h = (name: string, tab: HomeTab, price: number, extra: Partial<ObjectDef> 
 
 /** Selbst gezogene Bäume, wachsen aus Samen und Setzlingen */
 const sprig = (name: string, big = false): ObjectDef => ({ name, w: 1, h: 1, category: 'plant', solid: big, made: true, ...(big ? { use: 'fruit' as const } : {}) });
+/** Einrichtung der Dorfhäuser, nicht zu kaufen */
+const fit = (name: string, extra: Partial<ObjectDef> = {}): ObjectDef => ({ name, w: 2, h: 1, category: 'home', solid: true, rots: 2, ...extra });
 const site = (name: string, w = 1, h = 1, use?: ObjectDef['use']): ObjectDef => ({ name, w, h, category: 'building', solid: true, use });
 const wild = (name: string, extra: Partial<ObjectDef> = {}): ObjectDef => ({ name, w: 1, h: 1, category: 'wild', solid: true, use: 'wild', ...extra });
 const fest = (name: string, marks: number, season: Season): ObjectDef => ({ name, w: 1, h: 1, category: 'decor', solid: true, marks, fest: season });
@@ -43,6 +45,8 @@ export const OBJECTS = {
   nursery: { name: 'Gärtnerei', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
   beach_hut: { name: 'Strandhütte', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
   vet: { name: 'Tierarztpraxis', w: 4, h: 3, category: 'building', solid: true, use: 'door' },
+  museum: { name: 'Talmuseum', w: 4, h: 3, category: 'building', solid: true, use: 'door' }, trader_cart: { name: 'Fahrender Händler', w: 3, h: 2, category: 'building', solid: true, use: 'trader' },
+  bake_oven: fit('Steinofen'), bread_shelf: fit('Brotregal'), mail_shelf: fit('Postregal'), bar_shelf: fit('Flaschenregal'), tool_rack: fit('Werkzeugregal'), shop_counter: fit('Tresen', { use: 'serve' }), lab_machine: fit('Blitzmaschine'), exam_table: fit('Behandlungstisch'), plant_table: fit('Pflanztisch'), net_rack: fit('Netzständer', { w: 1 }), vitrine: fit('Vitrine', { use: 'exhibit' }),
   /** Sieht je nach Fortschritt der Geschichte anders aus */ glasshouse: { name: 'Glashaus', w: 3, h: 3, category: 'building', solid: true, use: 'story' },
   bread_stand: { name: 'Brottheke', w: 2, h: 1, category: 'building', solid: true },
   anvil: { name: 'Amboss', w: 1, h: 1, category: 'building', solid: true }, forge: { name: 'Esse', w: 1, h: 1, category: 'building', solid: true },
@@ -91,11 +95,14 @@ export const OBJECTS = {
   // Wildwuchs, siehe wild.ts
   tallgrass: wild('Hohes Gras', { solid: false }), wild_oak: wild('Wilde Eiche'), wild_pine: wild('Wilde Tanne'), wild_birch: wild('Wilde Birke'), wild_rock: wild('Feldstein'),
   weeds: wild('Unkraut', { solid: false }), bramble: wild('Dornengestrüpp'), twigs: wild('Äste', { solid: false }), old_stump: wild('Morscher Baumstumpf'), trunk: wild('Umgestürzter Baum', { w: 2 }), rubble: wild('Geröll'), crag: wild('Großer Felsen', { w: 2, h: 2 }),
+  // Kommt über Nacht, siehe night.ts
+  meteorite: wild('Meteorit', { w: 2, h: 2 }), giant_pumpkin: wild('Riesenkürbis', { w: 3, h: 3 }), giant_melon: wild('Riesenmelone', { w: 3, h: 3 }), giant_kale: wild('Riesenkohl', { w: 3, h: 3 }),
   // Möbel fürs Haus. Bei Drehung 0 steht die Rückseite an der hinteren rechten Wand.
   stool: h('Hocker', 'seat', 15, { use: 'sit', lift: 7 }), chair: h('Holzstuhl', 'seat', 25, { use: 'sit', rots: 4, lift: 7 }), armchair: h('Ohrensessel', 'seat', 90, { use: 'sit', rots: 4, lift: 6 }), sofa: h('Sofa', 'seat', 160, { w: 2, use: 'sit', rots: 4, lift: 6 }),
   bed: h('Bett', 'seat', 80, { h: 2, use: 'sleep', rots: 2 }), big_bed: h('Himmelbett', 'seat', 420, { w: 2, h: 2, use: 'sleep', rots: 2 }),
   side_table: h('Beistelltisch', 'table', 20), table: h('Esstisch', 'table', 60, { w: 2, rots: 2 }), desk: h('Schreibtisch', 'table', 110, { w: 2, rots: 2 }), dresser: h('Kommode', 'table', 85, { rots: 2 }), wardrobe: h('Kleiderschrank', 'table', 120, { w: 2, use: 'wardrobe', rots: 2 }), bookshelf: h('Bücherregal', 'table', 130, { w: 2, rots: 2 }), chest: h('Vorratstruhe', 'table', 70, { use: 'storage', rots: 2 }), cabinet: h('Vitrine', 'table', 260, { use: 'curios', rots: 2 }),
-  stove: h('Küchenherd', 'kitchen', 180, { rots: 2 }), counter: h('Arbeitsplatte', 'kitchen', 45, { rots: 2 }), sink: h('Spülstein', 'kitchen', 75, { rots: 2 }), icebox: h('Eisschrank', 'kitchen', 150, { rots: 2 }), bathtub: h('Badewanne', 'kitchen', 220, { w: 2, use: 'bath', rots: 2 }),
+  tv: h('Fernseher', 'light', 260, { use: 'tv', rots: 2 }), stove: h('Küchenherd', 'kitchen', 180, { use: 'cook', rots: 2 }), counter: h('Arbeitsplatte', 'kitchen', 45, { rots: 2 }), sink: h('Spülstein', 'kitchen', 75, { rots: 2 }), icebox: h('Eisschrank', 'kitchen', 150, { rots: 2 }), bathtub: h('Badewanne', 'kitchen', 220, { w: 2, use: 'bath', rots: 2 }),
+  cradle: { ...h('Wiege', 'fun', 0, { use: 'cradle', rots: 2, max: 1 }), price: undefined, made: true }, pet_bed: h('Körbchen', 'fun', 45),
   floor_lamp: h('Stehlampe', 'light', 45, { use: 'lamp' }), candles: h('Kerzenständer', 'light', 30, { use: 'lamp' }), fireplace: h('Kamin', 'light', 320, { w: 2, use: 'lamp', rots: 2 }), gramophone: h('Grammofon', 'light', 240, { use: 'lamp' }), piano: h('Klavier', 'light', 480, { w: 2, rots: 2 }),
   house_plant: h('Zimmerpalme', 'fun', 30), fern: h('Farn', 'fun', 20), cactus: h('Kaktus', 'fun', 25), aquarium: h('Aquarium', 'fun', 280, { w: 2, rots: 2 }), globe: h('Globus', 'fun', 95), easel: h('Staffelei', 'fun', 110, { rots: 2 }), teddy: h('Teddybär', 'fun', 40, { rots: 2 }), rocking_horse: h('Schaukelpferd', 'fun', 140, { rots: 2 }),
   rug_round: h('Runder Flickenteppich', 'rug', 35, { w: 2, h: 2 }), rug_long: h('Läufer', 'rug', 40, { w: 3, rots: 2 }), rug_flower: h('Blütenteppich', 'rug', 120, { w: 3, h: 2, rots: 2 }), rug_star: h('Sternenteppich', 'rug', 0, { w: 3, h: 3, price: undefined, gems: 6 }),

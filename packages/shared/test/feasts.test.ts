@@ -50,7 +50,7 @@ describe('Stadtfeste', () => {
   });
   it('Angelfest: nur Fische vom Festplatz zählen, Preise kommen von selbst', () => {
     const e = first('catch'), { area } = e.def, spot = feastSpots(e).ben[0], w = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => ({ x: spot.x + i, y: spot.y + j })).find((p) => F.terrainAt(p.x, p.y, area) === 'water')!;
-    let s = fresh(), t = e.start + 1000; const pull = (ar: typeof area | 'farm') => { s = run(s, { type: 'cast', area: ar as typeof area, ...w }, t); const b = s.player.life.cast!.bite!; t = b.at + 500; s = run(s, { type: 'reel' }, t); };
+    let s = fresh(), t = e.start + 1000; const pull = (ar: typeof area | 'farm') => { s = run(s, { type: 'cast', area: ar as typeof area, ...w }, t); const b = s.player.life.cast!.bite!; t = b.at + 500; s = run(s, { type: 'reel' }, t); t += 4000 * F.PACE; s = run(s, { type: 'land', won: true }, t); };
     for (let i = 0; i < 6; i++) pull(area); expect(s.player.life.feast.fish).toBe(6); expect(s.player.gems).toBe(F.FEAST_JOIN.gems + 2); expect(s.player.life.marks).toBeGreaterThanOrEqual(F.FEAST_JOIN.marks + 12);
     t = e.end + 1000; pull(area); expect(s.player.life.feast.fish).toBe(6);
     const r = F.feastRivals(e, e.end); expect(r[0][0]).toBe('ben'); expect(F.feastRivals(e, e.start).every(([, n]) => n === 0)).toBe(true);

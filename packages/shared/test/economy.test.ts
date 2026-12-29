@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  animalAt, applyAction, ANIMALS, CARE_MS, CROPS, morningOf, DEFAULT_AVATAR, FEED_PRICE, FOOD_MS, isBlocked, itemDef, jobsAt, key, MAP_SIZE, mergePatch, moodOf, occupancy, realDay, NEW_LIFE, RECIPE_IDS, recipe, RuleError, settle,
-  starterFarm, stored, BAG_PRICES, ITEM_IDS, yardOf, type Action, type Animal, type FarmState, type ItemId,
-} from '../src';
+import { countOf, animalAt, applyAction, ANIMALS, CARE_MS, CROPS, morningOf, DEFAULT_AVATAR, FEED_PRICE, FOOD_MS, isBlocked, itemDef, jobsAt, key, MAP_SIZE, mergePatch, moodOf, occupancy, realDay, NEW_LIFE, RECIPE_IDS, recipe, RuleError, settle,
+  starterFarm, stored, BAG_PRICES, ITEM_IDS, yardOf, type Action, type Animal, type FarmState, type ItemId, } from '../src';
 
 const T = morningOf(0), MIN = 60_000, H = 60 * MIN;
 let n = 0;
@@ -23,12 +21,12 @@ describe('Tiere', () => {
     s = run(s, { type: 'buyAnimal', home, kind: 'chicken' });
     expect(() => run(s, { type: 'collect', home }, T + 39 * MIN)).toThrow(RuleError);
     s = run(run(s, { type: 'feed', home }, T + 40 * MIN), { type: 'brush', home }, T + 40 * MIN); s = run(s, { type: 'collect', home }, T + 40 * MIN); // erst versorgen, dann einsammeln
-    expect(s.inventory.egg).toBe(2); // zufrieden: ein Ei mehr
+    expect(countOf(s.inventory, 'egg')).toBe(2); // zufrieden: ein Ei mehr
     expect(() => run(s, { type: 'collect', home }, T + 40 * MIN)).toThrow(RuleError);
     expect(() => run(s, { type: 'feed', home }, T + 40 * MIN)).toThrow('satt');
     const late = T + 13 * H, m = moodOf(one(s), late);
     expect(m).toMatchObject({ food: 0, care: 0, ready: true, hungry: true, dirty: true });
-    const c = run(s, { type: 'collect', home }, late); expect(c.inventory.egg).toBe(3); // unzufrieden: nur eines
+    const c = run(s, { type: 'collect', home }, late); expect(countOf(c.inventory, 'egg')).toBe(3); // unzufrieden: nur eines
     const fed = run(run(c, { type: 'feed', home }, late), { type: 'brush', home }, late);
     expect(fed.inventory.feed).toBe(6); expect(moodOf(one(fed), late).joy).toBe(1);
   });

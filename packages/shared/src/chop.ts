@@ -3,6 +3,7 @@ import { MAPS, OCCS } from './areas';
 import { EXITS, gate, isBlocked, terrainAt, type SharedArea } from './map';
 import type { FarmObject, ObjectKind } from './objects';
 import type { Pt } from './path';
+import { CART, traderOn } from './nightly';
 import { dayIndexOf } from './time';
 import { SEEDLINGS, TREE_SEEDS } from './trees';
 import { wildDef, type WildDef, type WildKind } from './wild';
@@ -27,7 +28,7 @@ export const regrowIn = (id: string, cut: Cut, now: number) => (id in cut ? Math
 export const keepCut = (cut: Cut, now: number): Cut => Object.fromEntries(Object.entries(cut).filter(([, d]) => d + REGROW > dayIndexOf(now)));
 
 // ---------- Was jeden Morgen neu herumliegt ----------
-const LITTER: Record<SharedArea, [n: number, kinds: WildKind[]]> = {
+const LITTER: Partial<Record<SharedArea, [n: number, kinds: WildKind[]]>> = {
   village: [5, ['twigs', 'weeds', 'weeds']], forest: [16, ['twigs', 'twigs', 'old_stump', 'weeds', 'bramble', 'rubble']], lake: [10, ['twigs', 'weeds', 'rubble']], orchard: [10, ['twigs', 'weeds', 'weeds', 'bramble']],
   quarry: [14, ['rubble', 'rubble', 'rubble', 'twigs']], fair: [8, ['twigs', 'weeds']], beach: [10, ['twigs', 'rubble', 'twigs']], sea: [0, []],
 };
@@ -39,6 +40,7 @@ function open(area: SharedArea): Pt[] {
   for (const p of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p.x + a, y = p.y + b, k = `${x},${y}`; if (!seen.has(k) && !bad(x, y)) { seen.add(k); todo.push({ x, y }); } }
   l = todo.filter(({ x, y }) => {
     if (occ.has(`${x},${y}`) || !['grass', 'sand'].includes(terrainAt(x, y, area))) return false;
+    if (area === 'village' && x > CART.x - 2 && x < CART.x + 4 && y > CART.y - 2 && y < CART.y + 3) return false;
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (!seen.has(`${x + i},${y + j}`)) return false;
     return !EXITS[area].some((e) => { const g = gate(e).inner; return Math.hypot(g.x - x, g.y - y) < 3; });
   }).sort((a, b) => a.x - b.x || a.y - b.y);
@@ -47,7 +49,7 @@ function open(area: SharedArea): Pt[] {
 const days = new Map<string, Record<string, FarmObject>>();
 export function litter(area: SharedArea, now: number): Record<string, FarmObject> {
   const day = dayIndexOf(now), at = `${area}:${day}`; let m = days.get(at); if (m) return m;
-  const [n, kinds] = LITTER[area], salt = area.length * 31 + area.charCodeAt(0), took: Pt[] = []; m = {};
+  const [n, kinds] = LITTER[area] ?? [0, []], salt = area.length * 31 + area.charCodeAt(0), took: Pt[] = []; m = {};
   if (n) for (const p of open(area).map((c) => ({ ...c, h: hash(c.x, c.y, day, salt) })).sort((a, b) => a.h - b.h)) {
     if (took.length >= n) break; if (took.some((q) => Math.abs(q.x - p.x) < 3 && Math.abs(q.y - p.y) < 3)) continue; took.push(p);
     const id = `${area}:${day}:${p.x},${p.y}`; m[id] = { id, kind: kinds[Math.floor(hash(p.x, p.y, day, salt + 1) * kinds.length)], x: p.x, y: p.y, rot: 0 };
@@ -56,7 +58,7 @@ export function litter(area: SharedArea, now: number): Record<string, FarmObject
 }
 /** Alles, was für eine Person gerade in einem Gebiet steht. Gefälltes bleibt als Stumpf auf der Karte. */
 export function areaObjects(area: SharedArea, cut: Cut, now: number): Record<string, FarmObject> {
-  return { ...MAPS[area], ...Object.fromEntries(Object.entries(litter(area, now)).filter(([id]) => !(id in cut))) };
+  return { ...MAPS[area], ...(area === 'village' && traderOn(dayIndexOf(now)) ? { [CART.id]: CART } : {}), ...Object.fromEntries(Object.entries(litter(area, now)).filter(([id]) => !(id in cut))) };
 }
 /** Was man in einem Gebiet unter dieser Kennung hacken kann. */
 export function chopAt(area: SharedArea, id: string, now: number): { o: FarmObject; def: WildDef; wild: boolean } | null {

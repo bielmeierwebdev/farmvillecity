@@ -17,11 +17,14 @@ import { HouseArea } from './House';
 import { toolIcon } from './Smithy';
 import { showMessages, useAsks, useUnread } from './Friends';
 import { useOffers } from './Market';
+import { Fight } from './Fight';
+import { BuffBadge } from './Kitchen';
+import { KinMenu, Saddle } from './Family';
 import { MiniMap } from './MiniMap';
 
 export function Hud() {
   const farm = useStore(atHome), out = useStore(outdoors), house = useStore(inMyHouse), pit = useStore((s) => s.area === 'mine');
-  return <div className="hud"><PlayerCard /><Clock /><SideMenu /><Visiting /><AtSea /><InMine /><FeastBar /><GuideBar /><Fishing /><InHand /><BeastMenu /><Energy /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={pit ? OUTSIDE.filter((t) => t[0] === 'hand' || t[0] === 'pick') : OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  return <div className="hud"><PlayerCard /><Clock /><BuffBadge /><SideMenu /><Visiting /><AtSea /><InMine /><FeastBar /><GuideBar /><Fishing /><Fight /><InHand /><BeastMenu /><KinMenu /><Saddle /><Energy /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={pit ? OUTSIDE.filter((t) => t[0] === 'hand' || t[0] === 'pick') : OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {
@@ -30,7 +33,7 @@ function Visiting() {
 }
 /** Hinweis beim Angeln. Auf dem Touchscreen zugleich der Knopf zum Ziehen. */
 function Fishing() {
-  const f = useStore((s) => s.fishing);
+  const f = useStore((s) => (s.fight ? null : s.fishing));
   return f && <button type="button" className={`fishing panel ${f}`} onClick={() => emit('reel')}><Icon n="fish" s={48} /><span><b>{f === 'bite' ? 'Jetzt ziehen!' : 'Die Angel ist im Wasser'}</b><small>{f === 'bite' ? 'Tippen oder Leertaste' : 'Warte, bis der Schwimmer taucht.'}</small></span></button>;
 }
 /** Ausdauer. Wer müde ist, isst etwas oder geht schlafen. */

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ANIMAL_IDS, ANIMALS, FEED_PRICE, HAPPY, HOMES, isHome, isWork, itemName, jobsAt, moodOf, objectDef, QUEUE, recipe, RECIPE_IDS, type Action, type Animal, type FarmObject, type ItemId } from '@fl/shared';
+import { countOf, ANIMAL_IDS, ANIMALS, FEED_PRICE, HAPPY, HOMES, isHome, isWork, itemName, jobsAt, moodOf, objectDef, QUEUE, recipe, RECIPE_IDS, type Action, type Animal, type FarmObject, type ItemId } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
 import { set, useStore } from '../store';
@@ -64,8 +64,8 @@ function Works({ o }: { o: FarmObject }) {
         return <div key={j.id} className={`job ${j.end <= t ? 'ready' : ''}`}><i className="slot"><Icon n={r.makes} s={48} /><i className="qty">{r.qty}</i></i>{on && <Bar v={t - j.start} max={j.end - j.start} color="#7dbb4e" label="Fortschritt" />}<small>{j.end <= t ? 'Fertig' : on ? duration(j.end - t) : 'Wartet'}</small></div>;
       })}<Btn color="green" disabled={busy || !done.length} onClick={() => void run({ type: 'fetch', at: o.id }, 'harvest')}>Abholen</Btn></div>
       <ul className="list">{RECIPE_IDS.filter((r) => recipe(r).at === o.kind).map((id) => {
-        const r = recipe(id), needs = Object.entries(r.needs) as [ItemId, number][], ok = needs.every(([i, n]) => (s.inventory[i] ?? 0) >= n);
-        return <li key={id}><Icon n={r.makes} s={48} /><div><b>{r.qty > 1 ? `${r.qty} ` : ''}{itemName(r.makes)}</b><p className="row tight">{needs.map(([i, n]) => <span key={i} className={`part ${(s.inventory[i] ?? 0) < n ? 'short' : ''}`}><Icon n={i} alt={itemName(i)} />{s.inventory[i] ?? 0}/{n} {itemName(i)}</span>)}</p><small>{r.minutes} Min.</small></div>
+        const r = recipe(id), needs = Object.entries(r.needs) as [ItemId, number][], ok = needs.every(([i, n]) => countOf(s.inventory, i) >= n);
+        return <li key={id}><Icon n={r.makes} s={48} /><div><b>{r.qty > 1 ? `${r.qty} ` : ''}{itemName(r.makes)}</b><p className="row tight">{needs.map(([i, n]) => <span key={i} className={`part ${countOf(s.inventory, i) < n ? 'short' : ''}`}><Icon n={i} alt={itemName(i)} />{countOf(s.inventory, i)}/{n} {itemName(i)}</span>)}</p><small>{r.minutes} Min.</small></div>
           {<Btn color="green" disabled={busy || !ok || jobs.length >= QUEUE} onClick={() => void run({ type: 'craft', at: o.id, recipe: id }, 'place')}>Herstellen</Btn>}</li>;
       })}</ul>
       <p><small>Die Arbeit läuft weiter, auch wenn du nicht da bist.</small></p>

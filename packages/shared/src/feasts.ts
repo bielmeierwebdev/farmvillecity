@@ -2,7 +2,7 @@ import { FOLK_DOING } from './folk';
 import type { Face } from './avatar';
 import { areaBlocked, MAPS, OCCS } from './areas';
 import { hash, MAP_SIZE } from './config';
-import { isItem, itemDef } from './goods';
+import { baseOf, isWare, valueOf } from './goods';
 import { EXITS, gate, terrainAt, type PublicArea } from './map';
 import type { NpcId } from './npcs';
 import { isPath, type FarmObject } from './objects';
@@ -67,9 +67,9 @@ export const CATCH_PRIZES = [{ fish: 1, coins: 40, marks: 2, gems: 0 }, { fish: 
 /** Beim Fest beißt es schneller. */
 export const FEAST_PACE = 0.55;
 /** Was in den Topf darf */
-const RAW = ['feed', 'wool', 'cloth', 'wood', 'stone', 'ore', 'silver', 'amethyst', 'starstone', 'shell', 'goldfish', 'sunflower', 'lanternfish'];
-export const isTasty = (i: string) => isItem(i) && !RAW.includes(i);
-export const potStars = (i: string) => { const v = isItem(i) ? itemDef(i).sellPrice : 0; return v >= 60 ? 3 : v >= 22 ? 2 : 1; };
+const RAW = ['feed', 'wool', 'cloth', 'wood', 'stone', 'ore', 'silver', 'amethyst', 'starstone', 'shell', 'goldfish', 'sunflower', 'lanternfish', 'goo', 'geode', 'quartz', 'topaz', 'jade', 'opal', 'fossil_fern', 'fossil_fish', 'dragon_tooth', 'meteor', 'old_wels', 'mist_queen', 'storm_ray', 'ghost_squid'];
+export const isTasty = (i: string) => isWare(i) && !RAW.includes(baseOf(i));
+export const potStars = (i: string) => { const v = isWare(i) ? valueOf(i) : 0; return v >= 60 ? 3 : v >= 22 ? 2 : 1; };
 /** Der Kessel im Dorf, am Strand das große Feuer */
 export const potOf = (d: FeastDef): FarmObject | undefined => (d.kind === 'pot' ? Object.values(MAPS[d.area]).find((o) => (o.kind === 'kettle' || o.kind === 'campfire') && Math.hypot(o.x - d.at.x, o.y - d.at.y) < 1.5) : undefined);
 

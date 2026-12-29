@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { KEEPSAKES, loveOf, mateOf, boxKey, itemName, objectDef, SPRINKLER_KINDS, SPRINKLERS, type SprinklerKind, npcAt, NPCS, tierOf, TIER_LABEL, TOOL_IDS, TOOL_PLAN, TOOLS, type ToolId } from '@fl/shared';
+import { countOf, KEEPSAKES, loveOf, mateOf, boxKey, itemName, objectDef, SPRINKLER_KINDS, SPRINKLERS, type SprinklerKind, npcAt, NPCS, tierOf, TIER_LABEL, TOOL_IDS, TOOL_PLAN, TOOLS, type ToolId } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
 import { now, toast, useStore } from '../store';
@@ -12,7 +12,7 @@ export function Smithy({ onClose }: { onClose: () => void }) {
   const s = useStore((e) => e.state!), farm = useStore((e) => e.state!.objects), [busy, setBusy] = useState(false), pose = npcAt('oskar', now(), farm, mateOf(s.player) === 'oskar'), ring = KEEPSAKES.ring, love = loveOf(s.player);
   const forge = async (t: ToolId, tier: number) => { setBusy(true); if (await act({ type: 'upgradeTool', tool: t })) { sfx('clang'); toast(`${TOOLS[t].name} aus ${TIER_LABEL[tier]}! ${TOOLS[t].does[tier]}`, { icon: toolIcon(t, tier + 1) }); } setBusy(false); };
   const build = async (k: SprinklerKind) => { setBusy(true); if (await act({ type: 'forge', kind: k })) { sfx('clang'); toast(`${objectDef(k).name} ist fertig! Er liegt im Lager, stell ihn beim Gestalten auf.`, { icon: 'chest' }); } setBusy(false); };
-  const price = (coins: number, items: object): [string, string, number, number][] => [['coin', 'Münzen', s.player.coins, coins], ...Object.entries(items).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])];
+  const price = (coins: number, items: object): [string, string, number, number][] => [['coin', 'Münzen', s.player.coins, coins], ...Object.entries(items).map(([i, n]): [string, string, number, number] => [i, itemName(i), countOf(s.inventory, i), n])];
   const costs = (l: [string, string, number, number][]): ReactNode => <p className="cost">{l.map(([i, n, a, b]) => <span key={i} className={a < b ? 'lack' : ''} title={`${n}: ${num(a)} von ${num(b)}`}><Icon n={i} alt={n} />{num(b)}</span>)}</p>;
   return (
     <Window title="Oskars Schmiede" icon="anvil" onClose={onClose} wide>

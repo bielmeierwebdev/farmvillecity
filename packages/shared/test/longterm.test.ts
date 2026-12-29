@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEM_IDS, PACE,
-  isWild,  applyAction, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
-  LAND_PLAN, castLine, BOAT, TRIP_MS, boardBoat, arrival, veil, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, nextFest, NODES, nodeState, NPC_IDS, npcAt, occupancy, OCCS, PUBLIC_AREAS, rateFarm, realDay, realWeek, RuleError, SEASONS, starterFarm, step, terrainAt, titlesOf, TROPHIES, trophies, weekEnd, key,
-  type Action, type Area, type FarmState, type SharedArea } from '../src';
+import { DAY_MS, weatherOf, MIN_TUG, MAX_TUG, calmHand, tugAt, tug, TUG_START, type Tug, type FishId, type LegendId, LEGEND_IDS, countOf, ITEM_IDS, PACE, isWild, applyAction, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked, LAND_PLAN, castLine, BOAT, TRIP_MS, boardBoat, arrival, veil, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, nextFest, NODES, nodeState, NPC_IDS, npcAt, occupancy, OCCS, PUBLIC_AREAS, rateFarm, realDay, realWeek, RuleError, SEASONS, starterFarm, step, terrainAt, titlesOf, TROPHIES, trophies, weekEnd, key, type Action, type Area, type FarmState, type SharedArea } from '../src';
 
 /** Erster Festtag im Frühling des fünften Jahres */
 const FEST = dayStart(480 + 5), MIN = 60_000;
@@ -77,13 +74,29 @@ describe('Angeln', () => {
     expect(applyAction(s, { type: 'reel' }, c.at - 1, () => '').caught).toEqual({ fish: null, why: 'early' });
     expect(applyAction(s, { type: 'reel' }, c.until + 5000, () => '').caught).toEqual({ fish: null, why: 'late' });
     expect(applyAction(s, { type: 'reel' }, c.at + 60, () => '').caught).toEqual({ fish: null, why: 'early' });
-    const p = applyAction(s, { type: 'reel' }, c.at + 500, () => ''), t = mergePatch(s, p);
-    expect(p.caught).toMatchObject({ fish: c.fish, why: 'ok', first: true }); expect(t.inventory[c.fish]).toBe(1); expect(t.player.life.cast).toBeNull(); expect(NEW_LIFE.fish).toEqual({});
+    const h = applyAction(s, { type: 'reel' }, c.at + 500, () => ''), u = mergePatch(s, h); expect(h.caught).toEqual({ fish: null, why: 'hooked' }); expect(u.inventory[c.fish]).toBeUndefined(); const end = c.at + 500 + 4000 * PACE;
+    expect(applyAction(u, { type: 'land', won: true }, c.at + 600, () => '').caught!.why).toBe('lost'); expect(applyAction(u, { type: 'land', won: false }, end, () => '').caught!.why).toBe('lost'); expect(applyAction(u, { type: 'land', won: true, perfect: true }, end, () => '').caught!.item).toMatch(/\+[12]$/);
+    const p = applyAction(u, { type: 'land', won: true }, end, () => ''), t = mergePatch(u, p);
+    expect(p.caught).toMatchObject({ fish: c.fish, why: 'ok', first: true }); expect(countOf(t.inventory, c.fish)).toBe(1); expect(t.player.life.cast).toBeNull(); expect(NEW_LIFE.fish).toEqual({});
     expect(() => run(t, { type: 'reel' }, c.at + 600)).toThrow(RuleError);
   });
   it('jede Art beißt irgendwann', () => {
     const seen = new Set<string>(); for (let d = 0; d < 120; d += 3) for (let h = 0; h < 24; h += 2) for (const a of ['lake', 'village', 'farm', 'beach', 'sea'] as const) { const l = fishNow(a, dayStart(d) + (h / 24) * 48 * MIN); expect(l.length).toBeGreaterThan(0); l.forEach((f) => seen.add(f)); }
     expect(seen.size).toBe(FISH_IDS.length); for (const f of FISH_IDS) expect(FISH[f].window).toBeGreaterThan(1000);
+  });
+  it('jeder Fisch kämpft anders: wer beim Ziehen loslässt, gewinnt, wer stur kurbelt, verliert die kräftigen', () => {
+    const play = (f: FishId, seed: number, hand: (s: Tug) => boolean, easy = false) => { let s = TUG_START; while (!s.over && s.ms < MAX_TUG) s = tug(s, f, seed, hand(s), 16, easy); return s; };
+    for (const f of [...FISH_IDS, ...LEGEND_IDS]) for (let seed = 1; seed < 30; seed++) {
+      // reagiert erst nach einer Viertelsekunde
+      const good = play(f, seed, (s) => !tugAt(f, seed, Math.max(0, s.ms - 250)).pull && s.tense < 0.6); expect(good.over, `${f} ${seed}`).toBe('won'); expect(good.ms).toBeGreaterThan(MIN_TUG);
+      expect(play(f, seed, (s) => calmHand(s, f, seed), true).over, f).toBe('won'); expect(play(f, seed, () => false).over).toBe('away');
+      if (FISH[f].fight.power > 1.2) expect(play(f, seed, () => true).over, f).not.toBe('won');
+    }
+  });
+  it('sagenhafte Fische zeigen sich erst Geübten, zur rechten Zeit und nur einmal', () => {
+    const when = (f: LegendId) => { for (let d = 0; d < 240; d++) for (let h = 0; h < 24; h++) { const t = dayStart(d) + ((h + 0.5) / 24) * DAY_MS; if (fishNow(FISH[f].where[0], t, [f]).includes(f)) return t; } return 0; };
+    for (const f of LEGEND_IDS) { const t = when(f); expect(t, f).toBeGreaterThan(0); expect(fishNow(FISH[f].where[0], t)).not.toContain(f); let n = 0; for (let i = 0; i < 3000; i++) if (castLine(FISH[f].where[0], 1, 1, t, i, 0, 1, [f]).bite!.fish === f) n++; expect(n, f).toBeGreaterThan(20); expect(n, f).toBeLessThan(400); }
+    let rain = 0; for (let d = 0; d < 120; d++) if (fishNow('beach', dayStart(d) + DAY_MS / 2, ['storm_ray']).includes('storm_ray')) { rain++; expect(weatherOf(d)).toBe('rain'); } expect(rain).toBeGreaterThan(5);
   });
   it('im Farmteich beißt nur Kleines, auf See geht es schneller', () => {
     const s = bens(fresh()), pond = run(s, { type: 'cast', area: 'farm', x: 24, y: 20 }); expect(pond.player.life.cast!.bite).toBeDefined();

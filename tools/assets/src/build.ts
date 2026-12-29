@@ -25,6 +25,7 @@ import * as H from './models/house';
 import * as B from './models/garden';
 import * as W from './models/wild';
 import * as C from './models/mine';
+import * as X from './models/extras';
 import { feastSprites } from './models/feast';
 import { SPIRIT_FACES, SPIRIT_NAMES, spiritFrame, spiritPortrait } from './models/spirits';
 import { icon, Model, paint, paintShadow, project, render, trim, twice, type Sprite } from './render';
@@ -157,6 +158,21 @@ function caveSheet(): Part {
   add('glowcap.0', C.glowcap(0)); add('glowcap.1', C.glowcap(1)); add('mine_up', C.up()); add('mine_down', C.down()); add('mine_lift', C.lift()); add('mine_chest', C.chest(false)); add('mine_chest.open', C.chest(true)); add('mine_lamp', C.lamp()); add('moon_lamp', C.moonLamp()); add('mist_bowl', C.mistBowl()); add('heart_crystal', C.heartCrystal()); add('star_rod', C.starRod());
   return { sprites, meta };
 }
+/** Ladenmöbel, Museum, Haustiere, Höhlenwesen und Nächtliches */
+function extraSheet(): Part {
+  const sprites: Record<string, Sprite> = {}, meta: Meta = {};
+  const add = (name: string, m: Model, r = 0) => {
+    const rot = (-r * Math.PI) / 2, b = render(m, { rot }), c = Math.cos(rot), s = Math.sin(rot); sprites[name] = paint(m, b, 0.13); if (b.shadow) sprites[`${name}#s`] = paintShadow(b);
+    if (m.lights.length) meta[name] = { lights: m.lights.map(([x, y, z, R]) => [...project(x * c - y * s, x * s + y * c, z).map(Math.round), R]) };
+  };
+  for (const [k, f] of Object.entries(X.SHOPFIT)) for (let r = 0; r < (objectDef(k as ObjectKind).rots ?? 1); r++) add(`${k}.${r}`, f(), r);
+  for (const [k, f] of Object.entries(X.OUTSIDE)) add(k, f());
+  const turn = (name: string, m: Model) => { m.noShadow = true; for (let d = 0; d < 8; d++) sprites[`${name}.${d}`] = paint(m, render(m, { ...CREATURE, rot: heading(d) }), 0.14); };
+  for (const [k, f] of Object.entries(X.CRITTERS)) for (let i = 0; i < 4; i++) turn(`${k}.${i}`, f(i));
+  for (const [k, f] of Object.entries(X.PETS)) for (const i of X.PET_FRAMES) turn(`${k}.${i}`, f(i));
+  for (const i of X.HORSE_FRAMES) turn(`horse.${i}`, X.horse(i));
+  return { sprites, meta };
+}
 /** Alle Teile laufen in eigenen Prozessen, zusammengesetzt wird hier. */
 async function world(only?: RegExp) {
   const N = only ? 1 : Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2))), all: Part = { sprites: {}, meta: {} }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-assets-'));
@@ -208,6 +224,7 @@ if (!a.length || a.includes('land')) pack(landSheet(), 'land');
 if (!a.length || a.includes('cave')) pack(caveSheet(), 'cave');
 if (!a.length || a.includes('spirits')) pack(spiritSheet(), 'spirits');
 if (!a.length || a.includes('feast')) pack(feastSheet(), 'feast');
+if (!a.length || a.includes('extra')) pack(extraSheet(), 'extra');
 if (!a.length || a.includes('ui')) ui();
 if (!a.length) avatar(0, 1);
 const av = a.find((e) => e.startsWith('avatar:'));

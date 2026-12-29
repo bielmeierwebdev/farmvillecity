@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, boxKey, caveOf, caveCode, DAY_MS, dayStart, DEFAULT_AVATAR, EXITS, findPath, gate, growDays, isBlocked, ITEM_IDS, isWet, MAP_SIZE, mergePatch, mineObjects, mineOcc, NEW_LIFE, NEW_TOOLS, objectDef, OCCS, progressAt, SPIRIT_FLOOR, SPIRIT_IDS, SPIRIT_STAGES, spiritAwake, spiritDef, spiritSpot, spiritStage, spiritTalk, weatherOf, type Action, type FarmState, type Plot, type SpiritId } from '../src/index';
+import { applyAction, countOf, PACE, boxKey, caveOf, caveCode, DAY_MS, dayStart, DEFAULT_AVATAR, EXITS, findPath, gate, growDays, isBlocked, ITEM_IDS, isWet, MAP_SIZE, mergePatch, mineObjects, mineOcc, NEW_LIFE, NEW_TOOLS, objectDef, OCCS, progressAt, SPIRIT_FLOOR, SPIRIT_IDS, SPIRIT_STAGES, spiritAwake, spiritDef, spiritSpot, spiritStage, spiritTalk, weatherOf, type Action, type FarmState, type Plot, type SpiritId } from '../src/index';
 
 const dry = (from: number) => { let d = from; while (weatherOf(d) === 'rain') d++; return d; }, DAY = dry(60);
 const at = (id: SpiritId, d = DAY) => dayStart(d) + ({ mirabel: 22, quilla: 6, glimma: 12, nox: 22 }[id] / 24) * DAY_MS;
@@ -41,6 +41,6 @@ describe('Geheimnisvolle Wesen', () => {
     const dawn = at('quilla'), misty = run(withPoints({ ...base(), plots: { '20,12': plot(20, 'carrot', { at: dawn }) } }, 'quilla', 120), { type: 'spirit', id: 'quilla', step: 'bless' }, dawn); expect(isWet(crop(misty), dawn + DAY_MS * 0.9)).toBe(true);
     const noon = at('glimma'), rock = Object.values(mineObjects(base().player.life.mine)).find((o) => o.kind === 'mine_rock')!, dig: Action = { type: 'dig', floor: SPIRIT_FLOOR, id: rock.id }, plain = run(base(), dig, noon).inventory.stone; expect(run(bless('glimma'), dig, noon).inventory.stone).toBe(plain * 2); expect(run(bless('glimma', 400), dig, noon).inventory.stone).toBe(plain * 3); expect(run(bless('glimma'), dig, noon + DAY_MS + 1).inventory.stone).toBe(plain);
     const night = at('nox'), b = bless('nox'), hook = (s: FarmState): FarmState => ({ ...s, player: { ...s.player, life: { ...s.player.life, cast: { x: 1, y: 1, bite: { fish: 'perch', at: night, until: night + 2000 } } as never } } });
-    expect(run(hook(b), { type: 'reel' }, night + 500).inventory.perch).toBe(2); expect(run(hook(base()), { type: 'reel' }, night + 500).inventory.perch).toBe(1);
+    const pull = (s: FarmState) => countOf(run(run(hook(s), { type: 'reel' }, night + 500), { type: 'land', won: true }, night + 500 + 4000 * PACE).inventory, 'perch'); expect(pull(b)).toBe(2); expect(pull(base())).toBe(1);
   });
 });

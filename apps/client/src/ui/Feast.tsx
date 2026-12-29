@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AREAS, arrived, CATCH_PRIZES, DANCES, FEAST_FINDS, feastAt, feastHours, feastOn, feastPart, feastRivals, feastsOf, dayIndexOf, gameTime, isTasty, ITEM_IDS, itemName, nextFeast, NPCS, potStars, SEASON_NAMES, type Feast, type ItemId, type NpcId } from '@fl/shared';
+import { waresIn, AREAS, arrived, CATCH_PRIZES, DANCES, FEAST_FINDS, feastAt, feastHours, feastOn, feastPart, feastRivals, feastsOf, dayIndexOf, gameTime, isTasty, itemName, nextFeast, NPCS, potStars, SEASON_NAMES, type Feast, type NpcId } from '@fl/shared';
 import { emit } from '../bus';
 import { BAR_MS, sfx, waltz } from '../game/sfx';
 import { send } from '../net/session';
@@ -37,9 +37,9 @@ export function ParcelNews() {
 }
 /** Etwas in den Kessel oder aufs Feuer legen. */
 export function FeastPot({ onClose }: { onClose: () => void }) {
-  const t = useNow(1000), e = feastAt(t), p = useStore((s) => s.state!.player), inv = useStore((s) => s.state!.inventory), [pick, setPick] = useState<ItemId | null>(null), [busy, setBusy] = useState(false);
+  const t = useNow(1000), e = feastAt(t), p = useStore((s) => s.state!.player), inv = useStore((s) => s.state!.inventory), [pick, setPick] = useState<string | null>(null), [busy, setBusy] = useState(false);
   if (!e || e.def.kind !== 'pot') return <Window title="Kessel" icon="kettle" onClose={onClose}><p>Das Fest ist vorbei, der Topf ist leer gelöffelt.</p></Window>;
-  const part = feastPart(p, e.key), goods = ITEM_IDS.filter((i) => isTasty(i) && (inv[i] ?? 0) > 0).sort((a, b) => potStars(b) - potStars(a)), stars = (n: number) => <span className="potstars" role="img" aria-label={`${n} von 3 Sternen`}>{[1, 2, 3].map((i) => <Icon key={i} n={i <= n ? 'star' : 'star_empty'} />)}</span>;
+  const part = feastPart(p, e.key), goods = waresIn(inv).filter(isTasty).sort((a, b) => potStars(b) - potStars(a)), stars = (n: number) => <span className="potstars" role="img" aria-label={`${n} von 3 Sternen`}>{[1, 2, 3].map((i) => <Icon key={i} n={i <= n ? 'star' : 'star_empty'} />)}</span>;
   return (
     <Window title={e.def.name} icon="kettle" onClose={onClose}>
       {part.brought ? <div className="potdone"><Icon n={part.brought.item} s={72} />{stars(part.brought.stars)}<p>{['Das ganze Dorf löffelt zufrieden.', 'Alle nehmen sich Nachschlag!', 'So gut hat es noch nie geschmeckt! Alle schwärmen von dir.'][part.brought.stars - 1]}</p></div> : <>

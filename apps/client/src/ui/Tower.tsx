@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { canGaze, dayIndexOf, forecast, heartsOf, itemName, met, NPCS, starOf, TOWER, WEATHER_NAMES, type ItemId } from '@fl/shared';
+import { countOf, canGaze, dayIndexOf, forecast, heartsOf, itemName, met, NPCS, starOf, TOWER, WEATHER_NAMES, type ItemId } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
@@ -12,7 +12,7 @@ const HOPE = 'Ich sehe keine Ruine. Ich sehe eine Sternwarte, die gerade eine Pa
 export function Tower({ onClose }: { onClose: () => void }) {
   const s = useStore((e) => e.state!), t = useNow(1000), [busy, setBusy] = useState(false), { tower, sites } = s.player.life, bond = s.bonds.quirin, step = TOWER[tower.done], hearts = heartsOf(bond?.points ?? 0);
   const site = Object.values(s.objects).find((o) => o.kind === 'observatory'), working = !!site && site.id in sites, known = met(bond), night = dayIndexOf(t - 3 * 120_000), seen = tower.night === night;
-  const needs: [string, string, number, number][] = step ? [['coin', 'Münzen', s.player.coins, step.coins], ...(Object.entries(step.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])] : [];
+  const needs: [string, string, number, number][] = step ? [['coin', 'Münzen', s.player.coins, step.coins], ...(Object.entries(step.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), countOf(s.inventory, i), n])] : [];
   const build = async () => { setBusy(true); if (await act({ type: 'tower' })) { sfx('place'); toast('Morgen früh ist dieser Abschnitt fertig.', { icon: 'build' }); onClose(); } setBusy(false); };
   const gaze = async () => { const star = starOf(t, s.player.createdAt % 997); setBusy(true); if (await act({ type: 'stargaze' })) { sfx('level'); toast(star.text, { icon: 'star' }); emit('mood', { face: 'laugh', ms: 2500 }); } setBusy(false); };
   return (

@@ -15,6 +15,7 @@ export interface Events {
   /** Bewegung in einer Herzszene, null lässt alles, wie es ist */ act: { npc: AnimName | null; me: AnimName | null };
   /** Herzen steigen auf */ hearts: void;
   /** Tanz beim Fest, null beendet ihn */ dance: NpcId | null;
+  /** Haustier oder Kind freut sich */ kinHearts: 'buddy' | 'kid';
   /** Was man in den Händen hat, vor sich ablegen */ putDown: void; /** Ein Tier wurde versorgt */ tend: { id: string; how: 'pet' | 'brush' | 'collect' | 'feed' | 'carry' };
   /** Zum eigenen Paket laufen und auspacken */ parcel: void;
   npcMood: { npc: NpcId; face: Face; ms: number };
@@ -26,6 +27,7 @@ export interface Events {
   /** Sprechblase */ say: { id: string; text: string };
   /** Jemand anderes probiert etwas aus */ play: Played & { by: string };
   /** Angel einholen */ reel: void;
+  /** Kampf an der Angel vorbei */ land: { won: boolean; perfect: boolean; why: 'won' | 'snap' | 'away' };
   /** Der Server meldet einen Biss */ bite: { ms: number };
   zoom: number;
   /** Foto aufnehmen: Ausschnitt in CSS-Pixeln */ shoot: { x: number; y: number; w: number; h: number; done: (dataUrl: string) => void };

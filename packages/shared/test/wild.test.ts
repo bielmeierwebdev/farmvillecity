@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FARM_W, applyAction, BASE_PLOTS, canStow, dayStart, DEFAULT_AVATAR, extraOf, footprint, isWild, key, LAND_PLAN, mergePatch, NEW_LIFE, NEW_TOOLS, NO_DESIGN, objectDef, occupancy, overgrow, pickArea, reachCells, sizeOf, starterFarm, stored, terrainAt, TOOL_IDS, TOOL_MAX, TOOL_PLAN, TOOLS, wetTill, ITEM_IDS, wildDef, type Action, type FarmState, type ToolId, type WildKind } from '../src/index';
+import { countOf, FARM_W, applyAction, BASE_PLOTS, canStow, dayStart, DEFAULT_AVATAR, extraOf, footprint, isWild, key, LAND_PLAN, mergePatch, NEW_LIFE, NEW_TOOLS, NO_DESIGN, objectDef, occupancy, overgrow, pickArea, reachCells, sizeOf, starterFarm, stored, terrainAt, TOOL_IDS, TOOL_MAX, TOOL_PLAN, TOOLS, wetTill, ITEM_IDS, wildDef, type Action, type FarmState, type ToolId, type WildKind } from '../src/index';
 
 const now = dayStart(3); let n = 0; const nid = () => `n${n++}`;
 const base = (level = 8): FarmState => {
@@ -66,7 +66,7 @@ describe('Werkzeuge', () => {
     const plots = Object.fromEntries(Array.from({ length: 25 }, (_, i) => { const x = 8 + (i % 5), y = 8 + Math.floor(i / 5); return [key(x, y), { x, y, crop: 'wheat' as const, progress: 4, at: now, wetUntil: 0 }]; })), f = { ...s, plots };
     const w = run(tools(f, { can: 4 }), { type: 'water', x: 10, y: 10, size: 5 }); expect(Object.values(w.plots).every((p) => p.wetUntil === wetTill(now, 2))).toBe(true); expect(w.player.stats.water).toBe(25);
     const one = run(tools(f, { can: 4 }), { type: 'water', x: 10, y: 10 }); expect(Object.values(one.plots).filter((p) => p.wetUntil)).toHaveLength(1);
-    const steel = run(tools(f, { sickle: 3 }), { type: 'harvest', x: 10, y: 10, size: 5 }), gold = run(tools(f, { sickle: 4 }), { type: 'harvest', x: 10, y: 10, size: 5 }); expect(steel.player.stats.harvest).toBe(25); expect(gold.inventory.wheat).toBe(steel.inventory.wheat + 8);
+    const steel = run(tools(f, { sickle: 3 }), { type: 'harvest', x: 10, y: 10, size: 5 }), gold = run(tools(f, { sickle: 4 }), { type: 'harvest', x: 10, y: 10, size: 5 }); expect(steel.player.stats.harvest).toBe(25); expect(countOf(gold.inventory, 'wheat')).toBe(countOf(steel.inventory, 'wheat') + 8);
     const basket = run(f, { type: 'harvest', x: 10, y: 10, area: true }); expect(basket.player.stats.harvest).toBe(9);
   });
   it('eine bessere Sichel mäht Unkraut im Umkreis, Axt und Spitzhacke bringen überall mehr', () => {

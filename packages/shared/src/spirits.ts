@@ -2,7 +2,7 @@ import type { Face } from './avatar';
 import { OCCS } from './areas';
 import { caveCode, caveOf } from './cave';
 import { hash } from './config';
-import type { ItemId } from './goods';
+import { baseOf, type ItemId } from './goods';
 import { isBlocked, type Area } from './map';
 import type { MineLife } from './mine';
 import type { ObjectKind } from './objects';
@@ -65,7 +65,7 @@ export type SpiritBonds = Partial<Record<SpiritId, SpiritBond>>;
 export const SPIRIT_STAGES = [40, 110, 220, 360], SPIRIT_NAMES = ['Flüchtig gesehen', 'Neugierig', 'Vertraut', 'Verbunden', 'Seelenverwandt'];
 export const SPIRIT_TALK = 10, SPIRIT_GIFT = { love: 26, like: 14, other: 5 } as const;
 export const spiritStage = (b?: SpiritBond) => (b ? SPIRIT_STAGES.filter((p) => b.points >= p).length : 0);
-export const spiritTaste = (id: SpiritId, i: ItemId): keyof typeof SPIRIT_GIFT => { const d = spiritDef(id); return d.love.includes(i) ? 'love' : d.like.includes(i) ? 'like' : 'other'; };
+export const spiritTaste = (id: SpiritId, ware: string): keyof typeof SPIRIT_GIFT => { const d = spiritDef(id), i = baseOf(ware) as ItemId; return d.love.includes(i) ? 'love' : d.like.includes(i) ? 'like' : 'other'; };
 export const SPIRIT_REWARD: { coins?: number; gems?: number }[] = [{}, { coins: 150, gems: 1 }, { coins: 300, gems: 2 }, { gems: 3 }, { coins: 1500, gems: 8 }];
 export const SPIRIT_FLOOR = 10, /** So viele Felder erreicht der Mondstaub */ DUST_FIELDS = 24, DUST_SHARE = 0.4;
 /** Wie oft es Beute gibt: 1 ohne Segen, sonst 2, bei Seelenverwandten 3 */

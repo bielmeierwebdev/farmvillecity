@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import {
-  AREAS, boxKey, comfortOf, CURIO_IDS, CURIO_SET_GEMS, CURIOS, curiosIn, FLOOR_IDS, FLOORS, HOME_TABS, HOUSE_PLAN, houseLevel, itemName, lookOf, objectDef, OBJECT_KINDS, roomAt, ROOM_IDS, ROOMS, WALL_IDS, WALLS,
-  type Area, type FloorId, type HomeTab, type ItemId, type ObjectKind, type RoomId, type StyleDef, type WallId,
-} from '@fl/shared';
+import { type PublicArea, countOf, AREAS, boxKey, comfortOf, CURIO_IDS, CURIO_SET_GEMS, CURIOS, curiosIn, FLOOR_IDS, FLOORS, HOME_TABS, HOUSE_PLAN, houseLevel, itemName, lookOf, objectDef, OBJECT_KINDS, roomAt, ROOM_IDS, ROOMS, WALL_IDS, WALLS, type FloorId, type HomeTab, type ItemId, type ObjectKind, type RoomId, type StyleDef, type WallId } from '@fl/shared';
 import { avatarPos, emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
@@ -78,7 +75,7 @@ function Styles() {
 export function RoomsWindow({ onClose }: { onClose: () => void }) {
   const s = useStore((e) => e.state!), { home } = s.player.life, own = (r: RoomId) => r === 'living' || home.rooms.includes(r), house = houseLevel(s.objects), [open, setOpen] = useState<RoomId>(ROOM_IDS.find((r) => !own(r)) ?? 'living'), [busy, setBusy] = useState(false), d = ROOMS[open];
   const beside = open === 'study' ? home.rooms.some((r) => r === 'kitchen' || r === 'bedroom') : open === 'studio' ? home.rooms.some((r) => r === 'garden' || r === 'bedroom') : true;
-  const needs: [string, string, number, number][] = [['coin', 'Münzen', s.player.coins, d.coins], ...(Object.entries(d.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])], blocks = [house < d.house && `Zuerst das Haus ausbauen: ${HOUSE_PLAN[d.house - 1].title}`, !beside && (open === 'study' ? 'Zuerst Küche oder Schlafzimmer anbauen' : 'Zuerst Wintergarten oder Schlafzimmer anbauen')].filter((e): e is string => !!e), ok = !blocks.length && needs.every(([, , a, b]) => a >= b);
+  const needs: [string, string, number, number][] = [['coin', 'Münzen', s.player.coins, d.coins], ...(Object.entries(d.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), countOf(s.inventory, i), n])], blocks = [house < d.house && `Zuerst das Haus ausbauen: ${HOUSE_PLAN[d.house - 1].title}`, !beside && (open === 'study' ? 'Zuerst Küche oder Schlafzimmer anbauen' : 'Zuerst Wintergarten oder Schlafzimmer anbauen')].filter((e): e is string => !!e), ok = !blocks.length && needs.every(([, , a, b]) => a >= b);
   const build = async () => { setBusy(true); const kept = Object.keys(s.furniture).length; if (await act({ type: 'addRoom', room: open })) { sfx('level'); toast(`${d.name} ist fertig!`, { icon: 'build' }); const moved = kept - Object.keys(useStore.getState().state!.furniture).length; if (moved > 0) toast(`${moved} Möbel standen im Weg und liegen jetzt in der Möbelkammer.`, { icon: 'chest' }); } setBusy(false); };
   return (
     <Window title="Zimmer anbauen" icon="build" onClose={onClose}>
@@ -88,7 +85,7 @@ export function RoomsWindow({ onClose }: { onClose: () => void }) {
     </Window>
   );
 }
-const PLACES: Exclude<Area, 'house' | 'mine'>[] = ['farm', 'village', 'forest', 'lake', 'orchard', 'quarry', 'fair', 'beach'];
+const PLACES: ('farm' | PublicArea)[] = ['farm', 'village', 'forest', 'lake', 'orchard', 'quarry', 'fair', 'beach'];
 /** Sammlung der Fundstücke. */
 export function CuriosApp() {
   const got = useStore((s) => s.state!.player.life.curios);

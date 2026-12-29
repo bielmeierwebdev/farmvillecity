@@ -260,3 +260,29 @@ body:has(.guide) .toasts { top: 200px; } .hud:has(.design) .guide { display: non
 .good em .lack { color: #b8402f; }
 .elftabs { margin: 8px 0; } .elfbar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); } .elfbar meter { width: 110px; height: 10px; }
 .hud:has(.inhand) .feastbar { display: none; }
+
+.graded { position: relative; display: inline-grid; } .graded .star { position: absolute; left: -4px; bottom: -4px; } .graded:has(.icon[width='24']:first-child) .star { width: 14px; height: 14px; }
+.telly { display: grid; justify-items: center; gap: 8px; text-align: center; min-height: 170px; align-content: center; background: #2b3350; color: #eaf6ff; border: 8px solid #8a5f42; padding: 14px; } .telly b { color: #ffe28a; } .row.center { justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+.locked-dish .icon { filter: brightness(0.25) opacity(0.6); }
+.buff { display: flex; align-items: center; gap: 5px; background: #fff3d6; color: #4a2c2a; box-shadow: 0 0 0 3px #8a5f42; padding: 2px 8px; font-size: 18px; width: max-content; } .buff small { opacity: 0.8; }
+
+/* Kampf an der Angel */
+.fight { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(520px, calc(100vw - 24px)); display: grid; gap: 8px; touch-action: none; user-select: none; cursor: pointer; z-index: 4; }
+.fight .row.between { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .fight small { font-size: 19px; opacity: 0.85; } .fight strong { color: #5a7f34; }
+.fight .water { position: relative; height: 56px; background: #6fb2d8; box-shadow: inset 0 0 0 3px #4a86b4, inset 0 14px 0 -8px #a9d8ee; } .fight .water > :first-child { position: absolute; left: 2px; top: 4px; z-index: 1; }
+.fight .swim { position: absolute; left: 34px; right: 52px; top: 4px; bottom: 4px; } .fight .fishy { position: absolute; top: 0; }
+.fight .line { position: relative; height: 18px; background: #5b3a2e; box-shadow: 0 0 0 3px #8a5f42; } .fight .line i { display: block; height: 100%; } .fight .line s { position: absolute; top: -3px; bottom: -3px; width: 3px; background: #fff3d6; }
+.fight.soon .fishy { animation: tug 0.09s steps(2) infinite alternate; } .fight.pull .fishy { animation: thrash 0.12s steps(2) infinite alternate; } .fight.pull strong, .fight.soon strong { color: #a83f42; } .fight.hold { filter: brightness(1.05); }
+@keyframes thrash { from { transform: translate(-3px, -3px) rotate(-10deg); } to { transform: translate(4px, 3px) rotate(10deg); } }
+@media (max-width: 820px) { .fight { bottom: 170px; } .hud:has(.fight) .chat { display: none; } .hud:has(.fight) .corner { bottom: 364px; } } .hud:has(.fight) .feastbar, .hud:has(.fight) .toolarea, .hud:has(.fight) .inhand { display: none; }
+.hud > .buff { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) { .fight .fishy { animation: none !important; } }
+.fight .fishy.shade { filter: brightness(0) opacity(0.6); }
+
+.crack { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff8e6; box-shadow: 0 0 0 3px #d8b98a; padding: 8px 12px; margin: 10px 3px; } .crack > div { flex: 1 1 200px; } .crack p { margin: 0; }
+
+/* Pferd, Haustier und Kind */
+.saddle { position: absolute; right: 64px; bottom: 200px; } .namefield { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .namefield input { width: 11em; min-width: 0; } .portrait { width: 64px; height: 64px; flex: none; overflow: hidden; } .crack .slot[aria-pressed="true"] { outline: 4px solid #6fae45; }
+.hud:has(.fight) .saddle, .hud:has(.catalog) .saddle, .hud:has(.tray) .saddle { display: none; } .night .news { align-items: center; gap: 8px; flex-wrap: nowrap; } .night .news .icon { flex: none; }
+.list li.missing > .icon { filter: brightness(0) opacity(0.35); }
+@media (max-width: 820px) { .saddle { bottom: 246px; } }

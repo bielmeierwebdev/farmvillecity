@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DANCES, feastAt, feastPart, HEARTS, LOVE, loveOf, mateOf, nextScene, sceneNow, sceneWhen, weddingOpen, whyNotCourt, whyNotPropose, chapterDone, storyOf, storyReady, checkPrice, moodOf, dayIndexOf, ITEM_IDS, isItem, AREAS, itemName, fill, greeting, heartsOf, isBirthday, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type ItemId, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
+import { waresIn, isWare, DANCES, feastAt, feastPart, HEARTS, LOVE, loveOf, mateOf, nextScene, sceneNow, sceneWhen, weddingOpen, whyNotCourt, whyNotPropose, chapterDone, storyOf, storyReady, checkPrice, moodOf, dayIndexOf, AREAS, itemName, fill, greeting, heartsOf, isBirthday, NO_BOND, NPCS, openTopic, smallTalk, tasteOf, VOICES, type Line, type NpcId, type Patch, type Topic } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { send } from '../net/session';
@@ -36,7 +36,7 @@ export function Talk({ id }: { id: NpcId }) {
     void send({ type: 'talk', npc: id }).then((p) => {
       if (!p) { close(); return; }
       const gift: Say[] = p.brought ? [{ face: 'smile', text: `Mit leeren Händen wollte ich nicht kommen: ${p.brought.qty} ${itemName(p.brought.item)}, für dich!` }] : [];
-      if (offer && isItem(offer) && (get().state!.inventory[offer] ?? 0) > 0 && before && before.giftDay !== dayIndexOf(now())) { set({ hand: null }); void give(offer); return; }
+      if (offer && isWare(offer) && (get().state!.inventory[offer] ?? 0) > 0 && before && before.giftDay !== dayIndexOf(now())) { set({ hand: null }); void give(offer); return; }
       setBusy(false); const help: Say[] = p.helped ? [LOVE[p.helped].help] : [], fresh = news(p); if (p.helped) sfx('coin');
       say([...hello, ...help, ...gift, ...fresh, ...(fresh.length || !first ? [] : invite())]);
     });
@@ -52,7 +52,7 @@ export function Talk({ id }: { id: NpcId }) {
     if (!rest[0].note) emit('npcMood', { npc: id, face: rest[0].face, ms: 5000 });
   }, [line, busy, typing, mode, last, queue, id, close]);
 
-  const today = dayIndexOf(now()), goods = ITEM_IDS.filter((c) => state.inventory[c] > 0);
+  const today = dayIndexOf(now()), goods = waresIn(state.inventory);
   const herd = Object.values(state.animals), due = herd.filter((a) => a.well <= now()), price = checkPrice(due.length, heartsOf(bond.points));
   /** Emmas Befund, gelesen aus dem echten Zustand der Tiere. */
   const health = (): Say[] => {
@@ -76,7 +76,7 @@ export function Talk({ id }: { id: NpcId }) {
   const bow = (stars: number) => { setDancing(false); void run(async () => { const p = await send({ type: 'feastDance', npc: id, stars }); if (!p) { setMode('menu'); return; } happy(); sfx(stars > 2 ? 'level' : 'heart'); say([{ face: 'laugh', text: [`Puh! Meine Zehen leben noch. Das üben wir, ${me}.`, `Das hat Spaß gemacht, ${me}!`, `Wie auf Wolken! Alle haben uns zugeschaut, ${me}.`][stars - 1] }, { face: 'laugh', note: true, text: `${stars} von 3 Sternen für euren Tanz.` }, ...news(p)]); }); };
   const run = async (f: () => Promise<void>) => { setBusy(true); await f(); setBusy(false); };
   const happy = () => emit('mood', { face: 'laugh', ms: 2500 });
-  const give = (item: ItemId) => run(async () => {
+  const give = (item: string) => run(async () => {
     const taste = tasteOf(id, item), party = isBirthday(id, now()), p = await send({ type: 'gift', npc: id, item });
     if (!p) { setMode('menu'); return; }
     happy(); sfx('coin'); say([fill(voice.gift[taste], me, itemName(item)), ...(party ? [fill(voice.gift.birthday, me)] : []), ...news(p)]);

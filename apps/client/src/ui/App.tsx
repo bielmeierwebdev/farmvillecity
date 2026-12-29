@@ -23,6 +23,11 @@ import { Talk } from './Talk';
 import { Night } from './Sleep';
 import { Tower } from './Tower';
 import { Smithy } from './Smithy';
+import { Counter } from './Counter';
+import { Trader } from './Trader';
+import { Exhibit } from './Museum';
+import { Cradle } from './Family';
+import { Kitchen, Television } from './Kitchen';
 import { Settings, Shop } from './Windows';
 import { Bag, Chest } from './Bag';
 import { BuildingWindow } from './Yard';
@@ -88,6 +93,12 @@ function Play() {
       {panel === 'gnome' && <GnomeWindow onClose={close} />}
       {panel === 'lift' && <LiftWindow onClose={close} />}
       {panel === 'tower' && <Tower onClose={close} />}
+      {panel === 'serve' && <Counter onClose={close} />}
+      {panel === 'cradle' && <Cradle onClose={close} />}
+      {panel === 'exhibit' && <Exhibit onClose={close} />}
+      {panel === 'trader' && <Trader onClose={close} />}
+      {panel === 'cook' && <Kitchen onClose={close} />}
+      {panel === 'tv' && <Television onClose={close} />}
       {panel === 'smithy' && <Smithy onClose={close} />}
       {panel === 'pot' && <FeastPot onClose={close} />}
       {panel === 'rooms' && <RoomsWindow onClose={close} />}

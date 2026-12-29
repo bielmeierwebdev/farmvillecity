@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { dayIndexOf, ITEM_IDS, itemName, objectDef, SPIRIT_IDS, SPIRIT_NAMES, SPIRIT_REWARD, SPIRIT_STAGES, spiritDef, spiritStage, spiritTalk, spiritTaste, type ItemId, type Say, type SpiritId } from '@fl/shared';
+import { waresIn, dayIndexOf, itemName, objectDef, SPIRIT_IDS, SPIRIT_NAMES, SPIRIT_REWARD, SPIRIT_STAGES, spiritDef, spiritStage, spiritTalk, spiritTaste, type Say, type SpiritId } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { send } from '../net/session';
@@ -19,7 +19,7 @@ function Chat({ id, close }: { id: SpiritId; close: () => void }) {
   const line = queue[0], typing = !!line && shown < line.text.length, last = queue.length === 1, choosing = !!line && !typing && last && !busy;
   const say = useCallback((l: Line[], m: 'menu' | 'bye' = 'menu') => { setQueue(l); setShown(calm ? 999 : 0); setMode(m); }, []);
   /** Schickt den Schritt ab und hängt an, was eine neue Stufe mit sich bringt. */
-  const step = useCallback(async (kind: 'talk' | 'gift' | 'bless', lines: Line[], item?: ItemId) => {
+  const step = useCallback(async (kind: 'talk' | 'gift' | 'bless', lines: Line[], item?: string) => {
     const before = spiritStage(get().state!.player.life.spirits[id]); setBusy(true); const p = await send({ type: 'spirit', id, step: kind, item }); setBusy(false); if (!p) { setMode('menu'); return false; }
     const after = spiritStage(get().state!.player.life.spirits[id]), extra: Line[] = [];
     for (let i = before + 1; i <= after; i++) {
@@ -32,7 +32,7 @@ function Chat({ id, close }: { id: SpiritId; close: () => void }) {
   useEffect(() => { if (!typing) return; const t = setTimeout(() => setShown((n) => n + 1), /[.!?…]/.test(line.text[shown - 1] ?? '') ? 170 : 24); return () => clearTimeout(t); }, [typing, shown, line]);
   const next = useCallback(() => { if (!line || busy) return; if (typing) { setShown(line.text.length); return; } if (last) { if (mode === 'bye') close(); return; } setQueue(queue.slice(1)); setShown(calm ? 999 : 0); sfx('click'); }, [line, busy, typing, last, mode, queue, close]);
   const happy = () => emit('mood', { face: 'laugh', ms: 2500 });
-  const give = async (i: ItemId) => { const t = spiritTaste(id, i); if (await step('gift', [{ face: t === 'love' ? 'laugh' : 'smile', text: d.gift[t] }], i)) { happy(); sfx('coin'); } };
+  const give = async (i: string) => { const t = spiritTaste(id, i); if (await step('gift', [{ face: t === 'love' ? 'laugh' : 'smile', text: d.gift[t] }], i)) { happy(); sfx('coin'); } };
   const bless = async () => { if (await step('bless', [{ face: 'laugh', text: d.bless }, { face: 'laugh', note: true, text: `„${d.power}“ wirkt!` }])) { happy(); sfx('heart'); } };
   const choices: [string, () => void, string][] = mode === 'gift' ? [['Zurück', () => setMode('menu'), 'close']] : [
     ['Plaudern', () => { count.current++; say([{ face: count.current % 3 ? 'smile' : 'laugh', text: spiritTalk(id, stage, now(), count.current) }]); }, 'talk'],
@@ -43,7 +43,7 @@ function Chat({ id, close }: { id: SpiritId; close: () => void }) {
     const f = (e: KeyboardEvent) => { if (e.repeat) return; if (e.key === 'Escape') { close(); return; } const n = Number(e.key); if (choosing && mode !== 'bye' && n >= 1 && n <= choices.length) { choices[n - 1][1](); return; } if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e') && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); next(); } };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   });
-  const goods = ITEM_IDS.filter((i) => inv[i] > 0);
+  const goods = waresIn(inv);
   return (
     <div className="talk" onPointerDown={(e) => { if (e.target === e.currentTarget) next(); }}>
       <section className="panel talkbox" role="dialog" aria-label={`Gespräch mit ${d.name}`}>

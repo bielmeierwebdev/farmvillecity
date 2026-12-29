@@ -15,6 +15,8 @@ const SOUNDS = {
   place: { thud: [{ at: 0, from: 190, to: 95, len: 0.1, vol: 0.45 }], hiss: [{ at: 0, len: 0.05, from: 800, vol: 0.14 }] },
   bad: { notes: [[220, 0, 0.18, 0.3], [185, 0.11, 0.26, 0.28]], gap: 250 },
   bite: { thud: [{ at: 0, from: 300, to: 520, len: 0.07, vol: 0.3 }], notes: [[659, 0.06, 0.25, 0.32], [880, 0.15, 0.3, 0.32]] },
+  reel: { hiss: [{ at: 0, len: 0.018, from: 1700, vol: 0.09, q: 2 }], gap: 55 },
+  snap: { thud: [{ at: 0, from: 420, to: 120, len: 0.09, vol: 0.35 }], hiss: [{ at: 0, len: 0.05, from: 2400, vol: 0.16 }] },
   phone: { notes: [[523, 0, 0.18, 0.2], [659, 0.06, 0.24, 0.18]] },
   shutter: { hiss: [{ at: 0, len: 0.025, from: 2600, vol: 0.16 }, { at: 0.07, len: 0.04, from: 1500, vol: 0.14 }] },
   msg: { notes: [[587, 0, 0.3, 0.24], [784, 0.1, 0.45, 0.22]], gap: 400 },
@@ -53,6 +55,8 @@ function setup(): AudioContext {
   noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return c;
 }
+/** Für die Musik: erst da, wenn nach dem ersten Klick schon ein Klang zu hören war */
+export const audio = () => (ctx ? { c: ctx, out } : null);
 function play(v: Voice, pitch = 1, loud = 1) {
   const vol = get().settings.volume; if (!vol) return;
   const c = (ctx ??= setup()); if (c.state === 'suspended') void c.resume();

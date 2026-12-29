@@ -8,6 +8,7 @@ import { feastFind, kettle, parcel } from './feast';
 import { sunHead } from './crops';
 import { moreIcons } from './icons2';
 import { houseIcons } from './icons3';
+import { kitchenIcons } from './icons4';
 import { planter } from './props';
 
 const M = () => new Model();
@@ -115,7 +116,7 @@ export function icons(): Record<string, Model> {
   def('close', (m) => flat(m, RED, cap([-0.45, -0.45, 0], [0.45, 0.45, 0], 0.16), cap([-0.45, 0.45, 0], [0.45, -0.45, 0], 0.16)));
   def('lock', (m) => { m.add(GOLD, undefined, face(box(0, -0.2, 0, 0.46, 0.38, 0.18, 0.08))); flat(m, IRON, cut(torus(0, 0.22, 0, 0.3, 0.08), box(0, -0.3, 0, 1, 0.5, 1))); flat(m, DARK, sph(0, -0.16, 0.16, 0.1), cap([0, -0.2, 0.16], [0, -0.36, 0.16], 0.05)); });
   def('wave', (m) => { const h = o.hand; h.prims.forEach((p) => m.prims.push({ ...p, m: m.mat(h.mats[p.m]) })); flat(m, GOLD, cap([-0.8, 0.5, 0], [-0.66, 0.78, 0], 0.05), cap([0.76, 0.6, 0], [0.62, 0.86, 0], 0.05)); });
-  moreIcons(def, face); houseIcons(def, face);
+  moreIcons(def, face); houseIcons(def, face); kitchenIcons(def, face);
   return o;
 }
 /** Zylinder von z- auf y-Achse drehen */

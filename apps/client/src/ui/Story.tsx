@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { basketFor, chapterDone, CHAPTERS, dayIndexOf, dayStart, glassLook, itemName, reachOf, NPCS, storyOf, storyReady, type FarmState, type ItemId, type StoryStep } from '@fl/shared';
+import { countOf, basketFor, chapterDone, CHAPTERS, dayIndexOf, dayStart, glassLook, itemName, reachOf, NPCS, storyOf, storyReady, type FarmState, type ItemId, type StoryStep } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
@@ -9,7 +9,7 @@ import { duration, num } from './format';
 
 /** Was ein Schritt kostet, mit dem eigenen Vorrat verglichen. */
 function Needs({ s, step }: { s: FarmState; step: StoryStep }) {
-  const l: [string, string, number, number][] = [...(step.coins ? [['coin', 'Münzen', s.player.coins, step.coins] as [string, string, number, number]] : []), ...(Object.entries(step.items ?? {}) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])];
+  const l: [string, string, number, number][] = [...(step.coins ? [['coin', 'Münzen', s.player.coins, step.coins] as [string, string, number, number]] : []), ...(Object.entries(step.items ?? {}) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), countOf(s.inventory, i), n])];
   return <>{l.map(([i, n, a, b]) => <div key={i} className="qbar"><Icon n={i} alt={n} /><Bar v={Math.min(a, b)} max={b} color="#e2a53a" label={n} /><small>{num(Math.min(a, b))}/{num(b)}</small></div>)}</>;
 }
 /** Der nächste Schritt der Geschichte, für die Geschichten-App. */

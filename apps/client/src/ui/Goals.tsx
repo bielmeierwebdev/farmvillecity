@@ -1,8 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  CURIO_IDS, GNOME_IDS, SPIRIT_IDS, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_EAST, LAND_PLAN, landOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
-  type FarmState, type Fest, type ItemId, type PlanStep, type Rating, type TrophyView,
-} from '@fl/shared';
+import { isLegend, LEGEND_IDS, countOf, CURIO_IDS, GNOME_IDS, SPIRIT_IDS, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_EAST, LAND_PLAN, landOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies, type FarmState, type Fest, type ItemId, type PlanStep, type Rating, type TrophyView } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act, claimFest, giveFest, loadFest } from '../net/session';
@@ -32,7 +29,7 @@ export function TrophyApp() {
       <h3>Wesen des Tals</h3><p>{Object.keys(s.player.life.spirits).length} von {SPIRIT_IDS.length} getroffen. Manche zeigen sich nur nachts, im Nebel oder tief unter der Erde.</p><Btn onClick={() => set({ phone: 'spirits' })}><Icon n="spirit" />Buch der Wesen</Btn>
       <h3>Fundstücke</h3><p>{Object.keys(s.player.life.curios).length} von {CURIO_IDS.length} entdeckt. Klicke unterwegs auf alles, was dir auffällt.</p><Btn onClick={() => set({ phone: 'curios' })}><Icon n="curios" />Sammlung ansehen</Btn>
       <h3>Fischkunde</h3>
-      <ul className="lines">{FISH_IDS.map((f) => { const n = s.player.life.fish[f] ?? 0; return <li key={f} className={n ? '' : 'unknown'}><Icon n={f} /><b>{n ? itemName(f) : 'Unbekannt'}<small>{FISH[f].hint}</small></b><span>{n ? `${n}x` : ''}</span></li>; })}</ul>
+      <ul className="lines">{[...FISH_IDS, ...LEGEND_IDS].map((f) => { const n = s.player.life.fish[f] ?? 0; return <li key={f} className={n ? '' : 'unknown'}><Icon n={f} /><b>{n ? itemName(f) : isLegend(f) ? 'Eine alte Geschichte' : 'Unbekannt'}<small>{FISH[f].hint}</small></b><span>{n ? `${n}x` : ''}</span></li>; })}</ul>
     </>
   );
 }
@@ -64,7 +61,7 @@ export function EstateApp() {
 function Plan({ s, what, step, home, done }: { s: FarmState; what: 'land' | 'house'; step?: PlanStep; home: boolean; done: string }) {
   const [busy, setBusy] = useState(false);
   if (!step) return <p className="empty">{done}</p>;
-  const needs: [string, string, number, number][] = [['coin', 'Münzen', s.player.coins, step.coins], ...(Object.entries(step.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])], ok = needs.every(([, , a, b]) => a >= b);
+  const needs: [string, string, number, number][] = [['coin', 'Münzen', s.player.coins, step.coins], ...(Object.entries(step.items) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), countOf(s.inventory, i), n])], ok = needs.every(([, , a, b]) => a >= b);
   const build = async () => { setBusy(true); if (await act({ type: 'expand', what })) { sfx('level'); toast(`${step.title} ist fertig!`, { icon: 'build' }); } setBusy(false); };
   return (
     <div className="plan"><b>{step.title}</b><p>{step.text}</p>

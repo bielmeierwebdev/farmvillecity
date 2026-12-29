@@ -12,6 +12,7 @@ import { findPath, type Pt } from './path';
 import type { AnimName } from './pixel';
 import { DAY_MS, dayIndexOf, dayStart, DAYS_PER_SEASON, PACE, gameTime, seasonOf, SEASONS, weatherOf, type Season } from './time';
 import { PLACES, type PlaceId } from './village';
+import { INNER, innerOf } from './inner';
 import type { Area } from './map';
 
 export const NPC_IDS = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma', 'quirin', 'hedda', 'thilda', 'jonte', 'ayla'] as const;
@@ -119,12 +120,12 @@ function plan(id: NpcId, day: number, mate = false): Stop[] {
       ...(wet ? [] : [{ h: 18, spots: [s(18, 25, 0, 'idle', 'schaut auf den See')] }]), home(19.5, 'rührt den Teig für morgen an'), home(21, 'schläft'),
     ]; break;
     case 'ben': l = [
-      home(0, 'schläft'), { h: 4.5, spots: FISH }, { h: 10, spots: [s(7, 11, 6, 'idle', 'bringt Martha Fisch und nimmt Brot mit')] },
+      home(0, 'schläft'), { h: 4.5, spots: FISH }, home(8.25, 'räuchert Fische'), { h: 10, spots: [s(7, 11, 6, 'idle', 'bringt Martha Fisch und nimmt Brot mit')] },
       { h: 11, spots: wet ? [s(15, 23, 2, 'use', 'flickt Netze unter dem Vordach')] : [sit('east', 0, 'döst in der Sonne')] }, { h: 12.5, spots: [s(15, 23, 2, 'use', 'flickt seine Netze'), s(17, 23, 1, 'harvest', 'sortiert Schwimmer')] },
       ...(guest ? [visit(13.75, 'idle', 'schaut sich deinen Teich an'), { h: 15.5, spots: FISH }] : day % 2 ? [{ h: 13.5, spots: [s(13, 17, 0, 'fish', 'angelt am Spiegelsee', { area: 'lake' })] }, { h: 17, spots: FISH }] : [{ h: 15, spots: FISH }]), { h: 19, spots: [s(18, 26, 0, 'idle', 'lauscht dem See')] }, home(21.5, 'schläft'),
     ]; break;
     case 'clara': l = [
-      home(0, 'schläft'), { h: 6.75, spots: winter ? [s(5, 23, 2, 'idle', 'trinkt Tee vor der Tür')] : [s(5, 23, 2, 'water', 'gießt ihren Vorgarten'), s(6, 25, 4, 'harvest', 'zupft Unkraut')] },
+      home(0, 'schläft'), { h: 6.75, spots: winter ? [s(5, 23, 2, 'idle', 'trinkt Tee vor der Tür')] : [s(5, 23, 2, 'water', 'gießt ihren Vorgarten'), s(9, 23, 4, 'harvest', 'zupft Unkraut')] },
       { h: 8.5, spots: [s(18, 12, 7, 'use', 'hängt Neuigkeiten ans Brett')] }, { h: 9.5, inside: 'arbeitet im Rathaus', spots: [s(P.townhall.door.x, P.townhall.door.y, 2, 'idle', 'arbeitet im Rathaus')] },
       { h: 11, spots: [s(13, 16, 1, 'idle', 'hört sich im Dorf um'), s(16, 16, 1, 'wave', 'grüßt alle auf dem Platz'), s(17, 16, 2, 'idle', 'macht sich Notizen')] },
       { h: 13, spots: wet ? [s(18, 10, 2, 'idle', 'wartet den Schauer ab')] : [sit('side', 0, 'isst ihr Pausenbrot')] }, festAt(dayStart(day) + 14 * HOUR) ? { h: 14, spots: [s(8, 13, 4, 'use', 'schmückt den Feststand', { area: 'fair' }), s(12, 13, 1, 'wave', 'begrüßt die Festgäste', { area: 'fair', face: 'laugh' })] } : { h: 14, inside: 'arbeitet im Rathaus', spots: [s(P.townhall.door.x, P.townhall.door.y, 2, 'idle', 'arbeitet im Rathaus')] },
@@ -132,23 +133,23 @@ function plan(id: NpcId, day: number, mate = false): Stop[] {
       { h: 18.25, spots: wet ? [s(18, 10, 2, 'idle', 'schließt das Rathaus ab')] : [sit('east', 0, 'liest auf der Bank')] }, home(20.5, 'schreibt Listen'), home(22, 'schläft'),
     ]; break;
     case 'oskar': l = [
-      home(0, 'schläft'), { h: 7.5, spots: FORGE }, { h: 11.25, spots: [s(6, 11, 6, 'idle', 'holt sich ein großes Brot')] }, { h: 12, spots: [s(13, 15, 0, 'use', 'kühlt sich am Brunnen ab')] },
-      { h: 13, spots: FORGE }, ...(guest ? [visit(13.75, 'use', 'prüft deine Zäune'), { h: 15.25, spots: FORGE }] : []), { h: 18.5, spots: wet ? [s(22, 15, 2, 'idle', 'schaut dem Wetter zu')] : [sit('side', 1, 'ruht sich am Brunnen aus')] },
+      home(0, 'schläft'), home(6.25, 'heizt die Esse an'), { h: 7.5, spots: FORGE }, { h: 11.25, spots: [s(6, 11, 6, 'idle', 'holt sich ein großes Brot')] }, { h: 12, spots: [s(13, 15, 0, 'use', 'kühlt sich am Brunnen ab')] },
+      wet ? home(13, 'sortiert Nägel nach Größe') : { h: 13, spots: FORGE }, ...(guest ? [visit(13.75, 'use', 'prüft deine Zäune'), { h: 15.25, spots: FORGE }] : []), { h: 18.5, spots: wet ? [s(22, 15, 2, 'idle', 'schaut dem Wetter zu')] : [sit('side', 1, 'ruht sich am Brunnen aus')] },
       { h: 20.5, spots: [s(19, 23, 1, 'idle', 'sucht Sternbilder')] }, home(23, 'schläft'),
     ]; break;
     case 'emma': {
       const clinic = [s(24, 9, 2, 'use', 'rollt Verbände auf'), s(26, 9, 1, 'water', 'füllt die Wassernäpfe')];
       l = [
-        home(0, 'schläft'), home(6, 'füttert ihre Pfleglinge'), { h: 7, spots: clinic }, { h: 10, spots: [s(0, 0, 1, 'use', 'sieht nach deinen Tieren', { farm: 'stable' })] },
+        home(0, 'schläft'), home(6, 'füttert ihre Pfleglinge'), home(7, 'versorgt kleine Patienten'), { h: 10, spots: [s(0, 0, 1, 'use', 'sieht nach deinen Tieren', { farm: 'stable' })] },
         { h: 11.75, spots: [s(5, 11, 6, 'idle', 'holt sich ein Rosinenbrötchen')] }, { h: 12.75, spots: wet ? clinic : [sit('east', 1, 'macht Pause in der Sonne')] },
         { h: 14, spots: winter ? [s(8, 14, 1, 'idle', 'lauscht dem verschneiten Garten', { area: 'orchard' })] : [s(13, 24, 1, 'harvest', 'sammelt Kräuter', { area: 'orchard' }), s(15, 21, 0, 'idle', 'beobachtet die Bienen', { area: 'orchard' })] },
-        { h: 17, spots: clinic }, ...(wet ? [] : [{ h: 18.5, spots: [s(17, 25, 0, 'idle', 'zählt Enten')] }]), home(20.5, 'schreibt Patientenakten'), home(22.5, 'schläft'),
+        home(17, 'sortiert Salben und Verbände'), ...(wet ? [] : [{ h: 18.5, spots: [s(17, 25, 0, 'idle', 'zählt Enten')] }]), home(20.5, 'schreibt Patientenakten'), home(22.5, 'schläft'),
       ]; break;
     }
     case 'quirin': {
       const q = { area: 'quarry' as const }, lab = [s(15, 25, 0, 'use', 'schraubt an einer Antenne', q), s(16, 25, 1, 'idle', 'rechnet in der Luft', q), s(13, 25, 2, 'hammer', 'klopft auf etwas, das zurückklopft', q)];
-      l = [home(0, 'schläft mit der Brille auf der Nase'), home(7.5, 'kocht Tee mit Chili'), { h: 9, spots: lab }, { h: 12, spots: [s(12, 20, 1, 'harvest', 'sammelt glitzernde Steine', q)] }, ...(guest ? [visit(13, 'use', 'misst deinen Hof aus'), { h: 16, spots: [s(24, 10, 2, 'idle', 'erklärt Emma den Regen')] }] : [{ h: 13.5, spots: lab }]),
-        { h: 18, spots: [s(12, 28, 4, 'idle', 'löffelt vor dem Wirtshaus Suppe')] }, ...(wet ? [home(20, 'streitet mit einer Maschine')] : [{ h: 20, spots: [s(15, 6, 2, 'idle', 'zählt Sterne', { area: 'lake' })] }]), home(22.5, 'schreibt Formeln an die Wand')]; break;
+      l = [home(0, 'schläft mit der Brille auf der Nase'), home(7.5, 'kocht Tee mit Chili'), home(9, 'füttert die Blitzmaschine mit Tee'), { h: 10.5, spots: lab }, { h: 12, spots: [s(12, 20, 1, 'harvest', 'sammelt glitzernde Steine', q)] }, ...(guest ? [visit(13, 'use', 'misst deinen Hof aus'), { h: 16, spots: [s(24, 10, 2, 'idle', 'erklärt Emma den Regen')] }] : [{ h: 13.5, spots: lab }]),
+        { h: 18, inside: 'löffelt Suppe im Wirtshaus', spots: [s(P.inn.door.x, P.inn.door.y, 2, 'idle', 'löffelt Suppe im Wirtshaus')] }, ...(wet ? [home(20, 'streitet mit einer Maschine')] : [{ h: 20, spots: [s(15, 6, 2, 'idle', 'zählt Sterne', { area: 'lake' })] }]), home(22.5, 'schreibt Formeln an die Wand')]; break;
     }
     case 'hedda': {
       const f = { area: 'forest' as const }, yard = [s(23, 16, 0, 'hammer', 'nagelt einen Dachstuhl zusammen', f), s(25, 16, 2, 'use', 'misst zweimal nach', f)];
@@ -156,7 +157,7 @@ function plan(id: NpcId, day: number, mate = false): Stop[] {
     }
     case 'thilda': {
       const serve = [s(11, 28, 1, 'use', 'schöpft Suppe aus'), s(9, 28, 1, 'harvest', 'wischt die Tische ab')];
-      l = [home(0, 'schläft'), home(7, 'schält Kartoffeln'), { h: 8.5, spots: [s(11, 28, 2, 'use', 'schreibt die Tageskarte')] }, { h: 9.5, spots: [s(10, 10, 6, 'idle', 'holt zwanzig Brote bei Martha')] }, { h: 11, spots: serve }, { h: 14.5, spots: wet ? serve : [s(17, 25, 0, 'idle', 'macht Pause am See')] }, { h: 16, spots: serve }, home(22.5, 'zählt Teller'), home(23.5, 'schläft')]; break;
+      l = [home(0, 'schläft'), home(7, 'schält Kartoffeln'), { h: 8.5, spots: [s(11, 28, 2, 'use', 'schreibt die Tageskarte')] }, { h: 9.5, spots: [s(10, 10, 6, 'idle', 'holt zwanzig Brote bei Martha')] }, home(11, 'schöpft Suppe aus'), { h: 14.5, spots: wet ? serve : [s(17, 25, 0, 'idle', 'macht Pause am See')] }, { h: 16, spots: serve }, home(22.5, 'zählt Teller'), home(23.5, 'schläft')]; break;
     }
     case 'jonte': {
       const b = { area: 'beach' as const }, porch = [s(18, 7, 1, 'idle', 'spielt für sieben Möwen', b), s(19, 7, 2, 'use', 'stimmt sein Instrument', b)];
@@ -170,9 +171,9 @@ function plan(id: NpcId, day: number, mate = false): Stop[] {
       const sort = [s(5, 16, 2, 'use', 'sortiert Briefe'), s(7, 17, 1, 'use', 'stempelt Pakete')];
       const farm = (text: string) => [s(0, 0, 1, 'use', text, { farm: 'mailbox' as const })];
       l = [
-        home(0, 'schläft'), { h: 6, spots: sort }, { h: 7.5, spots: farm('bringt dir die Post') },
+        home(0, 'schläft'), home(6, 'sortiert Briefe'), { h: 7.5, spots: farm('bringt dir die Post') },
         { h: 9.25, spots: [s(18, 11, 6, 'use', 'bringt Post ins Rathaus'), s(8, 11, 6, 'use', 'bringt Post zur Bäckerei'), s(22, 16, 7, 'use', 'bringt Post zur Schmiede'), s(8, 24, 6, 'use', 'bringt Post zu Clara'), s(17, 24, 6, 'use', 'bringt Post zu Ben')] },
-        { h: 12, spots: wet ? sort : [sit('west', 1, 'macht Pause auf der Bank')] }, { h: 13, spots: sort }, { h: 15.5, spots: farm('schaut auf deiner Farm vorbei') },
+        { h: 12, spots: wet ? sort : [sit('west', 1, 'macht Pause auf der Bank')] }, home(13, 'stempelt Pakete'), { h: 15.5, spots: farm('schaut auf deiner Farm vorbei') },
         { h: 17.25, spots: [s(20, 24, 0, 'idle', 'schaut Ben beim Angeln zu')] }, { h: 19.5, spots: wet ? sort : [sit('east', 1, 'erzählt Neuigkeiten')] }, home(21.5, 'schläft'),
       ]; break;
     }
@@ -245,8 +246,16 @@ export interface NpcPose { area: Area; x: number; y: number; dir: number; anim: 
 export const NPC_SPEED = 1.7;
 const dirOf = (dx: number, dy: number) => (Math.round((Math.atan2(dy, dx) / Math.PI) * 4) + 8) % 8;
 
+/** Wer wach in einem Dorfhaus ist, steht dort auch und lässt sich besuchen. Schlafende bleiben oben in ihrer Kammer. */
+function within(id: NpcId, p: NpcPose): NpcPose {
+  if (!p.inside || p.area === 'farm' || /schläft/.test(p.text)) return p;
+  const x = Math.floor(p.x), y = Math.floor(p.y), e = Object.entries(PLACES).find(([, d]) => d.area === p.area && d.door.x === x && d.door.y === y); if (!e) return p;
+  const r = INNER[e[0] as PlaceId], own = e[1].npc === id, at = own ? r.host : r.guests[NPC_IDS.indexOf(id) % r.guests.length];
+  return { ...p, area: innerOf(e[0] as PlaceId), x: at.x + 0.5, y: at.y + 0.5, dir: own ? 2 : 5, anim: p.anim === 'idle' && own ? 'use' : p.anim, inside: false };
+}
+export const npcAt = (id: NpcId, now: number, farm: Record<string, FarmObject>, mate = false): NpcPose => within(id, poseAt(id, now, farm, mate));
 /** Wo ist wer, und was geschieht dort gerade? Reine Funktion der Serverzeit. `mate` heißt: Diese Person wohnt mit dir auf der Farm. */
-export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>, mate = false): NpcPose {
+function poseAt(id: NpcId, now: number, farm: Record<string, FarmObject>, mate = false): NpcPose {
   const day = dayIndexOf(now), t = now - dayStart(day), legs = legsOf(id, day, mate);
   let i = 0;
   while (i + 1 < legs.length && legs[i + 1].t <= t) i++;

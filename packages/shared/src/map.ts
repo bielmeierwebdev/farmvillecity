@@ -9,7 +9,10 @@ export type Terrain = 'grass' | 'water' | 'forest' | 'road' | 'sand' | 'deck' | 
 export const PUBLIC_AREAS = ['village', 'forest', 'lake', 'orchard', 'quarry', 'fair', 'beach'] as const;
 export type PublicArea = (typeof PUBLIC_AREAS)[number];
 /** Aufs offene Meer kommt man nur mit einer bezahlten Bootsfahrt, siehe boat.ts. */
-export type SharedArea = PublicArea | 'sea';
+export type SharedArea = PublicArea | 'sea' | InnerArea;
+/** Dorfhäuser von innen, siehe inner.ts */
+export const INNER_AREAS = ['in_bakery', 'in_fisher_hut', 'in_cottage', 'in_townhall', 'in_smithy', 'in_vet', 'in_inn', 'in_workshop', 'in_lab', 'in_nursery', 'in_beach_hut', 'in_post', 'in_museum'] as const;
+export type InnerArea = (typeof INNER_AREAS)[number];
 export type Area = 'farm' | 'house' | /** Alter Stollen, jeder gräbt für sich */ 'mine' | SharedArea;
 /** Verschiebung des Dorfsees gegenüber dem Farmteich. Beide haben dieselbe Uferform. */
 export const LAKE_DY = 2;
@@ -27,7 +30,7 @@ export const EXITS: Record<Area, Exit[]> = {
   quarry: [{ side: 's', at: 10, to: 'forest' }],
   fair: [{ side: 'n', at: 13, to: 'village' }],
   beach: [{ side: 'w', at: 7, to: 'lake' }],
-  sea: [], house: [], mine: [],
+  sea: [], house: [], mine: [], ...(Object.fromEntries(INNER_AREAS.map((a) => [a, []])) as unknown as Record<InnerArea, Exit[]>),
 };
 const upright = (e: Exit) => e.side === 'n' || e.side === 's', low = (e: Exit) => e.side === 'n' || e.side === 'w';
 /** Eckpunkte eines Übergangs: Randkachel, erste Kachel im Inneren und Ankunftspunkt. */
@@ -59,7 +62,7 @@ export const DECK = { x: 12, y: 15, w: 7, h: 3 }, ABOARD = { x: 16.5, y: 16.5 },
 
 /** `land` ist die Zahl der Farmerweiterungen im Osten, im Haus die Maske der gebauten Zimmer. */
 export function terrainAt(x: number, y: number, area: Area = 'farm', land = 0): Terrain {
-  if (area === 'house') return houseTile(x, y, land);
+  if (area === 'house' || area.startsWith('in_')) return houseTile(x, y, land);
   if (area === 'mine') return caveTile(x, y, land);
   if (area === 'sea') return x >= DECK.x && y >= DECK.y && x < DECK.x + DECK.w && y < DECK.y + DECK.h ? 'deck' : 'water';
   if (exitAt(x, y, area)) return 'road';

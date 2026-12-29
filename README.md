@@ -28,7 +28,7 @@ Fertiger Build mit einem einzigen Prozess: `npm run build`, dann `npm start` (Po
 
 ## Steuerung
 
-Klicken oder tippen: hingehen, Werkzeug benutzen oder jemanden ansprechen. Die Straßen am Kartenrand führen in andere Gebiete. Auf Wasser tippen (Farmteich mit der Hand als Werkzeug, Dorf, See, Strand, auf dem Boot): angeln, beim Biss erneut tippen oder Leertaste. Über Felder ziehen: mehrere bearbeiten. WASD oder Pfeile: laufen. E oder Leertaste: Werkzeug. 1 bis 7: Werkzeugwahl (im Haus 1 bis 3). Auf das Haus klicken: hineingehen. Q: winken. Enter: chatten. R: drehen. Mausrad: zoomen.
+Klicken oder tippen: hingehen, Werkzeug benutzen oder jemanden ansprechen. Die Straßen am Kartenrand führen in andere Gebiete. Auf Wasser tippen (Farmteich mit der Hand als Werkzeug, Dorf, See, Strand, auf dem Boot): angeln, beim Biss erneut tippen oder Leertaste, dann zum Einholen halten und rechtzeitig loslassen. F: auf- und absteigen, wenn du ein Pferd hast. Über Felder ziehen: mehrere bearbeiten. WASD oder Pfeile: laufen. E oder Leertaste: Werkzeug. 1 bis 7: Werkzeugwahl (im Haus 1 bis 3). Auf das Haus klicken: hineingehen. Q: winken. Enter: chatten. R: drehen. Mausrad: zoomen.
 
 ## Aufbau
 

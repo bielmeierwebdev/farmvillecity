@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  animalAt, applyAction, ANIMALS, CARE_MS, CROPS, dayStart, DEFAULT_AVATAR, FEED_PRICE, FOOD_MS, isBlocked, itemDef, jobsAt, key, MAP_SIZE, mergePatch, moodOf, occupancy, realDay, NEW_LIFE, RECIPE_IDS, recipe, RuleError, settle,
-  starterFarm, stored, storePrice, storeRoom, yardOf, type Action, type Animal, type FarmState, type ItemId,
+  animalAt, applyAction, ANIMALS, CARE_MS, CROPS, morningOf, DEFAULT_AVATAR, FEED_PRICE, FOOD_MS, isBlocked, itemDef, jobsAt, key, MAP_SIZE, mergePatch, moodOf, occupancy, realDay, NEW_LIFE, RECIPE_IDS, recipe, RuleError, settle,
+  starterFarm, stored, BAG_PRICES, ITEM_IDS, yardOf, type Action, type Animal, type FarmState, type ItemId,
 } from '../src';
 
-const T = dayStart(0), MIN = 60_000, H = 60 * MIN;
+const T = morningOf(0), MIN = 60_000, H = 60 * MIN;
 let n = 0;
 function fresh(level = 6, inventory: Record<string, number> = {}): FarmState {
   const f = starterFarm(T);
@@ -14,23 +14,23 @@ function fresh(level = 6, inventory: Record<string, number> = {}): FarmState {
   };
 }
 const run = (s: FarmState, a: Action, now = T) => mergePatch(s, applyAction(s, a, now, () => `n${n++}`));
-const built = (s: FarmState, kind: 'coop' | 'shed' | 'mill' | 'oven', x = 16, y = 24): [FarmState, string] => { const next = run(s, { type: 'place', kind, x, y, rot: 0 }); return [next, Object.values(next.objects).find((o) => o.kind === kind)!.id]; };
+const built = (s: FarmState, kind: 'coop' | 'shed' | 'mill' | 'oven', x = 16, y = 24): [FarmState, string] => { const next = run({ ...s, inventory: { ...s.inventory, wood: 99, stone: 99 } }, { type: 'place', kind, x, y, rot: 0 }); next.inventory = { ...s.inventory }; expect(Object.keys(next.player.life.sites)).toHaveLength(1); next.player = { ...next.player, life: { ...next.player.life, sites: {} } }; return [next, Object.values(next.objects).find((o) => o.kind === kind)!.id]; };
 const one = (s: FarmState) => Object.values(s.animals)[0];
 
 describe('Tiere', () => {
   it('brauchen Futter, geben Ertrag und danken gute Pflege', () => {
     let [s, home] = built(fresh(6, { feed: 10 }), 'coop');
     s = run(s, { type: 'buyAnimal', home, kind: 'chicken' });
-    expect(() => run(s, { type: 'collect', home }, T + 14 * MIN)).toThrow(RuleError);
-    s = run(s, { type: 'collect', home }, T + 15 * MIN);
+    expect(() => run(s, { type: 'collect', home }, T + 39 * MIN)).toThrow(RuleError);
+    s = run(run(s, { type: 'feed', home }, T + 40 * MIN), { type: 'brush', home }, T + 40 * MIN); s = run(s, { type: 'collect', home }, T + 40 * MIN); // erst versorgen, dann einsammeln
     expect(s.inventory.egg).toBe(2); // zufrieden: ein Ei mehr
-    expect(() => run(s, { type: 'collect', home }, T + 15 * MIN)).toThrow(RuleError);
-    expect(() => run(s, { type: 'feed', home }, T + 15 * MIN)).toThrow('satt');
+    expect(() => run(s, { type: 'collect', home }, T + 40 * MIN)).toThrow(RuleError);
+    expect(() => run(s, { type: 'feed', home }, T + 40 * MIN)).toThrow('satt');
     const late = T + 13 * H, m = moodOf(one(s), late);
     expect(m).toMatchObject({ food: 0, care: 0, ready: true, hungry: true, dirty: true });
     const c = run(s, { type: 'collect', home }, late); expect(c.inventory.egg).toBe(3); // unzufrieden: nur eines
     const fed = run(run(c, { type: 'feed', home }, late), { type: 'brush', home }, late);
-    expect(fed.inventory.feed).toBe(8); expect(moodOf(one(fed), late).joy).toBe(1);
+    expect(fed.inventory.feed).toBe(6); expect(moodOf(one(fed), late).joy).toBe(1);
   });
   it('hungrig geht es nicht weiter, und Zwischenstände ändern das Ergebnis nicht', () => {
     const a: Animal = { id: 'a', home: 'h', kind: 'pig', name: 'A', food: 30 * MIN, care: CARE_MS, progress: 0, well: 0, at: T };
@@ -74,16 +74,10 @@ describe('Betriebe und Lager', () => {
     expect(() => run(s, { type: 'craft', at, recipe: 'bread' })).toThrow('nicht hergestellt');
     s = run(s, { type: 'fetch', at }, T + H); expect(s.inventory.flour).toBe(4); expect(s.jobs).toEqual({});
   });
-  it('ein volles Lager nimmt nichts mehr auf, verliert aber nichts', () => {
-    let s = fresh(6, { wheat: storeRoom(0) - 2, seed_wheat: 5 });
-    for (const x of [6, 7]) s = run(s, { type: 'plant', x, y: 17, crop: 'wheat' });
-    s = run(s, { type: 'harvest', x: 6, y: 17, area: true }, T + 5 * MIN);
-    expect(stored(s.inventory)).toBe(storeRoom(0)); expect(s.plots['7,17'].crop).toBe('wheat');
-    expect(() => run(s, { type: 'harvest', x: 7, y: 17 }, T + 5 * MIN)).toThrow('voll'); expect(() => run(s, { type: 'buyFeed', qty: 1 })).toThrow('voll');
-    const up = run(s, { type: 'upgradeStore' }); expect(s.player.coins - up.player.coins).toBe(storePrice(0));
-    expect(run(up, { type: 'harvest', x: 7, y: 17 }, T + 5 * MIN).inventory.wheat).toBe(storeRoom(0) + 2);
-    // Ein alter Spielstand über der Grenze darf weiter verkaufen
-    expect(run(fresh(6, { wheat: 400 }), { type: 'sell', item: 'wheat', qty: 10 }).inventory.wheat).toBe(390);
+  it('ein voller Rucksack nimmt nichts Neues auf, verliert aber nichts', () => {
+    const bag = Object.fromEntries(ITEM_IDS.filter((i) => i !== 'wheat' && i !== 'feed').slice(0, 12).map((i) => [i, 1])); let s: FarmState = { ...fresh(6), inventory: bag }; s = { ...s, plots: { ...s.plots, '6,17': { ...s.plots['6,17'], crop: 'wheat', progress: 4, at: T } } };
+    expect(stored(s.inventory)).toBe(12); expect(() => run(s, { type: 'harvest', x: 6, y: 17 })).toThrow('voll'); expect(() => run(s, { type: 'buyFeed', qty: 1 })).toThrow('voll');
+    const up = run(s, { type: 'upgradeStore' }); expect(s.player.coins - up.player.coins).toBe(BAG_PRICES[0]); expect(run(up, { type: 'harvest', x: 6, y: 17 }).inventory.wheat).toBe(CROPS.wheat.yield);
   });
   it('Verarbeiten lohnt sich, Kaufen und Weiterverkaufen nicht', () => {
     for (const r of RECIPE_IDS) {

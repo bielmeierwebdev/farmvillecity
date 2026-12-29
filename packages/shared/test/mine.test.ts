@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, caveCode, caveOf, CHESTS, dayStart, DEFAULT_AVATAR, digDef, isBlocked, isStop, liftStops, mergePatch, MINE_DEPTH, mineObjects, mineOcc, mineStart, NEW_LIFE, NEW_TOOLS, objectDef, wayDown, type Action, type FarmState, type MineLife } from '../src/index';
 
 const now = dayStart(50) + 1000;
-const base = (o: { level?: number; pick?: number; mine?: Partial<MineLife>; store?: number } = {}): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: 0, store: o.store ?? 10, life: { ...NEW_LIFE, tools: { ...NEW_TOOLS, pick: o.pick ?? 1 }, mine: { ...NEW_LIFE.mine, ...o.mine } } }, objects: {}, plots: {}, inventory: {}, animals: {}, jobs: {}, bonds: {} as never, furniture: {} });
+const base = (o: { level?: number; pick?: number; mine?: Partial<MineLife>; store?: number } = {}): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: 0, store: o.store ?? 2, life: { ...NEW_LIFE, tools: { ...NEW_TOOLS, pick: o.pick ?? 1 }, mine: { ...NEW_LIFE.mine, ...o.mine } } }, objects: {}, plots: {}, inventory: {}, animals: {}, jobs: {}, bonds: {} as never, furniture: {} });
 const run = (s: FarmState, a: Action, t = now) => mergePatch(s, applyAction(s, a, t, () => 'x'));
 
 describe('Alter Stollen', () => {

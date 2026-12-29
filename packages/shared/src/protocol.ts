@@ -15,6 +15,7 @@ import type { GroupAction, GroupCard, GroupHome, GroupInput } from './groups';
 import type { Job } from './works';
 import type { Area } from './map';
 import type { BoatView } from './boat';
+import type { DayReport } from './day';
 import type { Played } from './plays';
 import type { HouseView } from './social';
 
@@ -27,7 +28,8 @@ export const PhotoSchema = z.string().max(MAX_PHOTO_CHARS).regex(/^data:image\/(
 export const GiveSchema = z.object({ item: z.enum(ITEM_IDS), qty: z.number().int().min(1).max(999) });
 export const StepSchema = z.number().int().min(0).max(9);
 
-export type Reply<T> = { ok: true; data: T; now: number } | { ok: false; error: string; now: number };
+/** Spielzeit der eigenen Farm */ export interface GameClock { now: number; paused: boolean }
+export type Reply<T> = { ok: true; data: T; time?: GameClock } | { ok: false; error: string; time?: GameClock };
 export type Ack<T> = (r: Reply<T>) => void;
 export interface ClientEvents {
   'session:resume': (token: string, ack: Ack<FarmState | null>) => void;
@@ -42,12 +44,13 @@ export interface ClientEvents {
   'account:recover': (input: { email: string; code: string; password: string }, ack: Ack<{ token: string; state: FarmState; code: string }>) => void;
   'account:password': (input: { old: string; password: string }, ack: Ack<null>) => void;
   'account:logout': (ack: Ack<null>) => void;
-  /** Löscht den ganzen Spielstand und beginnt von vorn. Name, Aussehen, Konto, Freunde und Fotos bleiben. `spring`: es ist jetzt der 1. Frühling */ 'farm:restart': (sure: true, ack: Ack<{ spring: boolean }>) => void;
+  /** Löscht den ganzen Spielstand und beginnt von vorn. Name, Aussehen, Konto, Freunde und Fotos bleiben. */ 'farm:restart': (sure: true, ack: Ack<null>) => void;
   'privacy:set': (input: { visits: Visits; sharePos: boolean }, ack: Ack<Me>) => void;
   'world:enter': (to: Goto, ack: Ack<Entered>) => void;
   'world:move': (m: Move) => void;
   'world:mood': (m: { face: Face; ms: number }) => void;
-  /** Im Bett einschlafen oder wieder aufwachen */ 'world:sleep': (on: boolean, ack: Ack<null>) => void;
+  /** Im Bett bis zum Morgen schlafen */ 'world:sleep': (ack: Ack<null>) => void;
+  /** Zeit anhalten, solange ein Fenster offen ist */ 'world:pause': (on: boolean) => void;
   /** Feld auf der besuchten Farm gießen */ 'farm:help': (at: { x: number; y: number }, ack: Ack<Patch>) => void;
   'chat:say': (input: { channel: 'here' | 'all' | 'group'; text: string }, ack: Ack<null>) => void;
   'msg:send': (input: { to: string; text: string }, ack: Ack<Message>) => void;
@@ -83,8 +86,8 @@ export interface ClientEvents {
 export interface FestState { key: string; points: number; /** So viele haben schon gespendet */ people: number; /** davon Punkte aus dem Dorf */ village?: number }
 export interface FriendSpot { id: string; name: string; area: Area; /** wessen Farm, null in gemeinsamen Gebieten */ farm: string | null; x: number; y: number }
 export interface ServerEvents {
-  /** Weltzeit und verschlafene Zeit. `woke`: gerade wurde bis zum Morgen geschlafen */ 'world:clock': (c: { now: number; slept: number; woke: boolean }) => void;
-  /** Wer schläft, sieht, wie viele noch wach sind */ 'world:sleepers': (s: { asleep: number; awake: number }) => void;
+  'world:clock': (c: GameClock) => void;
+  /** Ein neuer Tag beginnt, mit der Abrechnung der Nacht */ 'day:new': (d: { patch: Patch; report: DayReport }) => void;
   'session:replaced': () => void;
   'world:join': (p: Peer) => void;
   'world:leave': (id: string) => void;

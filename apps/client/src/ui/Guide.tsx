@@ -15,7 +15,7 @@ export function GuideBar() {
   const g = useGuide(), t = useNow(1000), tool = useStore((s) => s.tool), born = useStore((s) => s.state!.player.createdAt); if (!g) return null;
   const icon = g.tool ?? (g.id === 'sell' ? 'shop' : 'sun');
   return (
-    <div className="guide panel" role="status"><Icon n={icon} s={48} /><span><b>{g.title}</b><small>{g.text}{g.ready ? ` Noch ${duration(g.ready - t)} bis zur Ernte.` : ''}</small></span>
+    <div className="guide panel" role="status"><Icon n={icon} s={48} /><span><b>{g.title}</b><small>{g.text}{g.ready ? ` Noch ${duration(g.ready - t)}, dann ist Ernte.` : ''}</small></span>
       {g.tool && tool !== g.tool && <Btn color="green" onClick={() => setTool(g.tool!)}>Nehmen</Btn>}
       {g.id === 'grow' && <Btn color="green" onClick={() => emit('travel', { to: 'village' })}>Ins Dorf</Btn>}
       {g.id === 'sell' && <Btn color="green" onClick={() => set({ panel: 'shop', shopTab: 'sell' })}>Verkaufen</Btn>}

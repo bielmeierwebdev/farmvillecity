@@ -10,11 +10,11 @@ import { isHome } from './animals';
 import { footprint, isPath, type FarmObject } from './objects';
 import { findPath, type Pt } from './path';
 import type { AnimName } from './pixel';
-import { DAY_MS, dayIndexOf, dayStart, DAYS_PER_SEASON, gameTime, seasonOf, SEASONS, weatherOf, type Season } from './time';
+import { DAY_MS, dayIndexOf, dayStart, DAYS_PER_SEASON, PACE, gameTime, seasonOf, SEASONS, weatherOf, type Season } from './time';
 import { PLACES, type PlaceId } from './village';
 import type { Area } from './map';
 
-export const NPC_IDS = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma'] as const;
+export const NPC_IDS = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma', 'quirin', 'hedda', 'thilda', 'jonte', 'ayla'] as const;
 export type NpcId = (typeof NPC_IDS)[number];
 /** Ort und Tätigkeit. x, y ist die Kachel, von der aus gehandelt wird. */
 interface Spot { x: number; y: number; dir: number; anim: AnimName; text: string; face?: Face; /** genaue Sitzposition */ seat?: Pt; /** tanzt */ dance?: boolean; farm?: 'mailbox' | 'stable' | 'garden' | /** vor der Haustür */ 'home'; /** außerhalb des Dorfs */ area?: SharedArea }
@@ -56,6 +56,31 @@ export const NPCS: Record<NpcId, NpcDef> = {
     look: L({ skin: 2, hair: 'braids', hairColor: 3, eyes: 1, top: 'shirt', topColor: 3, bottom: 'pants', bottomColor: 4, shoes: 'boots', shoesColor: 7, acc: 'scarf', accColor: 7 }),
     love: ['apple', 'honey', 'apple_pie'], like: ['carrot', 'feed', 'cherry', 'plum', 'goat_cheese'], dislike: ['smoked_fish'], birthday: { season: 'summer', day: 9 },
   },
+  quirin: {
+    name: 'Quirin', job: 'Professor', home: 'lab', about: 'Erfindet Dinge, die es zum Glück nur einmal gibt. Hat eine Augenbraue und sehr viele Ideen.',
+    look: L({ skin: 0, hair: 'messy', hairColor: 5, eyes: 3, face: 'laugh', top: 'shirt', topColor: 8, bottom: 'pants', bottomColor: 6, shoes: 'boots', shoesColor: 1, acc: 'glasses', accColor: 4 }),
+    love: ['chili', 'ore', 'mushroom_pie'], like: ['radish', 'potato', 'stone', 'honey', 'egg'], dislike: ['poppy', 'sunflower'], birthday: { season: 'winter', day: 4 },
+  },
+  hedda: {
+    name: 'Hedda', job: 'Zimmerin', home: 'workshop', about: 'Misst zweimal, sägt einmal und redet nur, wenn es etwas zu sagen gibt.',
+    look: L({ skin: 1, hair: 'pony', hairColor: 4, eyes: 2, face: 'neutral', top: 'overall', topColor: 3, bottom: 'pants', bottomColor: 9, shoes: 'boots', shoesColor: 9, hat: 'beanie', hatColor: 1 }),
+    love: ['plum_cake', 'pumpkin', 'honey'], like: ['wood', 'apple', 'bread', 'corn', 'acorn'], dislike: ['shell'], birthday: { season: 'autumn', day: 19 },
+  },
+  thilda: {
+    name: 'Thilda', job: 'Wirtin', home: 'inn', about: 'Führt den Goldenen Schöpflöffel. Wer hungrig hineingeht, kommt satt und mit drei Geschichten heraus.',
+    look: L({ skin: 5, hair: 'curly', hairColor: 0, eyes: 0, face: 'laugh', top: 'shirt', topColor: 0, bottom: 'longskirt', bottomColor: 4, shoes: 'sneaker', shoesColor: 9, acc: 'apron', accColor: 2 }),
+    love: ['grapes', 'goat_cheese', 'pumpkin'], like: ['onion', 'cauliflower', 'potato', 'fish_soup', 'mushroom'], dislike: ['flour'], birthday: { season: 'autumn', day: 26 },
+  },
+  jonte: {
+    name: 'Jonte', job: 'Musiker', home: 'beach_hut', about: 'Spielt lieber für Möwen als für Menschen. Wird beim Reden rot und beim Musizieren groß.',
+    look: L({ skin: 3, hair: 'bob', hairColor: 0, eyes: 1, top: 'sweater', topColor: 5, bottom: 'pants', bottomColor: 8, shoes: 'sneaker', shoesColor: 8, acc: 'scarf', accColor: 2 }),
+    love: ['blueberry', 'shell', 'berry_jam'], like: ['berry', 'poppy', 'tulip', 'bread', 'cherry'], dislike: ['stone', 'ore'], birthday: { season: 'summer', day: 3 },
+  },
+  ayla: {
+    name: 'Ayla', job: 'Gärtnerin', home: 'nursery', about: 'Kennt jede Pflanze im Tal beim Vornamen. Redet auch mit denen, die keinen haben.',
+    look: L({ skin: 4, hair: 'long', hairColor: 1, eyes: 2, face: 'smile', top: 'tee', topColor: 7, bottom: 'pants', bottomColor: 3, shoes: 'boots', shoesColor: 3, hat: 'straw', hatColor: 7 }),
+    love: ['tulip', 'melon', 'beans'], like: ['beet', 'acorn', 'pinecone', 'sunflower', 'eggplant', 'honey'], dislike: ['wood'], birthday: { season: 'spring', day: 5 },
+  },
 };
 export const isNpc = (s: string): s is NpcId => (NPC_IDS as readonly string[]).includes(s);
 
@@ -74,7 +99,7 @@ const sit = (bench: 'west' | 'east' | 'side', seat: 0 | 1, text: string) => {
 
 /** Tagesablauf eines verheirateten Bewohners: morgens und abends auf der gemeinsamen Farm, dazwischen bei der Arbeit. */
 function shared(l: Stop[], id: NpcId, wet: boolean): Stop[] {
-  const HOME: Record<NpcId, [AnimName, string]> = { martha: ['water', 'gießt eure Kräuter'], ben: ['idle', 'schaut in den Abendhimmel über eurem Hof'], clara: ['use', 'schreibt eine sehr kurze Liste'], oskar: ['hammer', 'repariert etwas auf eurem Hof'], finn: ['wave', 'winkt den Wolken nach'], emma: ['harvest', 'sammelt Kräuter neben eurem Haus'] };
+  const HOME: Record<NpcId, [AnimName, string]> = { martha: ['water', 'gießt eure Kräuter'], ben: ['idle', 'schaut in den Abendhimmel über eurem Hof'], clara: ['use', 'schreibt eine sehr kurze Liste'], oskar: ['hammer', 'repariert etwas auf eurem Hof'], finn: ['wave', 'winkt den Wolken nach'], emma: ['harvest', 'sammelt Kräuter neben eurem Haus'], quirin: ['use', 'baut euch eine Maschine zum Fensterputzen'], hedda: ['hammer', 'macht euer Haus noch ein bisschen gerader'], thilda: ['wave', 'ruft zum Essen'], jonte: ['idle', 'summt vor eurer Haustür'], ayla: ['water', 'gießt euren ganzen Hof'] };
   const inn = (h: number, inside: string): Stop => ({ h, inside, spots: [s(0, 0, 1, 'idle', inside, { farm: 'home' })] }), out = (h: number, anim: AnimName, text: string): Stop => ({ h, spots: [s(0, 0, 1, anim, text, { farm: 'garden', face: 'smile' })] });
   const work = l.filter((e) => e.h <= 9).at(-1)!, [anim, text] = HOME[id];
   return [inn(0, 'kuschelt sich zu Hause ins Kissen'), ...(wet ? [] : [out(6.5, 'idle', 'genießt den Morgen auf eurem Hof')]), { ...work, h: 9 }, ...l.filter((e) => e.h > 9 && e.h < 16.5), ...(wet ? [] : [out(17, anim, text)]), inn(wet ? 17 : 20.5, 'macht es sich bei euch zu Hause gemütlich')];
@@ -82,9 +107,9 @@ function shared(l: Stop[], id: NpcId, wet: boolean): Stop[] {
 function plan(id: NpcId, day: number, mate = false): Stop[] {
   const wet = ['rain', 'snow'].includes(weatherOf(day)), winter = seasonOf(day) === 'winter', P = PLACES;
   /** Reihum schaut nachmittags jemand auf der Farm vorbei. */
-  const guest = ({ 1: 'martha', 2: 'ben', 3: 'oskar', 4: 'clara' } as Record<number, NpcId>)[((day % 5) + 5) % 5] === id && !wet;
+  const guest = ({ 1: 'martha', 2: 'ben', 3: 'oskar', 4: 'clara', 5: 'quirin', 6: 'hedda', 7: 'jonte', 8: 'ayla' } as Record<number, NpcId>)[((day % 9) + 9) % 9] === id && !wet;
   const visit = (h: number, anim: AnimName, text: string): Stop => ({ h, spots: [s(0, 0, 1, anim, text, { farm: 'garden', face: 'smile' })] });
-  const home = (h: number, inside: string): Stop => ({ h, inside, spots: [s(P[NPCS[id].home].door.x, P[NPCS[id].home].door.y, 2, 'idle', inside)] });
+  const home = (h: number, inside: string): Stop => ({ h, inside, spots: [s(P[NPCS[id].home].door.x, P[NPCS[id].home].door.y, 2, 'idle', inside, P[NPCS[id].home].area === 'village' ? {} : { area: P[NPCS[id].home].area })] });
   let l: Stop[];
   switch (id) {
     case 'martha': l = [
@@ -120,6 +145,27 @@ function plan(id: NpcId, day: number, mate = false): Stop[] {
         { h: 17, spots: clinic }, ...(wet ? [] : [{ h: 18.5, spots: [s(17, 25, 0, 'idle', 'zählt Enten')] }]), home(20.5, 'schreibt Patientenakten'), home(22.5, 'schläft'),
       ]; break;
     }
+    case 'quirin': {
+      const q = { area: 'quarry' as const }, lab = [s(15, 25, 0, 'use', 'schraubt an einer Antenne', q), s(16, 25, 1, 'idle', 'rechnet in der Luft', q), s(13, 25, 2, 'hammer', 'klopft auf etwas, das zurückklopft', q)];
+      l = [home(0, 'schläft mit der Brille auf der Nase'), home(7.5, 'kocht Tee mit Chili'), { h: 9, spots: lab }, { h: 12, spots: [s(12, 20, 1, 'harvest', 'sammelt glitzernde Steine', q)] }, ...(guest ? [visit(13, 'use', 'misst deinen Hof aus'), { h: 16, spots: [s(24, 10, 2, 'idle', 'erklärt Emma den Regen')] }] : [{ h: 13.5, spots: lab }]),
+        { h: 18, spots: [s(12, 28, 4, 'idle', 'löffelt vor dem Wirtshaus Suppe')] }, ...(wet ? [home(20, 'streitet mit einer Maschine')] : [{ h: 20, spots: [s(15, 6, 2, 'idle', 'zählt Sterne', { area: 'lake' })] }]), home(22.5, 'schreibt Formeln an die Wand')]; break;
+    }
+    case 'hedda': {
+      const f = { area: 'forest' as const }, yard = [s(23, 16, 0, 'hammer', 'nagelt einen Dachstuhl zusammen', f), s(25, 16, 2, 'use', 'misst zweimal nach', f)];
+      l = [home(0, 'schläft'), { h: 7, spots: yard }, { h: 11.5, spots: [s(16, 21, 6, 'idle', 'isst Brot am Feuerplatz', f)] }, { h: 12.5, spots: yard }, ...(guest ? [visit(13.25, 'use', 'klopft deine Balken ab')] : [{ h: 14, spots: [s(20, 20, 1, 'harvest', 'sammelt Eicheln', f)] }]), { h: 16, spots: yard }, { h: 18.5, spots: [s(8, 28, 1, 'idle', 'trinkt Saft vor dem Wirtshaus')] }, home(21.5, 'schnitzt am Küchentisch'), home(23, 'schläft')]; break;
+    }
+    case 'thilda': {
+      const serve = [s(11, 28, 1, 'use', 'schöpft Suppe aus'), s(9, 28, 1, 'harvest', 'wischt die Tische ab')];
+      l = [home(0, 'schläft'), home(7, 'schält Kartoffeln'), { h: 8.5, spots: [s(11, 28, 2, 'use', 'schreibt die Tageskarte')] }, { h: 9.5, spots: [s(10, 10, 6, 'idle', 'holt zwanzig Brote bei Martha')] }, { h: 11, spots: serve }, { h: 14.5, spots: wet ? serve : [s(17, 25, 0, 'idle', 'macht Pause am See')] }, { h: 16, spots: serve }, home(22.5, 'zählt Teller'), home(23.5, 'schläft')]; break;
+    }
+    case 'jonte': {
+      const b = { area: 'beach' as const }, porch = [s(18, 7, 1, 'idle', 'spielt für sieben Möwen', b), s(19, 7, 2, 'use', 'stimmt sein Instrument', b)];
+      l = [home(0, 'schläft'), { h: 8, spots: wet ? [s(19, 7, 1, 'idle', 'hört dem Regen zu', b)] : porch }, { h: 11.5, spots: [s(11, 13, 1, 'harvest', 'sucht Muscheln mit gutem Klang', b)] }, ...(guest ? [visit(13, 'idle', 'summt deinen Tieren etwas vor')] : [{ h: 13.5, spots: [s(12, 20, 0, 'idle', 'lauscht dem Meer', b)] }]), { h: 16, spots: porch }, ...(wet ? [] : [{ h: 18, spots: [s(13, 26, 5, 'idle', 'spielt ganz leise neben dem Wirtshaus')] }]), home(wet ? 18 : 21.5, 'schreibt Noten'), home(23, 'schläft')]; break;
+    }
+    case 'ayla': {
+      const r = { area: 'orchard' as const }, beds = winter ? [s(11, 23, 1, 'harvest', 'deckt ihre Beete mit Reisig zu', r)] : [s(11, 23, 1, 'water', 'gießt ihre Töpfe', r), s(9, 23, 2, 'harvest', 'spricht mit einem Löwenzahn', r)];
+      l = [home(0, 'schläft'), { h: 6.5, spots: beds }, { h: 11, spots: [s(13, 14, 2, 'idle', 'riecht an der Erde', r)] }, { h: 12.5, spots: [s(15, 11, 2, 'use', 'bringt Blumen ins Rathaus')] }, ...(guest ? [visit(14, 'harvest', 'plaudert mit deinem Gemüse')] : []), { h: 15.5, spots: beds }, { h: 18.5, spots: wet ? beds.slice(0, 1) : [s(7, 28, 1, 'idle', 'knabbert Radieschen vor dem Wirtshaus')] }, home(21, 'topft in der Küche um'), home(23, 'schläft')]; break;
+    }
     case 'finn': {
       const sort = [s(5, 16, 2, 'use', 'sortiert Briefe'), s(7, 17, 1, 'use', 'stempelt Pakete')];
       const farm = (text: string) => [s(0, 0, 1, 'use', text, { farm: 'mailbox' as const })];
@@ -141,7 +187,7 @@ function plan(id: NpcId, day: number, mate = false): Stop[] {
   return l;
 }
 export interface Leg { /** Aufbruch, ms seit Tagesbeginn */ t: number; spot: Spot; area: Area; inside?: string }
-const CYCLE = 38_000, legCache = new Map<string, Leg[]>();
+const CYCLE = 90_000, legCache = new Map<string, Leg[]>();
 /** Tagesablauf als Liste von Aufbrüchen. Für alle Spieler gleich, ganz ohne laufende Simulation. */
 export function legsOf(id: NpcId, day: number, mate = false): Leg[] {
   const k = `${id}:${day}${mate ? ':m' : ''}`;
@@ -151,7 +197,7 @@ export function legsOf(id: NpcId, day: number, mate = false): Leg[] {
   const stops = plan(id, day, mate);
   stops.forEach((p, i) => {
     const t0 = p.h * HOUR, t1 = (stops[i + 1]?.h ?? 24) * HOUR;
-    for (let t = t0, n = 0; t === t0 || (p.spots.length > 1 && t < t1 - 30_000); t += CYCLE, n++) { const spot = p.spots[n % p.spots.length]; r!.push({ t, spot, area: spot.farm ? 'farm' : (spot.area ?? 'village'), inside: p.inside }); }
+    for (let t = t0, n = 0; t === t0 || (p.spots.length > 1 && t < t1 - 70_000); t += CYCLE, n++) { const spot = p.spots[n % p.spots.length]; r!.push({ t, spot, area: spot.farm ? 'farm' : (spot.area ?? 'village'), inside: p.inside }); }
   });
   if (legCache.size > 60) legCache.clear();
   legCache.set(k, r);
@@ -209,7 +255,9 @@ export function npcAt(id: NpcId, now: number, farm: Record<string, FarmObject>, 
   const way = (area: Area, p: Pt, q: Pt) => walk.push({ area, pts: area === 'farm' ? g.route(p, q) : areaRoute(area as SharedArea)(p, q) });
   const chain = areaPath(prev.area, leg.area); let at = a;
   chain.forEach((area, n) => { const next = chain[n + 1]; if (!next) { way(area, at, b); return; } way(area, at, gate(exitTo(area, next)!).edge); at = gate(exitTo(next, area)!).edge; });
-  let left = ((t - leg.t) / 1000) * NPC_SPEED;
+  // Gemütlich, aber wer weit muss, beeilt sich: Nach der halben Zeit ist man da
+  const len = walk.reduce((n, { pts }) => pts.reduce((m, p, k) => m + (k ? Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0), n), 0), dur = ((legs[i + 1]?.t ?? DAY_MS) - leg.t) / 1000;
+  let left = ((t - leg.t) / 1000) * Math.max(NPC_SPEED / PACE, Math.min(NPC_SPEED, Math.max(len / dur / 0.5, len / 55)), len / dur / 0.95);
   for (const { area, pts } of walk) for (let n = 1; n < pts.length; n++) {
     const p = pts[n - 1], q = pts[n], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy);
     if (!l) continue;

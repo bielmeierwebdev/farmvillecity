@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { farmYear, itemName, lettersFor, unopened, type Letter, areaName, PUBLIC_AREAS, TROPHIES, trophyTier, favorOf, gameTime, MAX_TEXT, met, NPC_IDS, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts, realTime } from '@fl/shared';
+import { farmYear, itemName, lettersFor, unopened, type Letter, areaName, PUBLIC_AREAS, TROPHIES, trophyTier, gameTime, MAX_TEXT, NPCS, REASONS, SEASON_NAMES, type Friend, type Person, type Profile, type SocialAction, type Whereabouts } from '@fl/shared';
 import { emit } from '../bus';
 import { sfx } from '../game/sfx';
 import { act as play, ask, done, groupAct, openThread, write } from '../net/session';
@@ -12,7 +12,7 @@ import { Crest } from './Group';
 const PLACE = { home: 'Auf der eigenen Farm', visit: 'Zu Besuch auf einer Farm', ...Object.fromEntries(([...PUBLIC_AREAS, 'sea'] as const).map((a) => [a, `Unterwegs: ${areaName(a)}`])) } as Record<Whereabouts, string>;
 export const Mug = ({ p, on }: { p: Person; on?: boolean }) => <i className="mug"><AvatarView avatar={p.avatar} crop="head" />{on && <u className="live" title="Online" />}</i>;
 const act = (type: SocialAction['type'], id: string) => done('social:act', { type, id });
-const status = (f: Friend, t: number) => (f.online ? (f.place ? PLACE[f.place] : 'Online') : `Zuletzt da ${ago(realTime(t) - f.seenAt)}`);
+const status = (f: Friend, t: number) => (f.online ? (f.place ? PLACE[f.place] : 'Online') : `Zuletzt da ${ago(Date.now() - f.seenAt)}`);
 
 /** Freunde, Anfragen und Suche in der Kontakte-App. */
 export function Friends() {
@@ -53,7 +53,7 @@ export function PlayerCard({ id }: { id: string }) {
         {p.canInvite && r !== 'self' && <Btn disabled={busy || asked} onClick={async () => { if (await groupAct({ type: 'invite', id })) { setAsked(true); toast(`${p.name} hat deine Einladung bekommen.`, { icon: 'group' }); } }}><Icon n="group" />{asked ? 'Eingeladen' : 'In die Gruppe einladen'}</Btn>}
         {r === 'blocked' && <Btn disabled={busy} onClick={() => void run('unblock')}>Freigeben</Btn>}
       </div>
-      <ul className="lines stats">{([['Pflanzen geerntet', p.stats.harvest], ['Leute im Dorf kennengelernt', p.stats.meet], ['Aufträge erledigt', p.stats.favor], ['Bei Freunden gegossen', p.stats.help]] as const).map(([l, n]) => <li key={l}><b>{l}</b><span>{n}</span></li>)}</ul>
+      <ul className="lines stats">{([['Pflanzen geerntet', p.stats.harvest], ['Leute im Dorf kennengelernt', p.stats.meet], ['Bei Freunden gegossen', p.stats.help]] as const).map(([l, n]) => <li key={l}><b>{l}</b><span>{n}</span></li>)}</ul>
       {p.trophies.length > 0 && <><h3>Erfolge</h3><ul className="cups">{TROPHIES.map((e) => ({ e, n: trophyTier(p.trophies, e.id) })).filter((x) => x.n).sort((a, b) => b.n - a.n).map(({ e, n }) => <li key={e.id} title={e.text}><Icon n={`trophy${n}`} alt={['Bronze', 'Silber', 'Gold'][n - 1]} />{e.name}</li>)}</ul></>}
       <h3>Farmbewertung</h3><RatingBox r={p.rating} />
       {p.photos.length > 0 && <><h3>Fotos</h3><div className="thumbs three">{p.photos.map((f) => <figure key={f.id} className="polaroid"><img src={f.data} alt={`Foto von ${p.name}`} /></figure>)}</div></>}
@@ -68,17 +68,15 @@ export function PlayerCard({ id }: { id: string }) {
 }
 /** Nachrichten-App: Freunde und Bewohner, die etwas von einem möchten. */
 export function Messages() {
-  const s = useStore((e) => e.social), st = useStore((e) => e.state!), thread = useStore((e) => e.thread), t = useNow(10_000);
+  const s = useStore((e) => e.social), thread = useStore((e) => e.thread);
   if (!s) return <p>Deine Nachrichten werden geladen …</p>;
   const f = s.friends.find((e) => e.id === thread);
   if (f) return <Thread f={f} />;
   const list = [...s.friends].sort((a, b) => b.lastAt - a.lastAt);
-  const npcs = NPC_IDS.flatMap((id) => { const v = met(st.bonds[id]) ? favorOf(id, st.bonds[id], st.inventory) : null; return v && (v.state === 'offer' || v.state === 'ready') ? [{ id, ready: v.state === 'ready', title: v.def.title }] : []; });
   return (
     <>
       <Post />
-      {list.length > 0 && <h3>Mitspieler</h3>}{list.length ? <ul className="people">{list.map((e) => <li key={e.id}><button type="button" onClick={() => { sfx('click'); void openThread(e.id); }}><Mug p={e} on={e.online} /><span><b>{e.name}</b><small>{e.lastAt ? ago(realTime(t) - e.lastAt) : 'Noch nichts geschrieben'}</small></span>{e.unread > 0 && <i className="badge">{e.unread}</i>}</button></li>)}</ul> : null}
-      {npcs.length > 0 && <><h3>Das Dorf braucht dich</h3><ul className="people">{npcs.map((n) => <li key={n.id}><button type="button" onClick={() => { set({ phone: null }); emit('visit', n.id); }}><i className="mug"><AvatarView avatar={NPCS[n.id].look} crop="head" /></i><span><b>{NPCS[n.id].name}</b><small>{n.ready ? `„${n.title}“: Du hast alles beisammen. Kommst du vorbei?` : `„${n.title}“: Kannst du mir helfen?`}</small></span></button></li>)}</ul></>}
+      {list.length > 0 && <h3>Mitspieler</h3>}{list.length ? <ul className="people">{list.map((e) => <li key={e.id}><button type="button" onClick={() => { sfx('click'); void openThread(e.id); }}><Mug p={e} on={e.online} /><span><b>{e.name}</b><small>{e.lastAt ? ago(Date.now() - e.lastAt) : 'Noch nichts geschrieben'}</small></span>{e.unread > 0 && <i className="badge">{e.unread}</i>}</button></li>)}</ul> : null}
     </>
   );
 }

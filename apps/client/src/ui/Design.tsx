@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { coatsOf, fenceRun, paintName, PAINTS, type FarmObject, type Paintwork, boxKey, canStow, isLoose, isWild, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
+import { HANDMADE, itemName, type ItemId, coatsOf, fenceRun, paintName, PAINTS, type FarmObject, type Paintwork, boxKey, canStow, isLoose, isWild, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { design, forget, undo } from '../net/design';
 import { act } from '../net/session';
@@ -62,19 +62,21 @@ export function DecoBar() {
       {turns > 1 && <Btn onClick={() => void design({ move: [{ id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % turns }] })}><Icon n="turn" />Drehen</Btn>}{buyable && <Btn onClick={() => pick(sel.kind, sel.look)}>Mehr davon</Btn>}
       {!fixed && (canStow(st, sel) ? <><Btn onClick={async () => { if (await design({ stow: [sel.id] })) set({ selected: null }); }}><Icon n="chest" />Einlagern</Btn>{!d.marks && d.category !== 'building' && <Btn color="red" onClick={async () => { if (await act({ type: 'remove', id: sel.id })) { forget(sel.id); sfx('coin'); set({ selected: null }); } }}>Verkaufen: {r.n} <Icon n={r.icon} /></Btn>}</> : <small>Zum Einlagern muss es leer sein.</small>)}<Btn onClick={() => set({ selected: null })}>Zurück</Btn></div>;
   }
-  const outside = OBJECT_KINDS.filter((k) => objectDef(k).category !== 'home'), boxed = outside.filter((k) => stock(k) > 0), sum = boxed.reduce((n, k) => n + stock(k), 0), box = cat === 'box', kinds = box ? boxed : outside.filter((k) => group(k) === cat);
+  const outside = OBJECT_KINDS.filter((k) => objectDef(k).category !== 'home'), boxed = outside.filter((k) => stock(k) > 0), sum = boxed.reduce((n, k) => n + stock(k), 0), box = cat === 'box', kinds = box ? boxed : outside.filter((k) => group(k) === cat && !(objectDef(k).made && objectDef(k).category === 'plant'));
+  const wants = (k: ObjectKind) => Object.entries(objectDef(k).needs ?? {}) as [ItemId, number][], lacks = (k: ObjectKind) => wants(k).some(([i, n]) => (inv[i] ?? 0) < n);
   const choose = (k: ObjectKind) => {
-    const d = objectDef(k), no = stock(k) ? null : d.spirit ? `${d.name} ist ein Geschenk von ${d.spirit}.` : d.made ? `${d.name} baut dir Oskar in der Schmiede im Dorf.` : d.fest && fest?.season !== d.fest ? `${d.name} gibt es nur beim ${FESTS[d.fest].name}.` : d.marks ? (p.life.marks < d.marks ? 'Dafür reichen deine Festmarken nicht.' : null) : d.gems ? (p.gems < d.gems ? 'Dafür reichen deine Sonnentaler nicht.' : null) : p.coins < (d.price ?? 0) ? 'Dafür reichen deine Münzen nicht.' : null;
+    const d = objectDef(k), no = stock(k) ? null : d.spirit ? `${d.name} ist ein Geschenk von ${d.spirit}.` : d.made ? HANDMADE[k] ? `${d.name} baust du selbst: im Rucksack unter „Werkeln“.` : `${d.name} baut dir Oskar in der Schmiede im Dorf.` : d.fest && fest?.season !== d.fest ? `${d.name} gibt es nur beim ${FESTS[d.fest].name}.` : d.marks ? (p.life.marks < d.marks ? 'Dafür reichen deine Festmarken nicht.' : null) : d.gems ? (p.gems < d.gems ? 'Dafür reichen deine Sonnentaler nicht.' : null) : p.coins < (d.price ?? 0) ? 'Dafür reichen deine Münzen nicht.' : lacks(k) ? `Hedda braucht dafür ${wants(k).map(([i, n]) => `${n} ${itemName(i)}`).join(' und ')}. Hack Bäume und Steine, dann geht es los.` : null;
     if (no) toast(no, { bad: true }); else pick(k);
   };
   return (
     <div className="tray panel catalog design">
       <div className="topline"><Btn onClick={() => { sfx('click'); set({ framing: true }); }}><Icon n="frame" />Mehrere auswählen</Btn><Undo /><Btn onClick={() => { sfx('click'); setEmpty(true); }}><Icon n="chest" />Farm leerräumen</Btn><small>Halte etwas auf der Farm fest und zieh es an seinen neuen Platz.</small></div>
       <div className="tabs">{[...CATS, ['box', `Lager${sum ? ` (${sum})` : ''}`] as const].map(([id, l]) => <button key={id} type="button" className={cat === id ? 'on' : ''} aria-expanded={cat === id} title={cat === id ? 'Einklappen' : l} onClick={() => { sfx('click'); setCat(cat === id ? '' : id); }}>{l}</button>)}</div>
+      {cat === 'yard' && <p>Ställe und Werkstätten baut Hedda aus deinem Holz und Stein. Das dauert zwei Nächte.</p>}
       {box && !boxed.length && <p>Hier landet alles, was du auf der Farm einlagerst.</p>}
       {kinds.length > 0 && <div className="goods">{kinds.map((k) => {
-        const d = objectDef(k), n = stock(k), off = !n && !!d.fest && fest?.season !== d.fest, poor = !n && (d.made ? true : d.marks ? p.life.marks < d.marks : d.gems ? p.gems < d.gems : p.coins < (d.price ?? 0)), r = refund(k);
-        return <div key={k} className={`good ${poor || off ? 'poor' : ''}`}><button type="button" title={d.name} onClick={() => choose(k)}><WorldSprite frame={frameFor(k)} size={56} /><span>{d.name}</span><em>{n ? <><Icon n="chest" />{n} da</> : k === 'lawn' ? 'Boden weg' : d.made ? <><Icon n="anvil" />Schmiede</> : <><Icon n={d.marks ? 'marks' : d.gems ? 'gem' : 'coin'} />{d.marks ?? d.gems ?? d.price}</>}</em></button>
+        const d = objectDef(k), n = stock(k), off = !n && !!d.fest && fest?.season !== d.fest, poor = !n && (d.made ? true : d.marks ? p.life.marks < d.marks : d.gems ? p.gems < d.gems : p.coins < (d.price ?? 0) || lacks(k)), r = refund(k);
+        return <div key={k} className={`good ${poor || off ? 'poor' : ''}`}><button type="button" title={d.name} onClick={() => choose(k)}><WorldSprite frame={frameFor(k)} size={56} /><span>{d.name}</span><em>{n ? <><Icon n="chest" />{n} da</> : k === 'lawn' ? 'Boden weg' : d.made ? <><Icon n={HANDMADE[k] ? 'wood' : 'anvil'} />{HANDMADE[k] ? 'Werkeln' : 'Schmiede'}</> : <><Icon n={d.marks ? 'marks' : d.gems ? 'gem' : 'coin'} />{d.marks ?? d.gems ?? d.price}{wants(k).map(([i, q]) => <span key={i} className={(inv[i] ?? 0) < q ? 'lack' : ''}><Icon n={i} alt={itemName(i)} />{q}</span>)}</>}</em></button>
           {box && !d.marks && d.category !== 'building' && <button type="button" className="link" onClick={async () => { if (await act({ type: 'sellStored', kind: k })) sfx('coin'); }}>Verkaufen: {r.n} {r.name}</button>}</div>;
       })}</div>}
     </div>

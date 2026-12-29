@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  CURIO_IDS, GNOME_IDS, SPIRIT_IDS, activeQuests, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_EAST, LAND_PLAN, landOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
+  CURIO_IDS, GNOME_IDS, SPIRIT_IDS, FEST_GOALS, festAt, fieldLimit, FISH, FISH_IDS, gameTime, GIFT_CAP, GIFT_STEP, HOUSE_PLAN, houseLevel, itemName, LAND_EAST, LAND_PLAN, landOf, nextFest, rateFarm, SEASON_NAMES, TIER_NAMES, TIER_REWARD, titlesOf, trophies,
   type FarmState, type Fest, type ItemId, type PlanStep, type Rating, type TrophyView,
 } from '@fl/shared';
 import { emit } from '../bus';
@@ -9,7 +9,6 @@ import { act, claimFest, giveFest, loadFest } from '../net/session';
 import { atHome, set, toast, useStore } from '../store';
 import { Bar, Btn, Icon, useNow, Window, WorldSprite } from './bits';
 import { duration, num } from './format';
-import { QuestRow } from './Hud';
 import { FeastList } from './Feast';
 
 export const Stars = ({ n, of = 5 }: { n: number; of?: number }) => <span className="stars" role="img" aria-label={`${n} von ${of} Sternen`}>{Array.from({ length: of }, (_, i) => <Icon key={i} n={i < n ? 'star' : 'star_empty'} />)}</span>;
@@ -29,7 +28,7 @@ export function TrophyApp() {
             {t.goal !== null ? <Bar v={Math.min(t.value, t.goal)} max={t.goal} color="#f6c945" label={t.def.name} /> : <small className="fine">Titel: {t.def.title}</small>}
             {t.goal !== null && <span className="foot"><Reward {...TIER_REWARD[t.got]} />{t.ready && <Btn color="green" disabled={busy} onClick={async () => { setBusy(true); if (await act({ type: 'trophy', trophy: t.def.id })) { sfx('level'); toast(`${t.def.name}: ${TIER_NAMES[t.got]} erreicht!`, { icon: `trophy${t.got + 1}` }); } setBusy(false); }}>Abholen</Btn>}</span>}</div>
         </li>))}</ul>
-      <h3>Wichtel</h3><p>{Object.keys(s.player.life.gnomes).length} von {GNOME_IDS.length} gefunden. Irgendwo kichert es …</p><Btn onClick={() => set({ phone: 'gnomes' })}><Icon n="gnome" />Wichtelbuch öffnen</Btn>
+      <h3>Elfen</h3><p>{Object.keys(s.player.life.gnomes).length} von {GNOME_IDS.length} wohnen bei dir. Irgendwo kichert es …</p><Btn onClick={() => set({ phone: 'gnomes' })}><Icon n="gnome" />Elfenbuch öffnen</Btn>
       <h3>Wesen des Tals</h3><p>{Object.keys(s.player.life.spirits).length} von {SPIRIT_IDS.length} getroffen. Manche zeigen sich nur nachts, im Nebel oder tief unter der Erde.</p><Btn onClick={() => set({ phone: 'spirits' })}><Icon n="spirit" />Buch der Wesen</Btn>
       <h3>Fundstücke</h3><p>{Object.keys(s.player.life.curios).length} von {CURIO_IDS.length} entdeckt. Klicke unterwegs auf alles, was dir auffällt.</p><Btn onClick={() => set({ phone: 'curios' })}><Icon n="curios" />Sammlung ansehen</Btn>
       <h3>Fischkunde</h3>
@@ -89,14 +88,14 @@ function Goal({ claim }: { claim?: boolean }) {
   );
 }
 export function FestApp() {
-  const t = useNow(1000), fest = festAt(t), next = nextFest(t), p = useStore((s) => s.state!.player), there = useStore((s) => s.area === 'fair'), tasks = activeQuests(p, t).filter((q) => q.kind === 'fest');
+  const t = useNow(1000), fest = festAt(t), next = nextFest(t), p = useStore((s) => s.state!.player), there = useStore((s) => s.area === 'fair');
   useEffect(() => { void loadFest(); }, [fest?.key]);
   return (
     <>
       <div className="poster"><WorldSprite frame={`fest_center.${next.season}`} size={110} /><div><h3>{next.def.name}</h3><small>{span(next)}</small><b>{fest ? `Noch ${duration(fest.end - t)}` : `Beginnt in ${duration(next.start - t)}`}</b></div></div>
       <p>{next.def.text}</p>
       <p className="purseline"><Icon n="marks" /><span>Du hast <b>{num(p.life.marks)}</b> Festmarken. Dafür bekommst du beim Dekorieren unter „Feste“ besonderen Schmuck.</span></p>
-      {fest ? <><h3>Aufgaben</h3><ul>{tasks.map((q) => <QuestRow key={q.def.id} q={q} />)}</ul><h3>Dorfziel</h3><Goal /><p>Während des Festes liegen in allen Gebieten Fundstücke: {fest.def.find}. Jedes bringt eine Festmarke.</p></> : <p className="empty">Auf der Festwiese wird schon aufgebaut. Mit dem Fest kommen neue Aufgaben, Fundstücke und ein gemeinsames Dorfziel.</p>}
+      {fest ? <><h3>Dorfziel</h3><Goal /><p>Während des Festes liegen in allen Gebieten Fundstücke: {fest.def.find}. Jedes bringt eine Festmarke.</p></> : <p className="empty">Auf der Festwiese wird schon aufgebaut.</p>}
       {!there && <Btn color="green" onClick={() => { set({ phone: null }); emit('travel', { to: 'fair' }); }}><Icon n="fest" />Zur Festwiese</Btn>}
       <h3>Stadtfeste</h3><p>An vier Tagen je Jahreszeit kommt das ganze Dorf zusammen. Mitmachen bringt Münzen, Festmarken und Freundschaft.</p><FeastList />
     </>

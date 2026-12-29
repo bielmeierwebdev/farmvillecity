@@ -23,7 +23,7 @@ export function arrivesAt(now: number, how: Shipping): number {
   const g = gameTime(now); return dayStart(dayIndexOf(now) + (g.clock < 5 ? 0 : 1)) + (MAIL_HOUR / 24) * DAY_MS;
 }
 /** Vorräte, die es immer gibt. Teurer als der Hofladen dafür bezahlt. */
-const GOODS_LIST: ItemId[] = ['feed', 'wood', 'stone', 'ore', 'egg', 'milk', 'flour', 'honey', 'apple', 'wool', 'cloth'];
+const GOODS_LIST: ItemId[] = ['feed', 'wood', 'stone', 'ore', 'egg', 'milk', 'flour', 'honey', 'apple', 'wool', 'cloth', 'sapling_cherry', 'sapling_plum', 'sapling_apple'];
 const markup = (i: ItemId) => (i === 'feed' ? FEED_PRICE + 1 : Math.ceil(itemDef(i).sellPrice * 2.2));
 export interface Article { id: string; tab: OrderTab; name: string; price: number; /** So heißt es im Lager */ stock: string; kind?: ObjectKind; crop?: CropId }
 export const ARTICLES: Article[] = [

@@ -1,3 +1,4 @@
+import { FOLK_SEEKS, FOLK_SELLS } from './folk';
 import { hash } from './config';
 import { FEST_GOALS, festAt } from './fests';
 import { itemDef, type ItemId } from './goods';
@@ -13,12 +14,14 @@ import { dayIndexOf, dayStart, seasonOf } from './time';
 const SELLS: Record<NpcId, [ItemId, number][]> = {
   martha: [['flour', 4], ['bread', 2], ['apple_pie', 1]], ben: [['perch', 3], ['carp', 2], ['trout', 2], ['mackerel', 2]], clara: [['jam', 2], ['strawberry', 6], ['tomato', 5]],
   oskar: [['stone', 6], ['wood', 8], ['ore', 2]], finn: [['mushroom', 4], ['berry', 6], ['shell', 4]], emma: [['egg', 4], ['milk', 3], ['wool', 2], ['feed', 12]],
+  ...FOLK_SELLS,
 };
 /** Was jemand sucht und ab welcher Stufe danach gefragt wird. */
 const SEEKS: Record<NpcId, [ItemId, number][]> = {
   martha: [['wheat', 1], ['berry', 1], ['egg', 2], ['strawberry', 3], ['milk', 3], ['corn', 4]], ben: [['carrot', 1], ['potato', 2], ['bread', 3], ['corn', 4], ['goat_cheese', 5]],
   clara: [['carrot', 1], ['strawberry', 3], ['jam', 4], ['tomato', 5], ['sunflower', 6], ['cloth', 6]], oskar: [['wood', 1], ['potato', 2], ['egg', 2], ['bread', 3], ['cheese', 5]],
   finn: [['carrot', 1], ['mushroom', 1], ['strawberry', 3], ['wool', 4], ['jam', 4]], emma: [['wheat', 1], ['carrot', 1], ['milk', 3], ['wool', 4], ['tomato', 5]],
+  ...FOLK_SEEKS,
 };
 const SLEEPS_IN_WINTER: ItemId[] = ['berry', 'mushroom'];
 export const STALL_MARKUP = 1.6, WISH_BONUS = 1.4, WISH_POINTS = 4;
@@ -59,7 +62,7 @@ export const withVillage = (f: FestState, now: number): FestState => { const v =
 export const FEST_TOP = FEST_GOALS[FEST_GOALS.length - 1].points;
 
 /** Mitbringsel, wenn jemand auf der Farm vorbeischaut und man ihn anspricht. */
-export const BRINGS: Partial<Record<NpcId, [ItemId, number]>> = { martha: ['bread', 1], ben: ['perch', 2], clara: ['jam', 1], oskar: ['wood', 4], emma: ['feed', 4] };
+export const BRINGS: Partial<Record<NpcId, [ItemId, number]>> = { martha: ['bread', 1], ben: ['perch', 2], clara: ['jam', 1], oskar: ['wood', 4], emma: ['feed', 4], quirin: ['ore', 1], hedda: ['wood', 6], jonte: ['shell', 2], ayla: ['radish', 2] };
 /** Wer ist gerade zu Besuch auf der Farm? Finn bringt nur die Post und zählt nicht. */
 export const guestsAt = (now: number, farm: Record<string, FarmObject>, mate: NpcId | null = null): NpcId[] => NPC_IDS.filter((n) => { if (!BRINGS[n] || n === mate) return false; const p = npcAt(n, now, farm); return p.area === 'farm' && !p.moving; });
 export const nextWares = (now: number) => dayStart(dayIndexOf(now) + 1);

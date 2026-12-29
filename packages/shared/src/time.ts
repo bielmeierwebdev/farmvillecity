@@ -45,19 +45,25 @@ function skyOf(dayIndex: number): Weather {
     case 'winter': return r < 0.45 ? 'snow' : r < 0.75 ? 'cloud' : 'sun';
   }
 }
-/** Schlafenszeit: ab 21 Uhr bis zum Aufwachen um 6. */
-export const BEDTIME = 21, WAKE = 6;
-export const isBedtime = (now: number) => { const { clock } = gameTime(now); return clock >= BEDTIME || clock < WAKE; };
+/** Aufgestanden wird um 6. */
+export const WAKE = 6;
 /** Zeitpunkt des nächsten Aufwachens. */
 export const nextMorning = (now: number) => { const { dayIndex, clock } = gameTime(now); return dayStart(dayIndex + (clock < WAKE ? 0 : 1)) + (WAKE / 24) * DAY_MS; };
 
-/** So viel Zeit hat die Welt schon verschlafen. Um diesen Betrag geht die Weltzeit vor. Echte Tage und Wochen rechnen ihn wieder heraus. */
-let slept = 0;
-export const setSlept = (ms: number) => { slept = ms; };
-/** Echte Zeit zu einem Zeitpunkt der Weltzeit. */
-export const realTime = (now: number) => now - slept;
-/** Echter Kalendertag (UTC), Takt der Tagesaufgaben. */
-export const realDay = (now: number) => Math.floor(realTime(now) / 86_400_000);
-/** Echte Kalenderwoche (UTC, ab Montag), Takt der Wochenaufgaben. */
-export const realWeek = (now: number) => Math.floor((realDay(now) + 3) / 7);
-export const weekEnd = (now: number) => ((realWeek(now) + 1) * 7 - 3) * 86_400_000 + slept;
+/** Um so viel schneller als die echte Uhr läuft die Zeit im Spiel: zehn Spielminuten dauern gut sieben Sekunden. Sie läuft nur, während man spielt. */
+export const PACE = 2.8;
+/** Sechs Uhr früh am Spieltag `dayIndex` */
+export const morningOf = (dayIndex: number) => dayStart(dayIndex) + (WAKE / 24) * DAY_MS;
+/** Neue Farmen beginnen am 1. Frühling im ersten Jahr, frühmorgens. */
+export const FIRST_MORNING = morningOf(0);
+/** Um zwei Uhr nachts fallen einem die Augen zu. */
+export const FAINT_HOUR = 2;
+export const tooLate = (now: number) => { const { clock } = gameTime(now); return clock >= FAINT_HOUR && clock < WAKE; };
+/** Die echte Uhr, für alles, was mit anderen Menschen zu tun hat. Der Server stellt sie beim Start. */
+let real: () => number = () => Date.now();
+export const setRealClock = (f: () => number) => { real = f; };
+export const realNow = () => real();
+/** Echter Kalendertag und echte Kalenderwoche (UTC, ab Montag), Takt der Gruppenziele. Sie rechnen mit der echten Uhr. */
+export const realDay = (real: number) => Math.floor(real / 86_400_000);
+export const realWeek = (real: number) => Math.floor((realDay(real) + 3) / 7);
+export const weekEnd = (real: number) => ((realWeek(real) + 1) * 7 - 3) * 86_400_000;

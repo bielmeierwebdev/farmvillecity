@@ -7,7 +7,7 @@ const DAY = 3, T = dayStart(DAY), H = DAY_MS / 24, at = (h: number, d = DAY) => 
 const objects = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
 const knows = (points: number): Bond => ({ ...NO_BOND, points, memories: { 'met:first': { kind: 'met', ref: 'first', value: '', count: 1, at: T } } });
 function state(points = 0): FarmState {
-  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 9000, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, store: 3, life: NEW_LIFE, createdAt: T }, plots: {}, objects, inventory: { sunflower: 14, ore: 20 }, furniture: {}, bonds: Object.fromEntries(NPC_IDS.map((n) => [n, knows(points)])), animals: {}, jobs: {} };
+  return { player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 9000, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, store: 2, life: NEW_LIFE, createdAt: T }, plots: {}, objects, inventory: { sunflower: 14, ore: 20 }, furniture: {}, bonds: Object.fromEntries(NPC_IDS.map((n) => [n, knows(points)])), animals: {}, jobs: {} };
 }
 let ids = 0; const run = (s: FarmState, a: Action, now: number) => mergePatch(s, applyAction(s, a, now, () => `n${ids++}`));
 /** Uhrzeit, zu der jemand ansprechbar ist */
@@ -90,7 +90,7 @@ describe('Zusammen wohnen', () => {
     s = wed('emma'); expect(applyAction(s, { type: 'talk', npc: 'emma' }, t, () => 'x').helped).toBe('emma');
   });
   it('begrüßt dich als dein Mensch, und das Dorf redet darüber', () => {
-    const s = wed('clara'), say = (n: NpcId, d: number, p = s.player) => greeting({ id: n, bond: { ...s.bonds[n]!, talkDay: -1 }, name: 'Test', now: at(12, d), player: p }, () => '')[0].text;
+    const s = wed('clara'), say = (n: NpcId, d: number, p = s.player) => greeting({ id: n, bond: { ...s.bonds[n]!, talkDay: -1 }, name: 'Test', now: at(12, d), player: p })[0].text;
     expect([...Array(12)].some((_, i) => LOVE.clara.married.some((l) => l.text === say('clara', DAY + i)))).toBe(true);
     const news = { ...s.player, life: { ...s.player.life, love: { ...s.player.life.love!, since: DAY } } }; expect(say('ben', DAY, news)).toContain(NPCS.clara.name);
   });

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FARM_W, applyAction, BASE_PLOTS, canStow, dayStart, DEFAULT_AVATAR, extraOf, footprint, isWild, key, LAND_PLAN, mergePatch, NEW_LIFE, NEW_TOOLS, NO_DESIGN, objectDef, occupancy, overgrow, pickArea, reachCells, sizeOf, starterFarm, STORY_QUESTS, stored, terrainAt, TOOL_IDS, TOOL_MAX, TOOL_PLAN, TOOLS, WET_MS, wildDef, type Action, type FarmState, type ToolId, type WildKind } from '../src/index';
+import { FARM_W, applyAction, BASE_PLOTS, canStow, dayStart, DEFAULT_AVATAR, extraOf, footprint, isWild, key, LAND_PLAN, mergePatch, NEW_LIFE, NEW_TOOLS, NO_DESIGN, objectDef, occupancy, overgrow, pickArea, reachCells, sizeOf, starterFarm, stored, terrainAt, TOOL_IDS, TOOL_MAX, TOOL_PLAN, TOOLS, wetTill, ITEM_IDS, wildDef, type Action, type FarmState, type ToolId, type WildKind } from '../src/index';
 
 const now = dayStart(3); let n = 0; const nid = () => `n${n++}`;
 const base = (level = 8): FarmState => {
   const f = starterFarm(now), objects = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 90000, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 10, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 90, stone: 90, ore: 30 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 90000, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 2, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 90, stone: 90, ore: 30 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 };
 const farm = (level?: number) => { const s = base(level); return mergePatch(s, overgrow(s, nid)!); };
 const run = (s: FarmState, a: Action, t = now) => mergePatch(s, applyAction(s, a, t, nid));
@@ -30,13 +30,13 @@ describe('Verwilderte Ecken', () => {
   });
   it('Freiräumen bringt Material und zählt mit', () => {
     const s = farm(); let c = s; for (const o of wilds(s).filter((e) => wildDef(e.kind as WildKind).tier === 1)) c = run(c, { type: 'cut', id: o.id });
-    expect(c.inventory.wood).toBeGreaterThan(s.inventory.wood); expect(c.inventory.stone).toBeGreaterThan(s.inventory.stone); expect(c.inventory.feed).toBeGreaterThan(5); expect(c.player.stats.clear).toBeGreaterThanOrEqual(STORY_QUESTS.find((q) => q.id === 's_clear')!.goal);
+    expect(c.inventory.wood).toBeGreaterThan(s.inventory.wood); expect(c.inventory.stone).toBeGreaterThan(s.inventory.stone); expect(c.inventory.feed).toBeGreaterThan(5); expect(c.player.stats.clear).toBeGreaterThan(12);
     expect(() => run(c, { type: 'cut', id: wilds(s).find((e) => e.kind === 'weeds')!.id })).toThrow('schon weggeräumt'); expect(() => run(s, { type: 'cut', id: Object.values(s.objects).find((o) => o.kind === 'house')!.id })).toThrow('schon weggeräumt');
   });
   it('große Brocken brauchen Kupfer, ein volles Lager hält auf', () => {
     const s = lay(lay(base(), 'trunk', 24, 4), 'crag', 24, 26); expect(() => run(s, { type: 'cut', id: 'trunk24,4' })).toThrow('Axt aus Kupfer'); expect(() => run(s, { type: 'cut', id: 'crag24,26' })).toThrow('Spitzhacke aus Kupfer');
     const t = tools(s, { axe: 2, pick: 2 }); expect(run(t, { type: 'cut', id: 'trunk24,4' }).inventory.wood).toBeGreaterThanOrEqual(97); expect(run(t, { type: 'cut', id: 'crag24,26' }).inventory.ore).toBeGreaterThan(30);
-    const full = { ...t, inventory: { wheat: 99999 } }; expect(() => run(full, { type: 'cut', id: 'trunk24,4' })).toThrow('Lager ist voll');
+    const full = { ...t, inventory: Object.fromEntries(ITEM_IDS.filter((i) => i !== 'wood').map((i) => [i, 1])) }; expect(() => run(full, { type: 'cut', id: 'trunk24,4' })).toThrow('Rucksack ist voll');
   });
   it('lässt sich nicht verschieben, einlagern, kaufen oder überbauen', () => {
     const s = lay(base(), 'weeds', 24, 5), id = 'weeds24,5', design = (d: object): Action => ({ type: 'design', ...NO_DESIGN, ...d }) as Action;
@@ -59,12 +59,12 @@ describe('Werkzeuge', () => {
   });
   it('Hacken achtet auf die Feldgrenze, Gold gießt gleich mit', () => {
     const empty = { ...s, plots: {}, objects: {} }, a = run(tools(empty, { hoe: 3 }), { type: 'till', x: 20, y: 10, size: 3 }); expect(Object.keys(a.plots)).toHaveLength(9); expect(a.player.stats.till).toBe(9); expect(Object.values(a.plots)[0].wetUntil).toBe(0);
-    expect(Object.values(run(tools(empty, { hoe: 4 }), { type: 'till', x: 20, y: 10, size: 3 }).plots).every((p) => p.wetUntil === now + WET_MS)).toBe(true);
+    expect(Object.values(run(tools(empty, { hoe: 4 }), { type: 'till', x: 20, y: 10, size: 3 }).plots).every((p) => p.wetUntil === wetTill(now))).toBe(true);
     const low = tools({ ...empty, plots: Object.fromEntries(Array.from({ length: BASE_PLOTS - 2 }, (_, i) => [key(100 + i, 5), { x: 100 + i, y: 5, crop: null, progress: 0, at: now, wetUntil: 0 }])) }, { hoe: 3 }); expect(Object.keys(run(low, { type: 'till', x: 20, y: 10, size: 3 }).plots)).toHaveLength(BASE_PLOTS);
   });
   it('Gießen und Ernten auf größerer Fläche, Gold wirkt länger und bringt mehr', () => {
-    const plots = Object.fromEntries(Array.from({ length: 25 }, (_, i) => { const x = 8 + (i % 5), y = 8 + Math.floor(i / 5); return [key(x, y), { x, y, crop: 'wheat' as const, progress: 1e9, at: now, wetUntil: 0 }]; })), f = { ...s, plots };
-    const w = run(tools(f, { can: 4 }), { type: 'water', x: 10, y: 10, size: 5 }); expect(Object.values(w.plots).every((p) => p.wetUntil === now + 2 * WET_MS)).toBe(true); expect(w.player.stats.water).toBe(25);
+    const plots = Object.fromEntries(Array.from({ length: 25 }, (_, i) => { const x = 8 + (i % 5), y = 8 + Math.floor(i / 5); return [key(x, y), { x, y, crop: 'wheat' as const, progress: 4, at: now, wetUntil: 0 }]; })), f = { ...s, plots };
+    const w = run(tools(f, { can: 4 }), { type: 'water', x: 10, y: 10, size: 5 }); expect(Object.values(w.plots).every((p) => p.wetUntil === wetTill(now, 2))).toBe(true); expect(w.player.stats.water).toBe(25);
     const one = run(tools(f, { can: 4 }), { type: 'water', x: 10, y: 10 }); expect(Object.values(one.plots).filter((p) => p.wetUntil)).toHaveLength(1);
     const steel = run(tools(f, { sickle: 3 }), { type: 'harvest', x: 10, y: 10, size: 5 }), gold = run(tools(f, { sickle: 4 }), { type: 'harvest', x: 10, y: 10, size: 5 }); expect(steel.player.stats.harvest).toBe(25); expect(gold.inventory.wheat).toBe(steel.inventory.wheat + 8);
     const basket = run(f, { type: 'harvest', x: 10, y: 10, area: true }); expect(basket.player.stats.harvest).toBe(9);
@@ -72,6 +72,6 @@ describe('Werkzeuge', () => {
   it('eine bessere Sichel mäht Unkraut im Umkreis, Axt und Spitzhacke bringen überall mehr', () => {
     let f = base(); for (let i = 0; i < 3; i++) f = lay(f, 'weeds', 23 + i, 5); f = lay(f, 'twigs', 24, 6);
     const c = run(tools(f, { sickle: 2 }), { type: 'cut', id: 'weeds24,5', size: 3 }); expect(wilds(c).map((o) => o.kind)).toEqual(['twigs']); expect(c.player.stats.clear).toBe(3); expect(wilds(run(f, { type: 'cut', id: 'weeds24,5' }))).toHaveLength(3);
-    const p = tools(f, { axe: 3, pick: 4 }).player; expect([extraOf(p, 'wood'), extraOf(p, 'stone'), extraOf(p, 'ore'), extraOf(p, 'berry')]).toEqual([2, 3, 2, 0]); expect(stored(c.inventory)).toBeGreaterThan(stored(f.inventory));
+    const p = tools(f, { axe: 3, pick: 4 }).player; expect([extraOf(p, 'wood'), extraOf(p, 'stone'), extraOf(p, 'ore'), extraOf(p, 'berry')]).toEqual([2, 3, 2, 0]); expect(stored(c.inventory)).toBe(stored(f.inventory) + 1);
   });
 });

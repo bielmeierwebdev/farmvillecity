@@ -1,3 +1,4 @@
+import { FOLK_SCENES } from './folk';
 import type { Face } from './avatar';
 import { heartsOf, type Bond } from './bonds';
 import { o, type Option } from './lines';
@@ -6,13 +7,13 @@ import { NPC_IDS, type NpcId } from './npcs';
 import type { AnimName } from './pixel';
 import { LOVE, weddingReady } from './romance';
 import type { FarmState } from './state';
-import { DAY_MS, gameTime } from './time';
+import { DAY_MS, dayIndexOf, gameTime, weatherOf } from './time';
 
 /** Ein Satz oder eine Regieanweisung. Ohne `who` spricht die Hauptperson, 'note' erzählt. */
 export interface Beat { who?: NpcId | 'note'; face: Face; text: string; /** Bewegung der Hauptperson */ anim?: AnimName; /** Bewegung deiner Figur */ me?: AnimName }
 export interface Stand { x: number; y: number; dir: number; anim?: AnimName }
 export interface Scene {
-  id: string; npc: NpcId; hearts: number; title: string; area: SharedArea; /** Uhrzeit */ from: number; to: number;
+  id: string; npc: NpcId; hearts: number; title: string; area: SharedArea; /** Uhrzeit */ from: number; to: number; /** nur wenn es nicht regnet oder schneit */ dry?: boolean;
   /** Platz der Hauptperson und deiner Figur */ at: Stand; me: { x: number; y: number }; cast?: Partial<Record<NpcId, Stand>>;
   /** Verrät, wo und wann */ hint: string; before: Beat[]; options: Option[]; after: Beat[]; /** Erinnerung in den Kontakten */ memory: string;
 }
@@ -123,6 +124,7 @@ export const SCENES: Scene[] = [
     before: [n('neutral', 'Gut, dass du da bist. Ich brauche eine zweite Meinung. Bitte einmal hinsetzen und ruhig atmen.'), t('Sie hält dir das Hörrohr an die Brust und lauscht sehr ernst.', 'use'), n('neutral', 'Hm. Dachte ich mir. Viel zu schnell.'), n('smile', 'Und jetzt du. Bei mir. Sag mir ehrlich, was du hörst.')],
     options: [o('Genauso schnell wie meins.', 30, 'laugh', 'Dann ist es ansteckend. Keine Heilung bekannt. Wie schön.', 'Unsere Herzen schlagen immer noch zu schnell. Ich kontrolliere das regelmäßig.'), o('Ich höre meinen Namen.', 30, 'surprised', 'Das ist medizinisch unmöglich. Sag es noch mal.', 'Medizinisch unmöglich, und trotzdem hast du deinen Namen gehört. Ich habe es in deine Akte geschrieben.')],
     after: [t('Sie küsst dich. Das Hörrohr hängt noch in ihren Ohren, und sie muss lachen, weil es so laut klopft.'), n('smile', 'Befund: glücklich. Beide. Ich verordne mehr davon.')] },
+  ...FOLK_SCENES,
 ];
 export const sceneDef = (id: string) => SCENES.find((e) => e.id === id);
 export const seenScene = (b: Bond | undefined, id: string) => !!b?.memories[`scene:${id}`];
@@ -135,12 +137,15 @@ export function nextScene(s: FarmState, npc: NpcId): Scene | null {
 /** Läuft das Zeitfenster gerade? Wer rechtzeitig begonnen hat, darf zu Ende spielen. */
 const GRACE = DAY_MS / 12;
 const within = (from: number, to: number, now: number) => { const h = gameTime(now).clock; return h >= from && h < to; };
-export const sceneNow = (e: Pick<Scene, 'from' | 'to'>, now: number) => within(e.from, e.to, now);
-export const sceneLate = (e: Pick<Scene, 'from' | 'to'>, now: number) => sceneNow(e, now) || sceneNow(e, now - GRACE);
+export const isDry = (now: number) => !['rain', 'snow'].includes(weatherOf(dayIndexOf(now)));
+export const sceneNow = (e: Pick<Scene, 'from' | 'to' | 'dry'>, now: number) => within(e.from, e.to, now) && (!e.dry || isDry(now));
+/** „19 bis 24 Uhr, bei trockenem Wetter“ */
+export const sceneWhen = (e: Pick<Scene, 'from' | 'to' | 'dry'>) => `${e.from} bis ${e.to} Uhr${e.dry ? ', bei trockenem Wetter' : ''}`;
+export const sceneLate = (e: Pick<Scene, 'from' | 'to' | 'dry'>, now: number) => sceneNow(e, now) || sceneNow(e, now - GRACE);
 
 /** Die Trauung am Brunnen. Clara traut, und wenn Clara selbst heiratet, übernimmt Martha. */
 export const WEDDING_FROM = 9, WEDDING_TO = 20;
-const GUESTS: Stand[] = [at(11, 17, 0), at(11, 18, 7), at(17, 17, 4), at(17, 18, 5)];
+const GUESTS: Stand[] = [at(11, 17, 0), at(11, 18, 7), at(17, 17, 4), at(17, 18, 5), at(12, 16, 0), at(13, 18, 6), at(15, 18, 6), at(16, 16, 4), at(18, 16, 4)];
 export function weddingScene(npc: NpcId): Scene {
   const host: NpcId = npc === 'clara' ? 'martha' : 'clara', cast: Partial<Record<NpcId, Stand>> = { [host]: at(14, 16, 2) }, rest = NPC_IDS.filter((e) => e !== npc && e !== host);
   rest.forEach((e, i) => { cast[e] = { ...GUESTS[i], anim: i % 2 ? 'wave' : 'idle' }; });

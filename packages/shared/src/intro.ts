@@ -64,9 +64,9 @@ export function guideOf(s: FarmState, now: number): Guide | null {
   const { stats, life } = s.player, at = (k: 'till' | 'plant' | 'harvest' | 'sell') => stats[k] ?? 0; if (!life.intro || at('sell') > 0) return null;
   const beds = Object.values(s.plots), sown = beds.filter((p) => p.crop), ripe = sown.filter((p) => isRipe(p, now)), dry = sown.filter((p) => !isRipe(p, now) && !isWet(p, now));
   if (ripe.length) return { id: 'harvest', tool: 'basket', title: 'Es ist reif!', text: 'Nimm den Erntekorb und tippe auf die reifen Pflanzen.' };
-  if (at('harvest') > 0) return { id: 'sell', title: 'Deine erste Ernte!', text: 'Verkaufe sie im Hofladen. Von den Münzen kaufst du neues Saatgut.' };
+  if (at('harvest') > 0) return { id: 'sell', title: 'Deine erste Ernte!', text: 'Leg sie in die Verkaufsbude. Finn holt nachts alles ab, am Morgen hast du die Münzen.' };
   if (!sown.length && beds.length < 4) return { id: 'till', tool: 'hoe', title: `Hacke vier Beete (${beds.length}/4)`, text: 'Nimm die Hacke und tippe auf freien Boden, zum Beispiel auf die Wiese vor dem Haus.' };
   if (sown.length < Math.min(4, beds.length)) return { id: 'plant', tool: 'seeds', title: `Säe etwas aus (${sown.length}/${Math.min(4, beds.length)})`, text: 'Wähle das Saatgut und tippe auf deine Beete.' };
-  if (dry.length) return { id: 'water', tool: 'can', title: 'Die Saat hat Durst', text: 'Nimm die Gießkanne und tippe auf die trockenen Beete. Nass wächst alles doppelt so schnell.' };
-  return { id: 'grow', title: 'Jetzt wächst es', text: 'Schau dich so lange um. Im Dorf warten die anderen schon auf dich.', ready: Math.min(...sown.map(ripeAt)) };
+  if (dry.length) return { id: 'water', tool: 'can', title: 'Die Saat hat Durst', text: 'Nimm die Gießkanne und tippe auf die trockenen Beete. Nur gegossene Pflanzen wachsen über Nacht.' };
+  return { id: 'grow', title: 'Jetzt wächst es', text: 'Pflanzen wachsen über Nacht. Gieß sie jeden Morgen und schau dich tagsüber um.', ready: Math.min(...sown.map((p) => ripeAt(p, now))) };
 }

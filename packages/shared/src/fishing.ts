@@ -1,7 +1,7 @@
 import { hash } from './config';
 import type { Area } from './map';
 import type { Player } from './state';
-import { gameTime, weatherOf, type Season } from './time';
+import { gameTime, PACE, weatherOf, type Season } from './time';
 
 export const FISH_IDS = ['perch', 'carp', 'trout', 'pike', 'moonfish', 'goldfish', 'herring', 'flounder', 'mackerel', 'seabass', 'tuna', 'swordfish', 'lanternfish'] as const;
 export type FishId = (typeof FISH_IDS)[number];
@@ -29,14 +29,14 @@ export function fishNow(area: Area, now: number): FishId[] {
   return FISH_IDS.filter((f) => { const d = FISH[f], [a, b] = d.hours ?? [0, 24]; return d.where.includes(area) && (!d.seasons || d.seasons.includes(g.season)) && ((a < b ? g.clock >= a && g.clock < b : g.clock >= a || g.clock < b) || (!!d.rain && wet)); });
 }
 /** Zu Hause und vor allem auf See beißt es schneller. */
-const PACE: Partial<Record<Area, number>> = { farm: 0.75, sea: 0.5 };
+const HASTE: Partial<Record<Area, number>> = { farm: 0.75, sea: 0.5 };
 /** Wirft die Angel aus. Was wann beißt, steht damit fest. */
 export function castLine(area: Area, x: number, y: number, now: number, seed: number, caught = 0, pace = 1): Cast {
   const list = fishNow(area, now), sum = list.reduce((n, f) => n + FISH[f].weight, 0), ms = Math.floor(now) % 1e9;
   let r = hash(seed, ms, 3) * sum, fish = list[0];
   for (const f of list) { r -= FISH[f].weight; if (r < 0) { fish = f; break; } }
-  const at = now + Math.floor((3500 + hash(seed, ms, 9) * 8500) * (PACE[area] ?? 1) * pace) + Math.min(60_000, Math.max(0, caught - SHY_AFTER) * 2000);
-  return { x, y, area, bite: { at, until: at + FISH[fish].window, fish } };
+  const at = Math.floor(now + PACE * (3500 + hash(seed, ms, 9) * 8500) * (HASTE[area] ?? 1) * pace + Math.min(60_000, Math.max(0, caught - SHY_AFTER) * 2000));
+  return { x, y, area, bite: { at, until: at + Math.floor(FISH[fish].window * PACE), fish } };
 }
 /** Spielraum für die Leitung zwischen Spiel und Server. */
 export const LAG = 600;

@@ -1,3 +1,4 @@
+import { FOLK_HELP, FOLK_LOVE } from './folk';
 import type { Avatar } from './avatar';
 import { heartsOf, HEARTS } from './bonds';
 import { houseLevel } from './estate';
@@ -44,9 +45,9 @@ export const bridal = (a: Avatar): Avatar => ({ ...a, hat: 'flowers', hatColor: 
 
 /** Was der Mensch an deiner Seite einmal am Tag auf der Farm tut. */
 export const MATE_HELP: Record<NpcId, { items?: Partial<Record<ItemId, number>>; coins?: number; job?: 'water' | 'brush' }> = {
-  martha: { items: { bread: 2 } }, ben: { items: { trout: 2 } }, clara: { coins: 120 }, oskar: { items: { wood: 5, stone: 5, ore: 1 } }, finn: { job: 'water' }, emma: { job: 'brush' },
+  martha: { items: { bread: 2 } }, ben: { items: { trout: 2 } }, clara: { coins: 120 }, oskar: { items: { wood: 5, stone: 5, ore: 1 } }, finn: { job: 'water' }, emma: { job: 'brush' }, ...FOLK_HELP,
 };
-interface Heart {
+export interface Heart {
   /** Antwort auf den Strauß */ yes: Line[]; /** Antwort auf den Antrag */ promise: Line[]; /** am Brunnen */ vow: Line[];
   dating: Line[]; married: Line[]; /** beim Helfen auf der Farm */ help: Line; /** nach einer Trennung */ part: Line;
   /** über deine Hochzeit mit {mate} */ gossip: Line;
@@ -106,4 +107,5 @@ export const LOVE: Record<NpcId, Heart> = {
     help: l('smile', 'Ich war schon bei den Tieren. Alle gebürstet, alle gelobt, einzeln und mit Namen.'), part: l('sad', 'Danke, dass du ehrlich bist. Das tut weh, aber es heilt. Das tut es fast immer.'),
     gossip: l('smile', '{mate} und du, ihr tut einander gut. Das sehe ich so, wie ich es bei Tieren sehe.'),
   },
+  ...FOLK_LOVE,
 };

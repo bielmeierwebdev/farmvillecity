@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ENTRIES, GOAL_OWN, GOAL_REWARD, goalClaimed, GROUP_COLORS, GROUP_ICONS, GROUP_MAX, GROUP_PRICE, ROLES, weekEnd, type GroupCard, type GroupInput, type GroupMember, type GroupTag, type GroupView, realTime } from '@fl/shared';
+import { ENTRIES, GOAL_OWN, GOAL_REWARD, goalClaimed, GROUP_COLORS, GROUP_ICONS, GROUP_MAX, GROUP_PRICE, ROLES, weekEnd, type GroupCard, type GroupInput, type GroupMember, type GroupTag, type GroupView } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { ask, claimGroup, done, foundGroup, groupAct } from '../net/session';
 import { set, setSettings, toast, useStore } from '../store';
-import { Bar, Btn, Icon, useNow } from './bits';
-import { ago, duration, num } from './format';
+import { Bar, Btn, Icon, useRealNow } from './bits';
+import { ago, realDuration, num } from './format';
 import { Mug } from './Friends';
 
 /** Wappen einer Gruppe: Symbol auf farbigem Grund. */
@@ -57,12 +57,12 @@ function Form({ start, label, busy, save, back }: { start?: GroupInput; label: R
   );
 }
 function Mine({ g }: { g: GroupView }) {
-  const p = useStore((s) => s.state!.player), t = useNow(10_000), [busy, setBusy] = useState(false), [edit, setEdit] = useState(false), [open, setOpen] = useState<string | null>(null), [sure, setSure] = useState<'leave' | 'dissolve' | null>(null);
+  const p = useStore((s) => s.state!.player), t = useRealNow(10_000), [busy, setBusy] = useState(false), [edit, setEdit] = useState(false), [open, setOpen] = useState<string | null>(null), [sure, setSure] = useState<'leave' | 'dissolve' | null>(null);
   const run = async (f: () => Promise<boolean>, ok?: string) => { setBusy(true); const r = await f(); if (r && ok) toast(ok, { icon: 'group' }); setBusy(false); setSure(null); return r; }, helps = g.role !== 'member', lead = g.role === 'lead', me = g.people.find((m) => m.id === p.id), claimed = goalClaimed(p, t), ready = g.points >= g.goal && (me?.points ?? 0) >= GOAL_OWN && !claimed;
   if (edit) return <Form start={g} label="Speichern" busy={busy} back={() => setEdit(false)} save={(i) => void run(() => groupAct({ type: 'edit', input: { name: i.name, text: i.text, icon: i.icon, color: i.color, entry: i.entry } }), 'Gespeichert.').then((ok) => ok && setEdit(false))} />;
   const row = (m: GroupMember) => (
     <li key={m.id} className={open === m.id ? 'open' : ''}>
-      <button type="button" onClick={() => { sfx('click'); if (m.id !== p.id && (lead || (helps && m.role === 'member'))) setOpen(open === m.id ? null : m.id); else if (m.id !== p.id) set({ card: m.id }); }}><Mug p={m} on={m.online} /><span><b>{m.name}</b><small>{ROLES[m.role]}, {m.online ? 'online' : m.seenAt ? `zuletzt da ${ago(realTime(t) - m.seenAt)}` : 'nicht online'}</small></span><small className="share" title="Beitrag zum Wochenziel">{m.points}<Icon n="star" /></small></button>
+      <button type="button" onClick={() => { sfx('click'); if (m.id !== p.id && (lead || (helps && m.role === 'member'))) setOpen(open === m.id ? null : m.id); else if (m.id !== p.id) set({ card: m.id }); }}><Mug p={m} on={m.online} /><span><b>{m.name}</b><small>{ROLES[m.role]}, {m.online ? 'online' : m.seenAt ? `zuletzt da ${ago(t - m.seenAt)}` : 'nicht online'}</small></span><small className="share" title="Beitrag zum Wochenziel">{m.points}<Icon n="star" /></small></button>
       {open === m.id && <div className="row small"><Btn onClick={() => set({ card: m.id })}>Profil</Btn>{lead && <Btn disabled={busy} onClick={() => void run(() => groupAct({ type: 'role', id: m.id, role: m.role === 'helper' ? 'member' : 'helper' }))}>{m.role === 'helper' ? 'Stellvertretung beenden' : 'Zur Stellvertretung machen'}</Btn>}{lead && <Btn disabled={busy} onClick={() => void run(() => groupAct({ type: 'role', id: m.id, role: 'lead' }), `${m.name} leitet jetzt die Gruppe.`)}>Leitung übergeben</Btn>}<Btn color="red" disabled={busy} onClick={() => void run(() => groupAct({ type: 'kick', id: m.id }))}>Entfernen</Btn></div>}
     </li>
   );
@@ -72,7 +72,7 @@ function Mine({ g }: { g: GroupView }) {
       {g.text && <p>{g.text}</p>}
       <div className="row"><Btn color="green" onClick={() => { set({ phone: null }); setSettings({ chat: true }); set({ chatTab: 'group' }); }}><Icon n="talk" />Gruppenchat</Btn>{lead && <Btn onClick={() => setEdit(true)}>Ändern</Btn>}</div>
       <h3>Wochenziel</h3>
-      <p>Ernten, Sammeln, Herstellen, Angeln und Helfen bringen Punkte. Noch {duration(weekEnd(t) - t)}</p>
+      <p>Ernten, Sammeln, Herstellen, Angeln und Helfen bringen Punkte. Noch {realDuration(weekEnd(t) - t)}</p>
       <Bar v={g.points} max={g.goal} color="#f2b63c" label="Wochenziel" /><small>{num(g.points)} von {num(g.goal)} Punkten, davon {me?.points ?? 0} von dir</small>
       <div className="row"><Btn color="green" disabled={busy || !ready} onClick={() => void run(claimGroup).then((ok) => { if (ok) sfx('coin'); })}>{claimed ? 'Abgeholt' : <>{GOAL_REWARD.coins}<Icon n="coin" />{GOAL_REWARD.gems}<Icon n="gem" />abholen</>}</Btn>{!claimed && (me?.points ?? 0) < GOAL_OWN && <small>Trag mindestens {GOAL_OWN} Punkte bei.</small>}</div>
       {g.asks.length > 0 && <><h3>Anfragen</h3><ul className="people">{g.asks.map((a) => <li key={a.id}><button type="button" onClick={() => set({ card: a.id })}><Mug p={a} /><span><b>{a.name}</b><small>möchte dazu</small></span></button><div className="row"><Btn color="green" disabled={busy} onClick={() => void run(() => groupAct({ type: 'accept', id: a.id }))}>Annehmen</Btn><Btn disabled={busy} onClick={() => void run(() => groupAct({ type: 'reject', id: a.id }))}>Ablehnen</Btn></div></li>)}</ul></>}

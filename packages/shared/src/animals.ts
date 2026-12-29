@@ -4,16 +4,17 @@ import { isBlocked, type Occupancy } from './map';
 import { footprint, type FarmObject, type ObjectKind } from './objects';
 import { findPath, type Pt } from './path';
 import { key } from './state';
+import { DAY_MS, PACE } from './time';
 
 export const ANIMAL_IDS = ['chicken', 'goat', 'sheep', 'cow', 'pig'] as const;
 export type AnimalKind = (typeof ANIMAL_IDS)[number];
 export interface AnimalDef { name: string; home: 'coop' | 'shed'; price: number; minutes: number; product: GoodId; qty: number; /** Futter je Mahlzeit */ feed: number; text: string }
 export const ANIMALS: Record<AnimalKind, AnimalDef> = {
-  chicken: { name: 'Huhn', home: 'coop', price: 80, minutes: 15, product: 'egg', qty: 1, feed: 2, text: 'Scharrt, gackert und legt Eier.' },
-  goat: { name: 'Ziege', home: 'shed', price: 220, minutes: 35, product: 'goat_milk', qty: 1, feed: 3, text: 'Neugierig und immer hungrig.' },
-  sheep: { name: 'Schaf', home: 'shed', price: 300, minutes: 60, product: 'wool', qty: 1, feed: 4, text: 'Trägt die Wolken spazieren.' },
-  cow: { name: 'Kuh', home: 'shed', price: 380, minutes: 45, product: 'milk', qty: 1, feed: 5, text: 'Die Ruhe in Person.' },
-  pig: { name: 'Schwein', home: 'shed', price: 480, minutes: 90, product: 'truffle', qty: 1, feed: 5, text: 'Schnüffelt nach Trüffeln.' },
+  chicken: { name: 'Huhn', home: 'coop', price: 80, minutes: 40, product: 'egg', qty: 1, feed: 2, text: 'Scharrt, gackert und legt Eier.' },
+  goat: { name: 'Ziege', home: 'shed', price: 220, minutes: 44, product: 'goat_milk', qty: 1, feed: 3, text: 'Neugierig und immer hungrig.' },
+  sheep: { name: 'Schaf', home: 'shed', price: 300, minutes: 132, product: 'wool', qty: 1, feed: 4, text: 'Trägt die Wolken spazieren.' },
+  cow: { name: 'Kuh', home: 'shed', price: 380, minutes: 44, product: 'milk', qty: 1, feed: 5, text: 'Die Ruhe in Person.' },
+  pig: { name: 'Schwein', home: 'shed', price: 480, minutes: 88, product: 'truffle', qty: 1, feed: 5, text: 'Schnüffelt nach Trüffeln.' },
 };
 /** Ställe und wie viele Tiere hineinpassen. */
 export const HOMES = { coop: 4, shed: 5 } as const;
@@ -21,7 +22,7 @@ export type HomeKind = keyof typeof HOMES;
 export const isHome = (k: ObjectKind): k is HomeKind => k in HOMES;
 
 /** So lange reichen eine Mahlzeit und einmal Striegeln. */
-export const FOOD_MS = 6 * 3_600_000, CARE_MS = 12 * 3_600_000;
+export const FOOD_MS = DAY_MS * 1.25, CARE_MS = DAY_MS * 1.5;
 /** `food`, `care` und `progress` gelten zum Zeitpunkt `at`, alles Weitere wird daraus berechnet. */
 export interface Animal { id: string; home: string; kind: AnimalKind; name: string; food: number; care: number; progress: number; at: number; /** von Emma untersucht, bis dahin bleibt es gepflegt */ well: number }
 export const makeMs = (a: Pick<Animal, 'kind'>) => ANIMALS[a.kind].minutes * 60_000;
@@ -37,7 +38,7 @@ export function moodOf(a: Animal, now: number): AnimalMood {
   return { food, care, joy: food * 0.5 + care * 0.5, ready: left <= 0.5, hungry: food < 0.6, dirty: care < 0.7, readyAt: left > s.food ? null : now + left };
 }
 /** Emmas Untersuchung: so lange wirkt sie, und das kostet sie je Tier. Gute Freunde zahlen die Hälfte. */
-export const WELL_MS = 48 * 3_600_000, CHECK_PRICE = 12, CHECK_HEARTS = 3;
+export const WELL_MS = 7 * DAY_MS, CHECK_PRICE = 12, CHECK_HEARTS = 3;
 export const checkPrice = (animals: number, hearts: number) => animals * (hearts >= CHECK_HEARTS ? CHECK_PRICE / 2 : CHECK_PRICE);
 /** Ab dieser Zufriedenheit gibt es beim Einsammeln ein Stück mehr. */
 export const HAPPY = 0.7;
@@ -55,7 +56,7 @@ export function yardOf(occ: Occupancy, home: Pick<FarmObject, 'kind' | 'x' | 'y'
   return out;
 }
 export interface AnimalPose { x: number; y: number; dir: number; anim: 'stand' | 'walk' | 'eat' | 'sleep' }
-const STAY = 16_000;
+const STAY = 45_000;
 /** Wo ein Tier gerade steht. Aus der Serverzeit berechnet, deshalb sehen es alle an derselben Stelle. */
 export function animalAt(a: Pick<Animal, 'id' | 'kind'>, now: number, yard: Pt[], night: boolean): AnimalPose | null {
   if (!yard.length) return null;
@@ -64,11 +65,11 @@ export function animalAt(a: Pick<Animal, 'id' | 'kind'>, now: number, yard: Pt[]
   const pick = (s: number): Pt => { const n = night ? 1 : s, c = yard[Math.floor(hash(seed, n, 3) * yard.length)]; return { x: c.x + 0.25 + hash(seed, n, 4) * 0.5, y: c.y + 0.25 + hash(seed, n, 5) * 0.5 }; };
   const from = pick(slot - 1), to = pick(slot), speed = a.kind === 'chicken' ? 1.1 : 0.8, tile = (p: Pt) => ({ x: Math.floor(p.x), y: Math.floor(p.y) }), inside = new Set(yard.map((p) => key(p.x, p.y)));
   const way = findPath(MAP_SIZE, (x, y) => !inside.has(key(x, y)), () => 1, tile(from), [tile(to)]), pts = [from, ...(way ?? []).slice(0, -1).map((p) => ({ x: p.x + 0.5, y: p.y + 0.5 })), to];
-  let left = ((t - slot * STAY) / 1000) * speed;
+  let left = ((t - slot * STAY) / 1000 / PACE) * speed;
   if (way) for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1], q = pts[i], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy);
     if (left < l) return { x: p.x + (dx * left) / l, y: p.y + (dy * left) / l, dir: (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8, anim: 'walk' };
     left -= l;
   }
-  return { ...to, dir: night ? 1 : Math.floor(hash(seed, slot, 6) * 8), anim: night ? 'sleep' : hash(seed, slot, 7) < 0.6 && Math.floor(t / 2600) % 3 ? 'eat' : 'stand' };
+  return { ...to, dir: night ? 1 : Math.floor(hash(seed, slot, 6) * 8), anim: night ? 'sleep' : hash(seed, slot, 7) < 0.6 && Math.floor(t / 7300) % 3 ? 'eat' : 'stand' };
 }

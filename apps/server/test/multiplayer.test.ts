@@ -24,7 +24,7 @@ async function befriend(a: P, b: P) { ok(await ask(a.c, 'social:act', { type: 'r
 
 async function start() {
   const d = await openDb({}); game = new Game(d.db, starterFarm);
-  const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready;
+  const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready;
   stop = async () => { clients.splice(0).forEach((c) => c.disconnect()); await s.close(); await d.close(); };
 }
 // Jede Gruppe bekommt einen frischen Server, damit die Bremsen je Anschluss sich nicht vermischen.

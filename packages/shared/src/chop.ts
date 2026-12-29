@@ -4,6 +4,7 @@ import { EXITS, gate, isBlocked, terrainAt, type SharedArea } from './map';
 import type { FarmObject, ObjectKind } from './objects';
 import type { Pt } from './path';
 import { dayIndexOf } from './time';
+import { SEEDLINGS, TREE_SEEDS } from './trees';
 import { wildDef, type WildDef, type WildKind } from './wild';
 
 /** Bäume fällen und Findlinge zerschlagen, auf der Farm und in allen Gebieten. */
@@ -11,6 +12,8 @@ const tree = (lo: number, hi: number): WildDef => ({ verb: 'Fällen', tool: 'axe
 export const CHOPS: Partial<Record<ObjectKind, WildDef>> = {
   oak: tree(3, 4), pine: tree(3, 4), apple: tree(3, 4), birch: tree(2, 3),
   tallgrass: { verb: 'Gras mähen', tool: 'sickle', tier: 1, hits: 1, items: [['feed', 1, 1]] },
+  farm_apple: tree(3, 4), farm_cherry: tree(3, 4), farm_plum: tree(3, 4),
+  ...(Object.fromEntries(TREE_SEEDS.map((i) => [SEEDLINGS[i].kind, { verb: 'Ausgraben', tool: 'hoe', tier: 1, hits: 1, items: [[i, 1, 1]] }])) as Partial<Record<ObjectKind, WildDef>>),
   rock: { verb: 'Zerschlagen', tool: 'pick', tier: 1, hits: 4, items: [['stone', 2, 3]] },
 };
 export const chopDef = (k: ObjectKind): WildDef | undefined => CHOPS[k];

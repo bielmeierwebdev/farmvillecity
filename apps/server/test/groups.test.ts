@@ -24,7 +24,7 @@ async function person(coins = 1000): Promise<P> {
 const make = (o: Partial<GroupInput> = {}): GroupInput => ({ name: `Gruppe ${++n}`, text: 'Wir gießen gern.', icon: 'apple', color: 3, entry: 'open', ...o });
 const act = (p: P, a: object) => ask<null>(p.c, 'group:act', a), home = async (p: P) => ok(await ask<GroupHome>(p.c, 'group:get'));
 const found = async (p: P, o: Partial<GroupInput> = {}) => { ok(await ask<Patch>(p.c, 'group:found', make(o))); return (await home(p)).mine!; };
-beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
+beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
 afterAll(() => stop());
 
 describe('Gruppen', () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ActionSchema, applyAction, areaCells, boxKey, dayStart, DEFAULT_AVATAR, key, lineCells, mergePatch, NEW_LIFE, NO_DESIGN, OBJECT_KINDS, objectDef, occupancy, pickArea, planCells, shift, starterFarm, storeRoom, stored, terrainAt, undoDesign, type Design, type FarmState, type ObjectKind } from '../src/index';
+import { ActionSchema, applyAction, areaCells, boxKey, dayStart, DEFAULT_AVATAR, key, lineCells, mergePatch, NEW_LIFE, NO_DESIGN, OBJECT_KINDS, objectDef, occupancy, pickArea, planCells, shift, starterFarm, stored, terrainAt, undoDesign, type Design, type FarmState, type ObjectKind } from '../src/index';
 
 const now = dayStart(700); let n = 0; const id = () => `n${n++}`;
 function fresh(coins = 1000): FarmState {
   const objects = Object.fromEntries(starterFarm(now).objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 2, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 }
 /** Freies Rechteck auf der Startfarm. */
 const spot = (s: FarmState, w: number, h: number) => { const occ = occupancy(s.objects); for (let y = 3; y < 29; y++) for (let x = 3; x < 29; x++) if (areaCells({ x, y }, { x: x + w - 1, y: y + h - 1 }, false).every((c) => !occ.has(key(c.x, c.y)) && !s.plots[key(c.x, c.y)] && terrainAt(c.x, c.y) === 'grass')) return { x, y }; throw new Error('kein Platz'); };
@@ -49,7 +49,7 @@ describe('Umbauen', () => {
     expect(map(b.s)).toEqual(map(s)); expect(b.s.inventory[boxKey('path_stone')]).toBe(4); expect(b.s.inventory[boxKey('fence')]).toBe(0); const again = run(b.s, planCells(b.s, 'path_stone', 0, cells, now).design).s; expect(again.player.coins).toBe(b.s.player.coins);
   });
   it('Eingelagertes belegt keinen Lagerplatz und lässt sich zum halben Preis verkaufen', () => {
-    const s = fresh(), f = Object.values(s.objects).find((o) => o.kind === 'fence')!, r = run(s, { stow: [f.id] }).s; expect(stored(r.inventory)).toBe(0); expect(storeRoom(5)).toBeGreaterThan(0);
+    const s = fresh(), f = Object.values(s.objects).find((o) => o.kind === 'fence')!, r = run(s, { stow: [f.id] }).s; expect(stored(r.inventory)).toBe(0);
     const v = mergePatch(r, applyAction(r, { type: 'sellStored', kind: 'fence' }, now, id)); expect(v.player.coins).toBe(1002); expect(() => applyAction(v, { type: 'sellStored', kind: 'fence' }, now, id)).toThrow('nichts');
   });
   it('das Schema begrenzt die Größe', () => { const add = Array.from({ length: 401 }, () => ({ kind: 'bush', x: 5, y: 5, rot: 0 })); expect(ActionSchema.safeParse({ type: 'design', ...NO_DESIGN, add }).success).toBe(false); expect(ActionSchema.safeParse({ type: 'design', ...NO_DESIGN, add: add.slice(1) }).success).toBe(true); });

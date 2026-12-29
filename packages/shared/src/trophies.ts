@@ -25,16 +25,14 @@ export const TROPHIES: TrophyDef[] = [
   { id: 'sail', name: 'Leinen los', text: 'Mit dem Kutter hinausgefahren', icon: 'boat', tiers: [1, 10, 50], title: 'Käpt’n der Möwe', value: stat('sail') },
   { id: 'seafish', name: 'Meereskunde', text: 'Verschiedene Meeresfische entdeckt', icon: 'tuna', tiers: [2, 4, 7], title: 'Seebär', value: (s) => FISH_IDS.filter((f) => s.player.life.fish[f] && FISH[f].where.includes('sea')).length },
   { id: 'hearts', name: 'Herzenssache', text: 'Herzen im Dorf gesammelt', icon: 'heart', tiers: [3, 12, 25], title: 'Seele des Dorfs', value: (s) => NPC_IDS.reduce((n, i) => n + heartsOf(s.bonds[i]?.points ?? 0), 0) },
-  { id: 'favor', name: 'Verlässlich', text: 'Aufträge erledigt', icon: 'favor', tiers: [3, 12, 25], title: 'Rechte Hand', value: stat('favor') },
   { id: 'help', name: 'Gute Nachbarschaft', text: 'Gesuche erfüllt oder bei Freunden gegossen', icon: 'friends', tiers: [5, 50, 250], title: 'Herz der Nachbarschaft', value: stat('help') },
   { id: 'trade', name: 'Handschlag', text: 'Am Marktplatz gehandelt', icon: 'trade', tiers: [3, 20, 80], title: 'Marktlegende', value: stat('trade') },
   { id: 'photo', name: 'Bilderbuch', text: 'Fotos gemacht', icon: 'camera', tiers: [3, 15, 40], title: 'Auge für Schönes', value: stat('photo') },
-  { id: 'fest', name: 'Feierlaune', text: 'Festaufgaben geschafft', icon: 'fest', tiers: [3, 12, 40], title: 'Festkomitee', value: stat('fest') },
   { id: 'farm', name: 'Traumfarm', text: 'Punkte in der Farmbewertung', icon: 'home', tiers: [160, 700, 1500], title: 'Traumfarm', value: (s) => rateFarm(s).points },
   { id: 'home', name: 'Trautes Heim', text: 'Punkte für Gemütlichkeit', icon: 'room', tiers: [120, 300, 580], title: 'Herz des Hauses', value: (s) => comfortOf(s.furniture, s.player.life.home).points },
   { id: 'play', name: 'Neugierige Nase', text: 'Dinge ausprobiert', icon: 'curios', tiers: [20, 200, 1000], title: 'Steckt überall die Nase rein', value: stat('play') },
   { id: 'curios', name: 'Schatzkammer', text: 'Verschiedene Fundstücke entdeckt', icon: 'clover', tiers: [4, 11, CURIO_IDS.length], title: 'Hüterin und Hüter der Schätze', value: (s) => Object.keys(s.player.life.curios).length },
-  { id: 'gnomes', name: 'Wichtelfreundschaft', text: 'Versteckte Wichtel gefunden', icon: 'gnome', tiers: [1, 4, GNOME_IDS.length], title: 'Vertraut mit den Wichteln', value: (s) => Object.keys(s.player.life.gnomes).length },
+  { id: 'gnomes', name: 'Elfenfreundschaft', text: 'Elfen auf dem Hof', icon: 'gnome', tiers: [5, 30, GNOME_IDS.length], title: 'Vertraut mit den Elfen', value: (s) => Object.keys(s.player.life.gnomes).length },
   { id: 'level', name: 'Immer dabei', text: 'Stadtfeste mitgefeiert', icon: 'fest', tiers: [1, 6, 16], title: 'Legende des Tals', value: stat('feast') },
 ];
 export const TIER_NAMES = ['Bronze', 'Silber', 'Gold'];

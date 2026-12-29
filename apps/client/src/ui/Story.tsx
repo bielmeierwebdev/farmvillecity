@@ -12,7 +12,7 @@ function Needs({ s, step }: { s: FarmState; step: StoryStep }) {
   const l: [string, string, number, number][] = [...(step.coins ? [['coin', 'Münzen', s.player.coins, step.coins] as [string, string, number, number]] : []), ...(Object.entries(step.items ?? {}) as [ItemId, number][]).map(([i, n]): [string, string, number, number] => [i, itemName(i), s.inventory[i] ?? 0, n])];
   return <>{l.map(([i, n, a, b]) => <div key={i} className="qbar"><Icon n={i} alt={n} /><Bar v={Math.min(a, b)} max={b} color="#e2a53a" label={n} /><small>{num(Math.min(a, b))}/{num(b)}</small></div>)}</>;
 }
-/** Der nächste Schritt der Geschichte, für Aufgabenkasten und Aufgaben-App. */
+/** Der nächste Schritt der Geschichte, für die Geschichten-App. */
 export function StoryRow() {
   const s = useStore((e) => e.state!), v = storyOf(s.player); if (!v) return null;
   const { chapter, step, index } = v;
@@ -21,7 +21,7 @@ export function StoryRow() {
       <div className="qfoot"><small>Kapitel {chapter.no}, {index + 1} von {chapter.steps.length}</small><Btn color={storyReady(step, s) ? 'green' : 'wood'} onClick={() => { set({ phone: null }); if (step.npc) emit('visit', step.npc); else emit('site'); }}>Hingehen</Btn></div></li>
   );
 }
-/** Kapitelübersicht in der Aufgaben-App. */
+/** Kapitelübersicht in der Geschichten-App. */
 export function StoryBook() {
   const p = useStore((e) => e.state!.player), v = storyOf(p);
   return <><h3>Die Geschichte von Sonnental</h3>{CHAPTERS.filter((c) => chapterDone(p, c)).map((c) => <p key={c.id} className="chapter"><Icon n="check" /><span><b>Kapitel {c.no}: {c.title}</b><br />{c.after}</span></p>)}{v ? <ul><StoryRow /></ul> : <p className="empty">Das nächste Kapitel wird noch geschrieben.</p>}</>;

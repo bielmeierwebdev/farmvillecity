@@ -8,7 +8,7 @@ const WOOD = '#9a6a42', DARK = '#6f4a33', WHITE = '#fbf4e4', STONE = '#a9a39a', 
 
 interface HouseOpts { hw: number; hd: number; wall: number; color: string; tex: Tex; roof: string; rise: number; trim: string; door: number; doorColor: string; beams?: boolean }
 /** Grundkörper mit Satteldach. Die Vorderseite zeigt nach +y, die Traufe zum Betrachter. */
-function shell(o: HouseOpts): { m: Model; f: number; top: number } {
+export function shell(o: HouseOpts): { m: Model; f: number; top: number } {
   const m = new Model(), { hw, hd, wall, rise } = o, z0 = 0.26;
   m.add(STONE, stones(0.24), box(0, 0, 0.13, hw + 0.07, hd + 0.07, 0.15, 0.02));
   m.add(o.color, o.tex, box(0, 0, z0 + wall / 2, hw, hd, wall / 2), profile('x', 0, 0, hw - 0.01, [[-hd, z0 + wall - 0.4], [-hd, z0 + wall], [0, z0 + wall + rise], [hd, z0 + wall], [hd, z0 + wall - 0.4]]));
@@ -25,8 +25,8 @@ function shell(o: HouseOpts): { m: Model; f: number; top: number } {
 }
 /** Große Tafel über der Tür, von vorn lesbar. */
 const board = (m: Model, x: number, f: number, z: number, hw: number, color: string) => { m.add(WOOD, grain, box(x, f + 0.05, z, hw + 0.05, 0.05, 0.21, 0.02)); m.add(color, undefined, box(x, f + 0.09, z, hw, 0.04, 0.16, 0.02)); };
-const chimney = (m: Model, x: number, y: number, z0: number, z1: number) => { m.add('#b9654f', bricks(), box(x, y, (z0 + z1) / 2, 0.2, 0.18, (z1 - z0) / 2)); m.add(STONE, undefined, box(x, y, z1, 0.26, 0.24, 0.05)); m.smoke = [x, y, z1 + 0.25]; };
-const bushes = (m: Model, ...at: [number, number, number, string][]) => at.forEach(([x, y, r, c], i) => { m.add(GREEN, leaves(1.4, 0.06), lumpy(ell(x, y, r * 0.8, r, r * 0.8, r), 0.03, 8, i)); for (let k = 0; k < 4; k++) m.add(c, undefined, sph(x + Math.cos(k * 1.9) * r * 0.7, y + Math.abs(Math.sin(k * 1.9)) * r * 0.75, r * (0.9 + (k % 2) * 0.55), 0.045)); });
+export const chimney = (m: Model, x: number, y: number, z0: number, z1: number) => { m.add('#b9654f', bricks(), box(x, y, (z0 + z1) / 2, 0.2, 0.18, (z1 - z0) / 2)); m.add(STONE, undefined, box(x, y, z1, 0.26, 0.24, 0.05)); m.smoke = [x, y, z1 + 0.25]; };
+export const bushes = (m: Model, ...at: [number, number, number, string][]) => at.forEach(([x, y, r, c], i) => { m.add(GREEN, leaves(1.4, 0.06), lumpy(ell(x, y, r * 0.8, r, r * 0.8, r), 0.03, 8, i)); for (let k = 0; k < 4; k++) m.add(c, undefined, sph(x + Math.cos(k * 1.9) * r * 0.7, y + Math.abs(Math.sin(k * 1.9)) * r * 0.75, r * (0.9 + (k % 2) * 0.55), 0.045)); });
 
 export function bakery(): Model {
   const { m, f } = shell({ hw: 1.72, hd: 1.55, wall: 1.45, color: '#f6dcb4', tex: speckle(0.7, 0.09), roof: '#c9784a', rise: 1.25, trim: DARK, door: 1.15, doorColor: '#c25a4a', beams: true });

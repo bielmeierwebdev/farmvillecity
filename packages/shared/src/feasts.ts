@@ -1,3 +1,4 @@
+import { FOLK_DOING } from './folk';
 import type { Face } from './avatar';
 import { areaBlocked, MAPS, OCCS } from './areas';
 import { hash, MAP_SIZE } from './config';
@@ -98,12 +99,12 @@ export function feastFinds(e: Feast): Pt[] {
   return l;
 }
 export interface FeastSpot { x: number; y: number; dir: number; anim: AnimName; text: string; face: Face; /** dreht sich zur Musik */ dance?: boolean }
-const ORDER: NpcId[] = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma'];
+const ORDER: NpcId[] = ['martha', 'ben', 'clara', 'oskar', 'finn', 'emma', 'quirin', 'hedda', 'thilda', 'jonte', 'ayla'];
 const DOING: Record<FeastKind, Record<NpcId, [AnimName, string]>> = {
-  hunt: { martha: ['harvest', 'schaut unter jeden Halm'], ben: ['idle', 'sucht mit den Händen in den Taschen'], clara: ['use', 'hakt gefundene Verstecke ab'], oskar: ['harvest', 'kriecht durchs Gras'], finn: ['wave', 'glaubt, er hätte etwas gesehen'], emma: ['harvest', 'hebt vorsichtig ein Blatt an'] },
-  dance: { martha: ['idle', 'tanzt und lacht'], ben: ['idle', 'wippt im Takt'], clara: ['idle', 'zählt leise die Schritte mit'], oskar: ['idle', 'tanzt, dass der Boden bebt'], finn: ['idle', 'dreht sich viel zu schnell'], emma: ['idle', 'tanzt mit geschlossenen Augen'] },
-  pot: { martha: ['use', 'schmeckt die Suppe ab'], ben: ['idle', 'hält seine Schale fest'], clara: ['wave', 'begrüßt alle am Kessel'], oskar: ['use', 'schürt das Feuer'], finn: ['wave', 'will noch einen Nachschlag'], emma: ['idle', 'wärmt sich die Hände'] },
-  catch: { martha: ['fish', 'angelt mit einem Stück Brot'], ben: ['fish', 'angelt und schweigt zufrieden'], clara: ['fish', 'angelt streng nach Anleitung'], oskar: ['fish', 'angelt mit einem riesigen Haken'], finn: ['fish', 'zieht viel zu früh'], emma: ['fish', 'redet den Fischen gut zu'] },
+  hunt: { martha: ['harvest', 'schaut unter jeden Halm'], ben: ['idle', 'sucht mit den Händen in den Taschen'], clara: ['use', 'hakt gefundene Verstecke ab'], oskar: ['harvest', 'kriecht durchs Gras'], finn: ['wave', 'glaubt, er hätte etwas gesehen'], emma: ['harvest', 'hebt vorsichtig ein Blatt an'], ...FOLK_DOING.hunt },
+  dance: { martha: ['idle', 'tanzt und lacht'], ben: ['idle', 'wippt im Takt'], clara: ['idle', 'zählt leise die Schritte mit'], oskar: ['idle', 'tanzt, dass der Boden bebt'], finn: ['idle', 'dreht sich viel zu schnell'], emma: ['idle', 'tanzt mit geschlossenen Augen'], ...FOLK_DOING.dance },
+  pot: { martha: ['use', 'schmeckt die Suppe ab'], ben: ['idle', 'hält seine Schale fest'], clara: ['wave', 'begrüßt alle am Kessel'], oskar: ['use', 'schürt das Feuer'], finn: ['wave', 'will noch einen Nachschlag'], emma: ['idle', 'wärmt sich die Hände'], ...FOLK_DOING.pot },
+  catch: { martha: ['fish', 'angelt mit einem Stück Brot'], ben: ['fish', 'angelt und schweigt zufrieden'], clara: ['fish', 'angelt streng nach Anleitung'], oskar: ['fish', 'angelt mit einem riesigen Haken'], finn: ['fish', 'zieht viel zu früh'], emma: ['fish', 'redet den Fischen gut zu'], ...FOLK_DOING.catch },
 };
 /** Wo das Dorf beim Fest steht. Je Person ein bis zwei Plätze rund um die Mitte. */
 const placed = new Map<string, Record<NpcId, FeastSpot[]>>();
@@ -116,9 +117,9 @@ export function feastSpots(e: Feast): Record<NpcId, FeastSpot[]> {
   ORDER.forEach((id, i) => {
     const [anim, text] = DOING[kind][id], face: Face = id === 'ben' ? 'smile' : 'laugh', spot = (p: Pt, q: Pt): FeastSpot => ({ ...p, dir: look(p, q), anim, text, face, ...(kind === 'dance' ? { dance: true } : {}) });
     if (kind === 'catch') { const p = near(c.x, c.y, (t) => !!wet(t)), w = wet(p) ?? [1, 0]; out[id] = [spot(p, { x: p.x + w[0], y: p.y + w[1] })]; return; }
-    const at2 = (turn: number, r: number) => { const a = ((i + turn) / 6) * Math.PI * 2 + 0.4; return near(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r); };
+    const at2 = (turn: number, r: number) => { const a = ((i + turn) / ORDER.length) * Math.PI * 2 + 0.4; return near(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r); };
     if (kind === 'hunt') { const a = at2(0, 5 + hash(i, e.day) * 4), b = at2(0.4, 6 + hash(e.day, i) * 4); out[id] = [spot(a, b), spot(b, { x: b.x + 1, y: b.y + 1 })]; }
-    else { const p = at2(0, kind === 'dance' ? 2.6 : 2.1); out[id] = [spot(p, c)]; }
+    else { const p = at2(0, kind === 'dance' ? 3.4 : 2.9); out[id] = [spot(p, c)]; }
   });
   if (placed.size > 8) placed.clear(); placed.set(e.key, out);
   return out;

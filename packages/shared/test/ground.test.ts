@@ -4,7 +4,7 @@ import { ActionSchema, applyAction, boxKey, canPlace, connections, dayStart, DEF
 const now = dayStart(3); let n = 0;
 const farm = (level = 9): FarmState => {
   const f = starterFarm(now), objects = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 90000, gems: 20, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 900, stone: 900, ore: 90 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 90000, gems: 20, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 2, life: NEW_LIFE }, objects, plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), inventory: { wood: 900, stone: 900, ore: 90 }, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 };
 const run = (s: FarmState, a: Action) => mergePatch(s, applyAction(s, a, now, () => `n${n++}`));
 const build = (s: FarmState, d: Partial<Design>) => run(s, { type: 'design', ...NO_DESIGN, ...d });

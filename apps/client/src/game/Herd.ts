@@ -8,6 +8,7 @@ const STEP = 120;
 /** Die Tiere einer Farm. Ihr Weg folgt aus der Serverzeit, hier wird nur zwischen zwei Stellen geglättet. */
 export class Herd {
   readonly beasts = new Map<string, Beast>(); private yards = new Map<string, Pt[]>(); private timer = STEP; private slow = 0;
+  /** Dieses Tier ist gerade auf dem Arm */ carried: string | null = null;
   constructor(private scene: Phaser.Scene, private reframe: (i: Img, name: string) => void) {}
   clear() { for (const b of this.beasts.values()) this.drop(b); this.beasts.clear(); }
   private drop(b: Beast) { b.img.destroy(); b.shadow.destroy(); b.mark.destroy(); }
@@ -35,7 +36,7 @@ export class Herd {
     }
     const k = this.timer / STEP, s = zoom > 2 ? 2 / zoom : 1;
     for (const b of this.beasts.values()) {
-      const p = b.to, on = !!p;
+      const p = b.to, on = !!p && b.a.id !== this.carried;
       b.img.setVisible(on); b.shadow.setVisible(on); b.mark.setVisible(on && !!b.icon);
       if (!p) continue;
       // Nach einem Umbau oder bei Sonnenaufgang springt die Stelle: dann nicht quer über den Hof gleiten
@@ -51,7 +52,7 @@ export class Herd {
   /** Tier unter dem Zeiger. */
   at(wx: number, wy: number): Beast | null {
     let best: Beast | null = null;
-    for (const b of this.beasts.values()) { if (!b.to) continue; const r = b.a.kind === 'chicken' ? [10, 26] : [20, 40], dx = wx - isoX(b.x, b.y), dy = wy - isoY(b.x, b.y); if (Math.abs(dx) < r[0] && dy > -r[1] && dy < 6 && (!best || b.x + b.y > best.x + best.y)) best = b; }
+    for (const b of this.beasts.values()) { if (!b.to || b.a.id === this.carried) continue; const r = b.a.kind === 'chicken' ? [10, 26] : [20, 40], dx = wx - isoX(b.x, b.y), dy = wy - isoY(b.x, b.y); if (Math.abs(dx) < r[0] && dy > -r[1] && dy < 6 && (!best || b.x + b.y > best.x + best.y)) best = b; }
     return best;
   }
 }

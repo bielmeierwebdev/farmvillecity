@@ -14,7 +14,7 @@ const ask = <T>(c: C, ev: string, ...a: unknown[]) => new Promise<Reply<T>>((r) 
 async function person(name: string) { const c: C = io(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true }); clients.push(c); const r = ok(await ask<{ token: string; state: FarmState }>(c, 'session:create', { name, avatar: DEFAULT_AVATAR })); return { c, id: r.state.player.id, state: r.state }; }
 const enter = (c: C, g: object) => ask<Entered>(c, 'world:enter', g), act = (c: C, a: object) => ask<Patch>(c, 'action', a);
 const steps = async (c: C, l: [number, number][]) => { for (const [x, y] of l) { t += 600; c.emit('world:move', { x, y, dir: 1, anim: 'walk' }); await new Promise((r) => setTimeout(r, 15)); } };
-beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
+beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
 afterAll(() => stop());
 
 describe('Haus auf dem Server', () => {

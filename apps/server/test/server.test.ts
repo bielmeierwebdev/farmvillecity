@@ -1,12 +1,14 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { starterFarm, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, isBlocked, MAP_SIZE, npcAt, occupancy, SPAWN, VILLAGE_OCC, weatherOf, type Action, type Area, type ClientEvents, type FarmState, type Patch, type Reply, type ServerEvents } from '@fl/shared';
+import { eq } from 'drizzle-orm';
+import { plots } from '../src/schema';
 import { openDb } from '../src/db';
 import { Game } from '../src/game';
 import { startServer } from '../src/server';
 
 let dry = 0; while (weatherOf(dry) === 'rain') dry++;
-let t = dayStart(dry), port = 0, stop: () => Promise<void>, game: Game;
+let t = dayStart(dry) + DAY_MS / 3, port = 0, stop: () => Promise<void>, game: Game;
 type C = Socket<ServerEvents, ClientEvents>;
 const clients: C[] = [];
 const connect = () => { const c: C = io(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true }); clients.push(c); return c; };
@@ -20,25 +22,27 @@ async function walk(c: C, s: Pick<FarmState, 'objects'>, x: number, y: number, f
 }
 const ok = <T>(r: Reply<T>): T => { if (!r.ok) throw new Error(r.error); return r.data; };
 
+/** Lässt alles auf der Farm reif werden. */
+const ripen = (id: string) => game.db.update(plots).set({ progress: 4, at: t }).where(eq(plots.playerId, id));
+
 beforeAll(async () => {
   const d = await openDb({});
   game = new Game(d.db, starterFarm);
-  const s = startServer(game, { port: 0, clock: () => t });
+  const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t });
   port = await s.ready;
   stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); };
 }, 60_000);
 afterAll(() => stop());
 
 describe('Server', () => {
-  it('speichert Anbau dauerhaft und lässt offline weiterwachsen', async () => {
+  it('speichert Anbau dauerhaft und zeigt ihn beim Wiederkommen', async () => {
     const a = connect(), { token, state } = ok(await create(a));
     expect(JSON.stringify(state)).not.toContain('tokenHash');
     expect((await act(a, { type: 'plant', x: 6, y: 17, crop: 'wheat' })).ok).toBe(false); // zu weit weg
     await walk(a, state, 7, 19);
     ok(await act(a, { type: 'plant', x: 6, y: 17, crop: 'wheat' }));
     expect((await act(a, { type: 'harvest', x: 6, y: 17 })).ok).toBe(false);
-    a.disconnect();
-    t += 2 * 60_000;
+    a.disconnect(); await ripen(state.player.id);
     const b = connect(), s = ok(await resume(b, token))!;
     expect(s.plots['6,17'].crop).toBe('wheat');
     await walk(b, s, 7, 19);
@@ -48,11 +52,11 @@ describe('Server', () => {
     const a = connect(), { token, state } = ok(await create(a));
     await walk(a, state, 7, 19);
     ok(await act(a, { type: 'plant', x: 6, y: 17, crop: 'wheat' }));
-    t += 3 * 60_000;
+    await ripen(state.player.id);
     ok(await act(a, { type: 'harvest', x: 6, y: 17 }));
     const r = await Promise.all(Array.from({ length: 8 }, () => act(a, { type: 'sell', item: 'wheat', qty: 2 })));
     expect(r.filter((e) => e.ok)).toHaveLength(1);
-    expect(ok(await resume(a, token))!.player.coins).toBe(158);
+    expect(ok(await resume(a, token))!.player).toMatchObject({ coins: 150, life: { bin: { wheat: 2 } } });
   });
   it('weist Unangemeldete, falsche Schlüssel und kaputte Anfragen ab', async () => {
     const a = connect();
@@ -78,7 +82,7 @@ describe('Server', () => {
     ok(await new Promise<Reply<null>>((r) => a.emit('photo:delete', p.photo.id, r)));
     expect(ok(await new Promise<Reply<unknown[]>>((r) => a.emit('photo:list', r as never)))).toEqual([]);
   });
-  it('merkt sich Freundschaft, Auftrag und Erinnerungen dauerhaft', async () => {
+  it('merkt sich Freundschaft und Erinnerungen dauerhaft', async () => {
     const keep = t; t = dayStart(400) + DAY_MS * (8.5 / 24);
     const a = connect(), { token } = ok(await create(a, 'Mia'));
     expect((await act(a, { type: 'talk', npc: 'martha' })).ok).toBe(false); // noch auf der Farm
@@ -87,11 +91,9 @@ describe('Server', () => {
     ok(await act(a, { type: 'talk', npc: 'martha' }));
     const gifts = await Promise.all(Array.from({ length: 5 }, () => act(a, { type: 'answer', npc: 'martha', topic: 'martha_bread', option: 2 })));
     expect(gifts.filter((e) => e.ok)).toHaveLength(1);
-    ok(await act(a, { type: 'favor', npc: 'martha', favor: 'martha1', step: 'accept' }));
-    expect((await act(a, { type: 'favor', npc: 'martha', favor: 'martha1', step: 'deliver' })).ok).toBe(false);
     expect((await act(a, { type: 'gift', npc: '__proto__', item: 'wheat' })).ok).toBe(false);
     const b = ok(await resume(connect(), token))!.bonds.martha!;
-    expect(b).toMatchObject({ points: 13, favor: 'martha1', done: [] });
+    expect(b).toMatchObject({ points: 13, favor: null, done: [] });
     expect(b.memories['choice:martha_bread']).toMatchObject({ value: '2', count: 1 });
     expect(Object.keys(b.memories).sort()).toEqual(['choice:martha_bread', 'met:first']);
     t = keep;

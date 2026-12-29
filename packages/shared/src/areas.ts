@@ -9,13 +9,13 @@ import { VILLAGE, VILLAGE_OCC } from './village';
 
 export interface AreaDef { name: string; icon: string; text: string }
 export const AREAS: Record<SharedArea, AreaDef> = {
-  village: { name: 'Sonnental', icon: 'village', text: 'Das Dorf mit Bäckerei, Schmiede und Rathaus.' },
-  forest: { name: 'Flüsterwald', icon: 'mushroom', text: 'Holz, Pilze und Beeren. Der Weg beginnt im Westen des Dorfs.' },
+  village: { name: 'Sonnental', icon: 'village', text: 'Das Dorf mit Bäckerei, Schmiede, Rathaus und Wirtshaus.' },
+  forest: { name: 'Flüsterwald', icon: 'mushroom', text: 'Holz, Pilze, Beeren und Heddas Zimmerei. Der Weg beginnt im Westen des Dorfs.' },
   lake: { name: 'Spiegelsee', icon: 'perch', text: 'Hier beißen die Fische. Der Weg beginnt im Osten des Dorfs.' },
-  orchard: { name: 'Obstplantage', icon: 'apple', text: 'Kirschen, Äpfel, Pflaumen und Honig, je nach Jahreszeit. Du erreichst sie über den Nordweg am Spiegelsee.' },
-  quarry: { name: 'Alter Steinbruch', icon: 'stone', text: 'Stein und Erz für große Bauvorhaben. Du erreichst ihn durch den Wald.' },
+  orchard: { name: 'Obstplantage', icon: 'apple', text: 'Obst und Honig, je nach Jahreszeit, dazu Aylas Gärtnerei. Du erreichst sie über den Nordweg am Spiegelsee.' },
+  quarry: { name: 'Alter Steinbruch', icon: 'stone', text: 'Stein, Erz und das Labor von Professor Blitz. Du erreichst ihn durch den Wald.' },
   fair: { name: 'Festwiese', icon: 'fest', text: 'In jeder Jahreszeit feiert hier das ganze Tal. Der Weg beginnt im Süden des Dorfs.' },
-  beach: { name: 'Muschelbucht', icon: 'shell', text: 'Sand, Wellen und Meeresfische. Am Steg liegt der Kutter „Möwe“. Der Weg führt am Südufer des Spiegelsees entlang.' },
+  beach: { name: 'Muschelbucht', icon: 'shell', text: 'Sand, Wellen, Meeresfische und Jontes Hütte. Am Steg liegt der Kutter „Möwe“. Der Weg führt am Südufer des Spiegelsees entlang.' },
   sea: { name: 'Offenes Meer', icon: 'boat', text: 'Hier draußen beißt es schneller, und manche Fische gibt es nur hier.' },
 };
 const MIN = 60_000;
@@ -43,11 +43,11 @@ export const nodeDef = (k: NodeKind): NodeDef => NODES[k];
 export function seasonHint(k: NodeKind): string { const d = nodeDef(k), l = SEASONS.filter((s) => !d.rest?.includes(s)).map((s) => SEASON_NAMES[s]); return `${itemName(d.item)} gibt es nur im ${l.length > 1 ? `${l.slice(0, -1).join(', ')} und ` : ''}${l[l.length - 1]}.`; }
 
 function forest() {
-  const { out, row, all, scatter, meadow, grove } = layout('forest', 'f');
+  const { out, put, row, all, scatter, meadow, grove } = layout('forest', 'f'); put('workshop', 22, 13); row('path_dirt', 22, 26, 16); all([['log', 27, 14], ['log', 21, 14]]);
   row('path_dirt', 10, 28, 17); row('path_dirt', 10, 10, 3, 24); row('path_dirt', 11, 20, 24); row('path_dirt', 20, 20, 18, 23);
-  all([['signpost', 27, 16], ['signpost', 11, 16], ['campfire', 15, 20], ['bench', 14, 18], ['stump', 13, 21], ['stump', 17, 21], ['lantern', 21, 16], ['lantern', 9, 23], ['tent', 16, 13]]);
+  all([['signpost', 27, 16], ['signpost', 11, 16], ['campfire', 15, 20], ['bench', 14, 18], ['stump', 13, 21], ['stump', 17, 21], ['lantern', 21, 15], ['lantern', 9, 23], ['tent', 16, 13]]);
   all([['log', 7, 8], ['log', 13, 11], ['log', 23, 8], ['log', 24, 21], ['log', 6, 21], ['log', 17, 27], ['mushrooms', 5, 13], ['mushrooms', 13, 6], ['mushrooms', 19, 13], ['mushrooms', 26, 12], ['mushrooms', 8, 26], ['mushrooms', 22, 26], ['mushrooms', 7, 18],
-    ['berrybush', 16, 9], ['berrybush', 24, 14], ['berrybush', 12, 26], ['berrybush', 26, 24], ['berrybush', 4, 10], ['find', 20, 6], ['find', 5, 16], ['find', 26, 27], ['find', 17, 22]]);
+    ['berrybush', 16, 9], ['berrybush', 27, 19], ['berrybush', 12, 26], ['berrybush', 26, 24], ['berrybush', 4, 10], ['find', 20, 6], ['find', 5, 16], ['find', 26, 27], ['find', 17, 22]]);
   // Holzschlag im Nordosten, Lichtung im Südwesten
   grove(18, 3, 28, 12, 0.85, ['oak', 'pine', 'oak', 'birch']); meadow(4, 19, 9, 27);
   scatter(0.42, 31, ['pine', 'oak', 'birch', 'pine', 'oak', 'bush']);
@@ -68,7 +68,7 @@ function lake() {
   return out;
 }
 function orchard() {
-  const { out, row, all, scatter, meadow } = layout('orchard', 'o');
+  const { out, put, row, all, scatter, meadow } = layout('orchard', 'o'); put('nursery', 8, 19); row('path_dirt', 8, 11, 22); all([['planter', 12, 19], ['planter', 12, 20], ['flowers_red', 7, 20], ['flowers_blue', 7, 21]]);
   row('path_dirt', 6, 6, 6, 28); row('path_dirt', 7, 26, 14); row('path_dirt', 7, 21, 23);
   all([['signpost', 7, 27], ['press', 22, 22], ['crate', 24, 22], ['crate', 24, 23], ['crate', 8, 13], ['crate', 20, 15], ['cart', 5, 21], ['hay', 26, 25], ['hay', 25, 25], ['barrel', 21, 21], ['bench', 13, 15], ['bench', 12, 21], ['lantern', 7, 15], ['lantern', 26, 13], ['lantern', 7, 22], ['lantern', 20, 22], ['campfire', 21, 26], ['stump', 22, 27], ['stump', 20, 27]]);
   for (let x = 9; x <= 24; x += 3) all([['cherry_tree', x, 8], ['apple_tree', x, 11], ['plum_tree', x, 18]]);
@@ -82,7 +82,7 @@ function orchard() {
   return out;
 }
 function quarry() {
-  const { out, put, row, all, scatter, grove } = layout('quarry', 'q');
+  const { out, put, row, all, scatter, grove } = layout('quarry', 'q'); put('lab', 12, 22); row('path_dirt', 11, 17, 25); all([['barrel', 16, 23], ['lantern', 11, 24]]);
   all([['cliff', 4, 3], ['cliff', 7, 3], ['cliff', 10, 3], ['mine', 13, 3], ['cliff', 16, 3], ['cliff', 19, 3], ['cliff', 22, 3], ['cliff', 3, 6], ['cliff', 25, 6], ['cliff', 3, 11], ['cliff', 26, 11]]);
   all([['signpost', 11, 27], ['cart', 17, 8], ['cart', 8, 14], ['barrel', 18, 7], ['lantern', 12, 7], ['lantern', 17, 7], ['lantern', 11, 21], ['campfire', 20, 18], ['bench', 19, 20]]);
   all([['boulder', 7, 9], ['boulder', 10, 10], ['boulder', 21, 8], ['boulder', 23, 14], ['boulder', 15, 16], ['boulder', 7, 18], ['boulder', 24, 20], ['ore', 8, 6], ['ore', 21, 11], ['ore', 13, 12], ['ore', 23, 9], ['find', 5, 15], ['find', 26, 17], ['find', 16, 23]]);
@@ -105,12 +105,12 @@ function fair() {
   return out;
 }
 function beach() {
-  const { out, put, row, all, scatter } = layout('beach', 'b');
+  const { out, put, row, all, scatter } = layout('beach', 'b'); put('beach_hut', 18, 4); row('path_dirt', 13, 21, 7);
   row('path_dirt', 3, 12, 7); for (let y = 8; terrainAt(12, y, 'beach') === 'grass'; y++) put('path_dirt', 12, y);
   for (let y = 17; y <= 26; y++) put('jetty', 12, y); row('jetty', 13, 20, 26); put('cutter', 13, 23);
   all([['signpost', 4, 6], ['signpost', 13, 16], ['lantern', 10, 8], ['lantern', 11, 16], ['barrel', 10, 16], ['crate', 10, 15], ['beach_chair', 16, 13], ['beach_chair', 20, 14], ['beach_chair', 6, 14], ['parasol', 18, 14], ['parasol', 8, 13], ['sandcastle', 23, 16], ['campfire', 25, 13], ['stump', 26, 14], ['stump', 24, 12],
     ['palm', 4, 13], ['palm', 9, 11], ['palm', 14, 12], ['palm', 19, 11], ['palm', 22, 12], ['palm', 27, 12], ['palm', 28, 15], ['palm', 3, 16], ['boat', 23, 20], ['buoy', 8, 23], ['buoy', 25, 24], ['buoy', 22, 27], ['buoy', 5, 20]]);
-  all([['shells', 5, 17], ['shells', 8, 16], ['shells', 15, 16], ['shells', 18, 16], ['shells', 21, 17], ['shells', 26, 16], ['driftwood', 4, 15], ['driftwood', 17, 15], ['driftwood', 27, 14], ['berrybush', 20, 6], ['berrybush', 7, 4], ['find', 5, 11], ['find', 24, 15], ['find', 15, 14], ['find', 25, 5]]);
+  all([['shells', 5, 17], ['shells', 8, 16], ['shells', 15, 16], ['shells', 18, 16], ['shells', 21, 17], ['shells', 26, 16], ['driftwood', 4, 15], ['driftwood', 17, 15], ['driftwood', 27, 14], ['berrybush', 24, 6], ['berrybush', 7, 4], ['find', 5, 11], ['find', 24, 15], ['find', 15, 14], ['find', 25, 5]]);
   scatter(0.2, 81, ['birch', 'hydrangea', 'bush', 'pine', 'oak']);
   all([['flowers_yellow', 8, 6], ['flowers_red', 14, 8], ['flowers_blue', 17, 7], ['flowers_yellow', 22, 8], ['bench', 15, 6]]);
   return out;

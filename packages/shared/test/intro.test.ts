@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, CROPS, dayStart, DEFAULT_AVATAR, guideOf, introOpen, introScene, mergePatch, met, newFarm, NEW_LIFE, realDay, type Action, type FarmState } from '../src';
+import { DAY_MS, applyAction, CROPS, dayStart, DEFAULT_AVATAR, guideOf, introOpen, introScene, mergePatch, met, newFarm, NEW_LIFE, realDay, type Action, type FarmState } from '../src';
 
 const T = dayStart(1) + 20 * 60_000; let id = 0; const nid = () => `n${++id}`;
 function farm(): FarmState {
@@ -24,7 +24,7 @@ describe('Anfang', () => {
     let s = run(farm(), { type: 'intro' }); const spots = [[4, 12], [5, 12], [4, 13], [5, 13], [15, 13], [16, 13], [15, 14], [16, 14], [17, 13], [17, 14]] as const, step = (now = T) => guideOf(s, now)?.id;
     expect(step()).toBe('till'); let n = 0; for (const [x, y] of spots) { if (n === 4) break; try { s = run(s, { type: 'till', x, y }); n++; } catch { /* besetzt */ } } expect(n).toBe(4); expect(step()).toBe('plant');
     for (const p of Object.values(s.plots)) s = run(s, { type: 'plant', x: p.x, y: p.y, crop: 'wheat' }); if (step() === 'water') for (const p of Object.values(s.plots)) s = run(s, { type: 'water', x: p.x, y: p.y });
-    expect(step()).toBe('grow'); const late = T + CROPS.wheat.minutes * 60_000 * 2; expect(step(late)).toBe('harvest');
+    expect(step()).toBe('grow'); for (const k in s.plots) s.plots[k] = { ...s.plots[k], wetUntil: T + 30 * DAY_MS }; const late = T + (CROPS.wheat.days + 1) * DAY_MS; expect(step(late)).toBe('harvest');
     for (const p of Object.values(s.plots)) s = run(s, { type: 'harvest', x: p.x, y: p.y }, late); expect(step(late)).toBe('sell'); s = run(s, { type: 'sell', item: 'wheat', qty: 1 }, late); expect(guideOf(s, late)).toBeNull();
   });
 });

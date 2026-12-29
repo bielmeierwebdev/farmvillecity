@@ -44,8 +44,8 @@ describe('Farm selbst bestimmen', () => {
     const a: Action = { type: 'sweep', wild: true, fresh: true }, s = run(state(starterFarm(now)), a), f = state(newFarm(now)); expect(kindsOf(s)).toEqual(kindsOf(f)); expect(() => run(s, a)).toThrow('Morgen geht es wieder'); expect(Object.values(run(s, { type: 'dawn' }).objects).some((o) => o.kind === 'wild_oak')).toBe(true);
   });
   it('wo jemand baut, wächst nichts, und Wildes lässt sich nicht zu Geld machen', () => {
-    let s = run(state(newFarm(now)), { type: 'dawn' }); s = run(s, { type: 'sweep', wild: true }); s = run(s, add('barn', 22, 3)); const q = mergePatch(s, sprout(s, dayStart(60), () => `s${n++}`)!);
-    for (const o of Object.values(q.objects)) if (isWild(o.kind)) expect(o.x < 21 || o.x > 27 || o.y > 8).toBe(true);
+    let s = run(state(newFarm(now)), { type: 'dawn' }); s = run(s, { type: 'sweep', wild: true }); s = run(s, add('barn', 20, 3)); const q = mergePatch(s, sprout(s, dayStart(60), () => `s${n++}`)!);
+    for (const o of Object.values(q.objects)) if (isWild(o.kind)) expect(o.x < 19 || o.x > 25 || o.y > 8).toBe(true);
     const t = Object.values(q.objects).find((o) => isWild(o.kind))!; expect(() => run(q, { type: 'design', ...NO_DESIGN, stow: [t.id] })).toThrow();
   });
   it('draußen gibt es Wiesen zum Mähen, sie wachsen nach', () => {

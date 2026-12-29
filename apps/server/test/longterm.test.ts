@@ -21,7 +21,7 @@ async function walk(c: C, area: PublicArea, from: { x: number; y: number }, x: n
   const path = findPath(MAP_SIZE, block, () => 1, { x: Math.floor(from.x), y: Math.floor(from.y) }, goals)!;
   for (const p of path) { t += 600; c.emit('world:move', { x: p.x + 0.5, y: p.y + 0.5, dir: 0, anim: 'walk' }); await new Promise((r) => setTimeout(r, 12)); }
 }
-beforeAll(async () => { const d = await openDb({}); db = d.db; game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
+beforeAll(async () => { const d = await openDb({}); db = d.db; game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
 afterAll(() => stop());
 
 describe('Gebiete und Feste auf dem Server', () => {
@@ -44,7 +44,7 @@ describe('Gebiete und Feste auf dem Server', () => {
     await game.db.transaction((tx) => game.write(tx, id, { bonds: { ben: { points: 0, talkDay: 0, giftDay: 0, favor: null, done: [], memories: { 'met:first': { kind: 'met', ref: 'first', value: '', count: 1, at: 1 } } } } }));
     const cast = ok(await ask<Patch>(c, 'action', { type: 'cast', area: 'lake', ...w })).player!.life.cast!; expect(cast).toEqual({ x: w.x, y: w.y });
     const bite = (await game.load(id)).player.life.cast!.bite!, told = new Promise<{ ms: number }>((r) => c.once('world:bite', r)); let early = false; void told.then(() => { early = true; });
-    await new Promise((r) => setTimeout(r, 250)); expect(early).toBe(false); t = bite.at + 200; expect((await told).ms).toBe(bite.until - t);
+    await new Promise((r) => setTimeout(r, 250)); expect(early).toBe(false); t = bite.at + 500; expect((await told).ms).toBe(bite.until - t);
     const p = ok(await ask<Patch>(c, 'action', { type: 'reel' })); expect(p.caught).toMatchObject({ why: 'ok', fish: bite.fish });
     expect((await game.load(id)).inventory[bite.fish]).toBe(1);
   });
@@ -65,7 +65,7 @@ describe('Gebiete und Feste auf dem Server', () => {
     await game.db.update(players).set({ coins: 9000, stats: { photo: 40 } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { inventory: { wood: 60, stone: 30 } }));
     ok(await go(c, 'home')); ok(await ask(c, 'action', { type: 'expand', what: 'land' })); ok(await ask(c, 'action', { type: 'expand', what: 'house' }));
     for (let i = 0; i < 3; i++) ok(await ask(c, 'action', { type: 'trophy', trophy: 'photo' })); ok(await ask(c, 'action', { type: 'title', title: 'Auge für Schönes' }));
-    const s = await game.load(id); expect(Object.values(s.objects).filter((e) => e.kind === 'house2' || e.kind === 'marker')).toHaveLength(2);
+    const s = await game.load(id); expect(Object.values(s.objects).filter((e) => e.kind === 'house' || e.kind === 'marker')).toHaveLength(2); expect(Object.keys(s.player.life.sites)).toHaveLength(1);
     const p = ok(await ask<Profile>(o.c, 'player:profile', id)); expect(p).toMatchObject({ title: 'Auge für Schönes', trophies: ['photo:1', 'photo:2', 'photo:3'] }); expect(p.rating.points).toBeGreaterThan(100); expect(JSON.stringify(p)).not.toContain('gathered');
     ok(await go(c, 'village')); expect((await ask(c, 'action', { type: 'expand', what: 'land' })).ok).toBe(false);
   });

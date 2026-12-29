@@ -28,7 +28,7 @@ async function walkHome(c: C, farm: FarmState['objects'], from: { x: number; y: 
   const occ = occupancy(farm), p = parcelSpot(farm), block = (x: number, y: number) => isBlocked(occ, x, y), g = { x: Math.floor(from.x), y: Math.floor(from.y) };
   for (const q of findPath(MAP_SIZE, block, () => 1, g, [{ x: p.x + 1, y: p.y }, { x: p.x, y: p.y + 1 }])!) { t += 600; c.emit('world:move', { x: q.x + 0.5, y: q.y + 0.5, dir: 0, anim: 'walk' }); await new Promise((r) => setTimeout(r, 12)); }
 }
-beforeAll(async () => { const d = await openDb({}); db = d.db; game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
+beforeAll(async () => { const d = await openDb({}); db = d.db; game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
 afterAll(() => stop());
 
 const hour = (d: number, h: number) => dayStart(d) + (h / 24) * DAY_MS;
@@ -46,7 +46,7 @@ describe('Stadtfeste und Talversand auf dem Server', () => {
     const s = feastSpots(e).martha[0]; await walk(c, e.def.area, at, s.x, s.y); ok(await ask(c, 'action', { type: 'talk', npc: 'martha' })); ok(await ask(c, 'action', { type: 'feastDance', npc: 'martha' }));
     expect((await ask(c, 'action', { type: 'feastDance', npc: 'martha', stars: 3 })).ok).toBe(false);
     const block = areaBlocked(e.def.area);
-    t += DANCE_MS; const old = last!, far = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1], [2, 1], [-2, -1], [1, 2], [-1, -2]].map(([i, j]) => ({ x: old.x + i, y: old.y + j })).find((p) => !block(p.x, p.y) && Math.hypot(p.x - old.x, p.y - old.y) > 1.5 && Math.hypot(p.x - s.x, p.y - s.y) < 3)!;
+    t += DANCE_MS * 3; const old = last!, far = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1], [2, 1], [-2, -1], [1, 2], [-1, -2]].map(([i, j]) => ({ x: old.x + i, y: old.y + j })).find((p) => !block(p.x, p.y) && Math.hypot(p.x - old.x, p.y - old.y) > 1.5 && Math.hypot(p.x - s.x, p.y - s.y) < 3)!;
     for (const p of findPath(MAP_SIZE, block, () => 1, old, [far])!) await hop(c, p); ok(await ask(c, 'action', { type: 'feastDance', npc: 'martha', stars: 2 })); expect((await game.load(id)).player.life.feast.danced).toEqual(['martha']);
     await db.transaction((tx) => game.write(tx, id, { inventory: { bread: 1 } })); ok(await ask(c, 'action', { type: 'gift', npc: 'martha', item: 'bread' }));
   });

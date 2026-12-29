@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GAME_TITLE, NameSchema } from '@fl/shared';
 import { GameView } from '../game/GameView';
-import { act, createFarm } from '../net/session';
+import { act, createFarm, pauseTime } from '../net/session';
 import { get, set, useStore } from '../store';
 import { Recovery, SignIn } from './Account';
 import { BoatWindow, LiftWindow } from './Boat';
@@ -10,7 +10,7 @@ import { Btn, Icon, Window } from './bits';
 import { PlayerCard } from './Friends';
 import { FestStall } from './Goals';
 import { Glasshouse } from './Story';
-import { GnomeWindow } from './Gnomes';
+import { ElfWatch, GnomeWindow } from './Gnomes';
 import { SpiritTalk } from './Spirits';
 import { RoomsWindow } from './House';
 import { Hud } from './Hud';
@@ -21,8 +21,10 @@ import { FeastPot, ParcelNews } from './Feast';
 import { SceneView } from './Scene';
 import { Talk } from './Talk';
 import { Night } from './Sleep';
+import { Tower } from './Tower';
 import { Smithy } from './Smithy';
-import { Settings, Shop, Storage } from './Windows';
+import { Settings, Shop } from './Windows';
+import { Bag, Chest } from './Bag';
 import { BuildingWindow } from './Yard';
 
 export function App() {
@@ -58,6 +60,11 @@ function Create() {
 }
 function Play() {
   const panel = useStore((s) => s.panel), online = useStore((s) => s.online), phone = useStore((s) => s.phone), talk = useStore((s) => s.talk), scene = useStore((s) => s.scene), card = useStore((s) => s.card), barter = useStore((s) => s.barter), intro = useStore((s) => s.intro);
+  const sleep = useStore((s) => !!s.sleep), dancing = useStore((s) => s.dancing), recovery = useStore((s) => !!s.recovery), [hidden, setHidden] = useState(document.hidden);
+  useEffect(() => { const f = () => setHidden(document.hidden); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  // Wie im Vorbild: Wer liest, redet oder sortiert, verliert keine Zeit
+  const still = hidden || !online || (!dancing && !!(panel || phone || talk || scene || intro || card || barter || sleep || recovery));
+  useEffect(() => { pauseTime(still); }, [still, online]);
   const close = () => set({ panel: null });
   return (
     <>
@@ -68,7 +75,8 @@ function Play() {
       {scene && <SceneView key={scene.id} />}
       {talk && <Talk key={talk} id={talk} />}
       {panel === 'shop' && <Shop onClose={close} />}
-      {panel === 'storage' && <Storage onClose={close} />}
+      {panel === 'storage' && <Bag onClose={close} />}
+      {panel === 'chest' && <Chest onClose={() => set({ panel: null, building: null })} />}
       {panel === 'settings' && <Settings onClose={close} />}
       {panel === 'wardrobe' && <Wardrobe onClose={close} />}
       {(panel === 'stable' || panel === 'work') && <BuildingWindow />}
@@ -76,8 +84,10 @@ function Play() {
       {panel === 'boat' && <BoatWindow onClose={close} />}
       {panel === 'story' && <Glasshouse onClose={close} />}
       {panel === 'spirit' && <SpiritTalk onClose={close} />}
+      <ElfWatch />
       {panel === 'gnome' && <GnomeWindow onClose={close} />}
       {panel === 'lift' && <LiftWindow onClose={close} />}
+      {panel === 'tower' && <Tower onClose={close} />}
       {panel === 'smithy' && <Smithy onClose={close} />}
       {panel === 'pot' && <FeastPot onClose={close} />}
       {panel === 'rooms' && <RoomsWindow onClose={close} />}

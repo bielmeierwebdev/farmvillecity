@@ -1,3 +1,4 @@
+import { produce2, treeIcon } from './harvest';
 import { CROP_IDS, type CropId } from '@fl/shared';
 import { Model, T } from '../render';
 import { box, cap, cut, cyl, ell, h3, lumpy, rot, sph, torus, uni, type Shape } from '../sdf';
@@ -25,10 +26,14 @@ function produce(m: Model, id: CropId, k = 1, dx = 0, dz = 0) {
     case 'corn': m.add('#f6cf45', (x, y, z) => ((Math.floor(z / 0.1) + Math.floor((x - y) / 0.1)) % 2 ? -0.8 : 0.4), cap(P(0, 0.5), P(0, -0.4), 0.2 * k, 0.27 * k)); m.add('#7dbb4e', undefined, cap(P(-0.2, -0.65), P(-0.36, 0.2), 0.17 * k, 0.05 * k), cap(P(0.2, -0.65), P(0.36, 0.2), 0.17 * k, 0.05 * k), cap(P(0, -0.75), P(0, -0.9), 0.08 * k)); break;
     case 'tomato': m.add('#e2443a', undefined, ell(dx, -dx, dz, 0.55 * k, 0.55 * k, 0.48 * k)); for (let i = 0; i < 5; i++) m.add(GREEN, undefined, cap(P(0, 0.47), [dx + Math.cos(i * 1.26) * 0.3 * k, -dx + Math.sin(i * 1.26) * 0.3 * k, dz + 0.42 * k], 0.06 * k, 0.03 * k)); m.add(GREEN, undefined, cap(P(0, 0.45), P(0.05, 0.68), 0.045 * k)); break;
     case 'sunflower': sunHead(m, dx, -dx, dz, 3.2 * k, '#f9c735'); break;
+    default: produce2(m, id, P, k);
   }
 }
+/** Punkt in der Bildebene eines Symbols */
+const FLAT = (x: number, z: number): [number, number, number] => [x * 0.7, -x * 0.7, z];
 export function icons(): Record<string, Model> {
   const o: Record<string, Model> = {};
+  for (const t of ['acorn', 'pinecone', 'birch_seed', 'sapling_apple', 'sapling_cherry', 'sapling_plum']) { o[t] = new Model(); treeIcon(t, o[t], FLAT); }
   const def = (n: string, f: (m: Model) => void) => { const m = M(); f(m); o[n] = m; };
   for (const c of CROP_IDS) {
     def(c, (m) => produce(m, c));

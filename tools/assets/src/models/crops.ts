@@ -1,6 +1,7 @@
 import type { CropId } from '@fl/shared';
 import { Model } from '../render';
 import { cap, cyl, ell, h3, sph } from '../sdf';
+import { crop2 } from './harvest';
 import { speckle } from '../tex';
 
 const G = '#86c65a', G2 = '#68ad4c';
@@ -87,6 +88,8 @@ export function crop(id: CropId, stage: number, phase: number): Model {
         if (stage === 3) m.add('#8fbf4c', undefined, sph(tx + 0.03, y + 0.03, Z + h, 0.09));
         if (ripe) sunHead(m, tx, y, Z + h, 1, '#f9c735');
       }
+      break;
+    default: crop2(m, id, stage, w);
   }
   return m;
 }

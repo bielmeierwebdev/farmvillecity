@@ -1,3 +1,4 @@
+import { ITEM_IDS } from '@fl/shared';
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dayStart, DEFAULT_AVATAR, feeOf, findPath, isBlocked, MAP_SIZE, occupancy, OFFER_MS, type ClientEvents, type DealsView, type FarmState, type Offer, type Patch, type Reply, type ServerEvents } from '@fl/shared';
@@ -26,7 +27,7 @@ const has = async (p: P) => { const s = await game.load(p.id); return { coins: s
 const deals = async (p: P) => ok(await ask<DealsView>(p.c, 'deal:list'));
 async function start() {
   const d = await openDb({}); game = new Game(d.db);
-  const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready;
+  const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready;
   stop = async () => { clients.splice(0).forEach((c) => c.disconnect()); await s.close(); await d.close(); };
 }
 const group = (name: string, body: () => void) => describe(name, () => { beforeAll(start, 60_000); afterAll(() => stop()); body(); });
@@ -62,7 +63,7 @@ group('Dorf kauft ein', () => {
     const a = await person('Solo', { egg: 20 }); ok(await ask(a.c, 'market:sell', { item: 'egg', qty: 5, price: 60 })); ok(await ask(a.c, 'market:sell', { item: 'egg', qty: 5, price: 200 }));
     expect((await deals(a)).mine.filter((o) => o.state === 'open')).toHaveLength(2); t += 60 * 60_000;
     const news = once<{ patch: Patch; text: string }>(a.c, 'deal:news'), [l] = await Promise.all([deals(a), deals(a), deals(a)]); expect((await news).text).toContain('bei dir eingekauft');
-    expect(l.mine.filter((o) => o.state === 'open')).toHaveLength(1); expect(l.mine.find((o) => o.state === 'done')!.by).toMatch(/Martha|Ben|Clara|Oskar|Finn|Emma/); expect(await has(a)).toMatchObject({ coins: 1000 + 60 - feeOf(60), inv: { egg: 10 } });
+    expect(l.mine.filter((o) => o.state === 'open')).toHaveLength(1); expect(l.mine.find((o) => o.state === 'done')!.by).toMatch(/^[A-Z][a-z]+$/); expect(await has(a)).toMatchObject({ coins: 1000 + 60 - feeOf(60), inv: { egg: 10 } });
     expect((await game.load(a.id)).player.stats.trade).toBe(1); t += OFFER_MS; const [open] = (await deals(a)).mine.filter((o) => o.state === 'open'); ok(await ask(a.c, 'deal:cancel', open.id)); expect((await has(a)).inv.egg).toBe(15);
   });
   it('Glashaus und Korb gibt es nur vor Ort', async () => {
@@ -80,7 +81,7 @@ group('Gestalten', () => {
     ok(await ask(a.c, 'world:enter', { to: 'village' })); expect(await ask(a.c, 'action', { type: 'design', ...none, stow: [p.id] })).toMatchObject({ ok: false, error: expect.stringContaining('eigenen Farm') });
   });
 });
-group('Wichtel', () => {
+group('Elfen', () => {
   it('finden kann man sie nur dort, wo sie stecken, und helfen lassen nur auf der eigenen Farm', async () => {
     const a = await person('Sucher'); for (const id of ['krume', 'moos', 'funkel']) expect(await ask(a.c, 'action', { type: 'gnome', id })).toMatchObject({ ok: false, error: expect.stringContaining('niemand') });
     expect(await ask(a.c, 'action', { type: 'gnomeHelp', id: 'krume' })).toMatchObject({ ok: false, error: expect.stringContaining('noch nicht gefunden') });
@@ -113,22 +114,23 @@ group('Geschenke', () => {
     for (let i = 0; i < 5; i++) ok(await gift()); expect((await gift()).ok).toBe(false); expect((await has(a)).inv.jam).toBe(4);
     const l = (await deals(b)).incoming; expect(l).toHaveLength(5); expect(l[0]).toMatchObject({ kind: 'gift', note: 'Lass es dir schmecken', from: { name: 'Olga' } });
     ok(await ask(b.c, 'deal:accept', l[0].id)); expect(await has(b)).toMatchObject({ coins: 1000, inv: { jam: 1 } });
-    // Volles Lager: das Geschenk wartet
-    await game.db.insert(inventory).values({ playerId: b.id, item: 'wheat', qty: 200 }); expect(await ask(b.c, 'deal:accept', l[1].id)).toMatchObject({ ok: false }); expect((await deals(b)).incoming).toHaveLength(4);
+    // Voller Rucksack: das Geschenk wartet
+    await game.db.delete(inventory).where(eq(inventory.playerId, b.id));
+    await game.db.insert(inventory).values(ITEM_IDS.filter((i) => i !== 'jam').slice(0, 40).map((item) => ({ playerId: b.id, item, qty: 1 }))).onConflictDoNothing(); expect(await ask(b.c, 'deal:accept', l[1].id)).toMatchObject({ ok: false }); expect((await deals(b)).incoming).toHaveLength(4);
   });
 });
 group('Stall auf dem Server', () => {
   it('bedient nur, wer davorsteht, und übersteht das Neuladen', async () => {
-    const a = await person('Rita'), b = await person('Sven');
-    const put = ok(await ask<Patch>(a.c, 'action', { type: 'place', kind: 'coop', x: 16, y: 24, rot: 0 })), home = Object.keys(put.objects!)[0];
+    const a = await person('Rita'), b = await person('Sven'); await game.db.transaction((tx) => game.write(tx, a.id, { inventory: { wood: 60, stone: 30 } }));
+    const put = ok(await ask<Patch>(a.c, 'action', { type: 'place', kind: 'coop', x: 16, y: 24, rot: 0 })), home = Object.keys(put.objects!)[0]; await game.db.update(players).set({ life: { ...(await game.load(a.id)).player.life, sites: {} } }).where(eq(players.id, a.id));
     const buy = () => ask<Patch>(a.c, 'action', { type: 'buyAnimal', home, kind: 'chicken' }); expect(await buy()).toMatchObject({ ok: false, error: 'Dafür stehst du zu weit weg.' });
     const occ = occupancy((await game.load(a.id)).objects), way = findPath(MAP_SIZE, (x, y) => isBlocked(occ, x, y), () => 1, { x: 13, y: 11 }, [{ x: 17, y: 26 }])!;
     for (const p of way) { t += 6000; a.c.emit('world:move', { x: p.x + 0.5, y: p.y + 0.5, dir: 1, anim: 'walk' }); await ask(a.c, 'social:get'); }
     ok(await buy()); expect((await ask(b.c, 'action', { type: 'collect', home })).ok).toBe(false);
     ok(await ask(a.c, 'social:act', { type: 'request', id: b.id })); ok(await ask(b.c, 'social:act', { type: 'accept', id: a.id }));
     const e = ok(await ask<{ visit: { animals: object } }>(b.c, 'world:enter', { to: 'visit', id: a.id })); expect(Object.keys(e.visit.animals)).toHaveLength(1);
-    t += 16 * 60_000; const seen = once<{ animals: object }>(b.c, 'world:farm'), r = await Promise.all([1, 2, 3].map(() => ask(a.c, 'action', { type: 'collect', home }))); expect(r.filter((x) => x.ok)).toHaveLength(1); expect(Object.keys((await seen).animals)).toHaveLength(1);
-    expect((await game.load(a.id)).inventory.egg).toBe(2);
+    t += 41 * 60_000; const seen = once<{ animals: object }>(b.c, 'world:farm'), r = await Promise.all([1, 2, 3].map(() => ask(a.c, 'action', { type: 'collect', home }))); expect(r.filter((x) => x.ok)).toHaveLength(1); expect(Object.keys((await seen).animals)).toHaveLength(1);
+    expect((await game.load(a.id)).inventory.egg).toBe(1);
     await expect(game.db.update(inventory).set({ qty: sql`-1` }).where(eq(inventory.playerId, a.id))).rejects.toThrow(); expect((await game.db.select().from(objects).where(eq(objects.id, home)))[0].kind).toBe('coop'); expect(await game.db.select().from(offers)).toHaveLength(0);
   });
 });

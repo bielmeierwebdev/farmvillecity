@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, areaBlocked, areaObjects, chopAt, chopDef, dayStart, DEFAULT_AVATAR, extraOf, footprint, key, litter, MAPS, mergePatch, NEW_LIFE, NEW_TOOLS, objectDef, objectDef as def, OCCS, PUBLIC_AREAS, REGROW, regrowIn, type Action, type FarmState } from '../src/index';
+import { ITEM_IDS, applyAction, areaBlocked, areaObjects, chopAt, chopDef, dayStart, DEFAULT_AVATAR, extraOf, footprint, key, litter, MAPS, mergePatch, NEW_LIFE, NEW_TOOLS, objectDef, objectDef as def, OCCS, PUBLIC_AREAS, REGROW, regrowIn, type Action, type FarmState } from '../src/index';
 
 const now = dayStart(50) + 1000; let n = 0;
-const base = (level = 5, tools = {}): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: { ...NEW_LIFE, tools: { ...NEW_TOOLS, ...tools } } }, objects: {}, plots: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} });
+const base = (level = 5, tools = {}): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins: 0, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 2, life: { ...NEW_LIFE, tools: { ...NEW_TOOLS, ...tools } } }, objects: {}, plots: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} });
 const run = (s: FarmState, a: Action, t = now) => mergePatch(s, applyAction(s, a, t, () => `n${n++}`));
 const of = (area: keyof typeof MAPS, kind: string) => Object.values(MAPS[area]).find((o) => o.kind === kind)!;
 
@@ -34,6 +34,6 @@ describe('Hacken überall', () => {
     const s = { ...base(5, { axe: 4 }), objects: { t: { id: 't', kind: 'oak' as const, x: 20, y: 10, rot: 0 }, r: { id: 'r', kind: 'rock' as const, x: 22, y: 10, rot: 0 }, b: { id: 'b', kind: 'bush' as const, x: 24, y: 10, rot: 0 } } };
     let c = run(s, { type: 'chop', id: 't', area: 'farm' }); expect(c.objects.t).toBeUndefined(); expect(Object.values(c.objects).find((e) => e.x === 20)?.kind).toBe('old_stump'); expect(c.inventory.wood * 4).toBeLessThan(objectDef('oak').price!);
     c = run(c, { type: 'chop', id: 'r', area: 'farm' }); expect(Object.values(c.objects).some((e) => e.x === 22)).toBe(false); expect(() => run(c, { type: 'chop', id: 'b', area: 'farm' })).toThrow('nichts mehr');
-    expect(() => run({ ...s, inventory: { wheat: 9999 } }, { type: 'chop', id: 't', area: 'farm' })).toThrow('Lager ist voll');
+    expect(() => run({ ...s, inventory: Object.fromEntries(ITEM_IDS.filter((i) => i !== 'wood').map((i) => [i, 1])) }, { type: 'chop', id: 't', area: 'farm' })).toThrow('Rucksack ist voll');
   });
 });

@@ -6,7 +6,7 @@ let ids = 0; const newId = () => `n${ids++}`;
 const DAY = 700, T = dayStart(DAY), H = F.DAY_MS / 24;
 function fresh(level = 5, coins = 2000, now = T): FarmState {
   const s = starterFarm(now), objects = Object.fromEntries(s.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
-  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 5, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
+  return { player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: now, store: 2, life: NEW_LIFE }, plots: {}, objects, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {} };
 }
 const run = (s: FarmState, a: Action, now = T) => mergePatch(s, applyAction(s, a, now, newId));
 /** Eine Zeit am selben Tag, zu der jemand ansprechbar ist. */
@@ -24,7 +24,7 @@ describe('Kapitel 1', () => {
       if (step.coins && !step.id.startsWith('open')) expect(s.player.coins).toBe(before.player.coins - step.coins); expect(() => run(s, a, now)).toThrow('nicht dran');
     }
     expect([...new Set(looks)]).toEqual(['ruin', 'clear', 'frame', 'done']); expect(chapterDone(s.player, c)).toBe(true); expect(s.player.gems).toBeGreaterThanOrEqual(c.reward.gems);
-    expect(NPC_IDS.every((n) => s.bonds[n]!.points >= c.reward.points)).toBe(true);
+    expect(NPC_IDS.filter((n) => s.bonds[n]).every((n) => s.bonds[n]!.points >= c.reward.points)).toBe(true);
     for (const n of NPC_IDS) expect(F.smallTalk({ id: n, name: 'Mia', now: 0 } as never, -F.gameTime(0).dayIndex * 2, s.player).text).toBe(c.chat[n].text);
     s = run(s, { type: 'basket' }); for (const [i, n] of basketFor(1)) expect(s.inventory[i]).toBe(n); expect(() => run(s, { type: 'basket' })).toThrow('morgen'.slice(1)); run(s, { type: 'basket' }, T + F.DAY_MS);
   });
@@ -52,8 +52,8 @@ describe('Dorfmarkt', () => {
     expect(() => run(fresh(5, 0), { type: 'stall', npc: b.npc, day: DAY })).toThrow('Münzen');
   });
   it('am eigenen Stand geht Günstiges schneller weg und Überteuertes nie', () => {
-    const at = (price: number, id: string) => shopperFor({ id, item: 'egg', qty: 10, price, at: 0 }), avg = (p: number) => { let n = 0; for (let i = 0; i < 60; i++) n += at(p, `${(i * 7919 + 1e7).toString(16)}-x`)!.at; return n / 60; };
-    expect(at(200, 'abc')).toBeNull(); expect(avg(120)).toBeLessThan(avg(150)); expect(avg(150)).toBeLessThan(avg(180)); expect(avg(180)).toBeLessThan(F.OFFER_MS / 4);
+    const at = (price: number, id: string) => shopperFor({ id, item: 'egg', qty: 10, price, at: 0 }), v = F.itemDef('egg').sellPrice * 10, avg = (p: number) => { let n = 0; for (let i = 0; i < 60; i++) n += at(p, `${(i * 7919 + 1e7).toString(16)}-x`)!.at; return n / 60; };
+    expect(at(v * 1.8, 'abc')).toBeNull(); expect(avg(v)).toBeLessThan(avg(v * 1.25)); expect(avg(v * 1.25)).toBeLessThan(avg(v * 1.45)); expect(avg(v * 1.45)).toBeLessThan(F.OFFER_MS / 4);
   });
 });
 describe('Fest ohne Mitspieler', () => {

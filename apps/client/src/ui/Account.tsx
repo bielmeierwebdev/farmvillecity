@@ -64,7 +64,7 @@ export function RestartBox() {
       <h3>Spielstand</h3>
       <div className="set">Wie alles begann<Btn onClick={() => set({ panel: null, intro: 'film' })}>Anfang ansehen</Btn></div>
       {!open ? <div className="set">Ganz von vorn anfangen<Btn onClick={() => { setSure(false); setOpen(true); }}>Neu anfangen</Btn></div> : <>
-        <p><b>Wirklich alles auf Anfang?</b> Farm, Haus, Tiere, Münzen, Lager, Werkzeuge, Freundschaften im Dorf, Wichtel und Geschichte werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+        <p><b>Wirklich alles auf Anfang?</b> Farm, Haus, Tiere, Münzen, Lager, Werkzeuge, Freundschaften im Dorf, Elfen und Geschichte werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
         <p>Du startest mit Haus, Verkaufsstand, Teich und 150 Münzen. Spielt gerade niemand sonst im Tal, beginnt es am 1. Frühling. Name, Aussehen, Konto, Freunde und Fotos bleiben.</p>
         <label className="set">Ja, alten Spielstand löschen<input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /></label>
         <div className="row"><Btn onClick={() => setOpen(false)}>Doch nicht</Btn><Btn color="red" disabled={!sure || busy} onClick={() => { setBusy(true); void restartFarm().then((ok) => { if (!ok) setBusy(false); }); }}>{busy ? 'Einen Moment …' : 'Neu anfangen'}</Btn></div>

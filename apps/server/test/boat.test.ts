@@ -21,7 +21,7 @@ async function walk(c: C, area: PublicArea, from: { x: number; y: number }, x: n
   const path = findPath(MAP_SIZE, block, () => 1, { x: Math.floor(from.x), y: Math.floor(from.y) }, goals)!;
   for (const p of path) { t += 600; c.emit('world:move', { x: p.x + 0.5, y: p.y + 0.5, dir: 0, anim: 'walk' }); await new Promise((r) => setTimeout(r, 12)); }
 }
-beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
+beforeAll(async () => { const d = await openDb({}); game = new Game(d.db); const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
 afterAll(() => stop());
 
 
@@ -47,7 +47,7 @@ describe('Bootsfahrt auf dem Server', () => {
     const news = new Promise<{ text: string; patch: Patch }>((r) => a.c.once('boat:news', r)), tries = await Promise.all([ask(b.c, 'boat:board', a.id), ask(b.c, 'boat:board', a.id)]); expect(tries.filter((r) => r.ok)).toHaveLength(1);
     expect(await purse(b.id)).toBe(40 - BOAT.share); expect(await purse(a.id)).toBe(100 - BOAT.price + BOAT.share); expect((await news).text).toContain('Maat'); expect(await purse(x.id)).toBe(40);
     const m = ok(await go(b.c, 'sea')); expect(m.peers.map((p) => p.name)).toEqual(['Kapitän']);
-    const cast = ok(await ask<Patch>(b.c, 'action', { type: 'cast', area: 'sea', x: 16, y: 18 })); expect(cast.player!.life.cast).toEqual({ x: 16, y: 18 }); const bite = (await game.load(b.id)).player.life.cast!.bite!; t = bite.at + 200; expect(ok(await ask<Patch>(b.c, 'action', { type: 'reel' })).caught).toMatchObject({ why: 'ok' });
+    const cast = ok(await ask<Patch>(b.c, 'action', { type: 'cast', area: 'sea', x: 16, y: 18 })); expect(cast.player!.life.cast).toEqual({ x: 16, y: 18 }); const bite = (await game.load(b.id)).player.life.cast!.bite!; t = bite.at + 500; expect(ok(await ask<Patch>(b.c, 'action', { type: 'reel' })).caught).toMatchObject({ why: 'ok' });
     // Zwischendurch an Land und ohne neue Zahlung zurück
     expect(ok(await go(b.c, 'beach'))).toMatchObject({ x: PIER.x, y: PIER.y }); ok(await go(b.c, 'sea')); expect(await purse(b.id)).toBe(40 - BOAT.share);
     const ashore = Promise.all([a, b].map((p) => new Promise<string>((r) => p.c.once('boat:ashore', r)))); t = start + TRIP_MS + 10; expect((await ashore)[0]).toContain('vorbei');

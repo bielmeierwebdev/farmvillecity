@@ -32,6 +32,8 @@ export function useNow(every = 1000): number {
   useEffect(() => { const i = setInterval(() => setT(now()), every); return () => clearInterval(i); }, [every]);
   return t;
 }
+/** Dasselbe mit der echten Uhr. */
+export function useRealNow(every = 10_000): number { const [t, setT] = useState(Date.now); useEffect(() => { const i = setInterval(() => setT(Date.now()), every); return () => clearInterval(i); }, [every]); return t; }
 /** Bild aus dem Welt-Atlas, eingepasst in ein Quadrat. */
 export function WorldSprite({ frame, size = 64, big, kind, look }: { frame: string; size?: number; /** Anstrich zeigen */ kind?: ObjectKind; look?: Paintwork | null; /** Kleines doppelt so groß zeigen, wenn es passt */ big?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);

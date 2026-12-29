@@ -3,7 +3,7 @@ import { AREAS, arrived, CATCH_PRIZES, DANCES, FEAST_FINDS, feastAt, feastHours,
 import { emit } from '../bus';
 import { BAR_MS, sfx, waltz } from '../game/sfx';
 import { send } from '../net/session';
-import { toast, useStore } from '../store';
+import { set, toast, useStore } from '../store';
 import { Btn, Icon, useNow, Window } from './bits';
 import { duration } from './format';
 
@@ -60,7 +60,7 @@ export function DanceGame({ npc, onDone }: { npc: NpcId; onDone: (stars: number)
     if (best < 0) return; const v = d < 120 ? 2 : 1; hits.current[best] = v; sfx('place'); setCheer((c) => ({ t: v === 2 ? 'Perfekt!' : 'Gut!', n: c.n + 1 }));
   };
   useEffect(() => {
-    let live = true, bar = 0, raf = 0; start.current = performance.now(); emit('dance', npc);
+    let live = true, bar = 0, raf = 0; start.current = performance.now(); emit('dance', npc); set({ dancing: true });
     const loop = () => {
       if (!live) return; const t = performance.now() - start.current, w = track.current?.clientWidth ?? 300, goal = w * 0.2;
       while (bar * BAR_MS <= t && bar < 11) { if (t - bar * BAR_MS < 400) waltz(bar); bar++; }
@@ -69,7 +69,7 @@ export function DanceGame({ npc, onDone }: { npc: NpcId; onDone: (stars: number)
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop); const f = (e: KeyboardEvent) => { if ((e.key === ' ' || e.key === 'Enter' || e.key === 'e') && !e.repeat) { e.preventDefault(); press(); } }; addEventListener('keydown', f);
-    return () => { live = false; cancelAnimationFrame(raf); removeEventListener('keydown', f); emit('dance', null); };
+    return () => { live = false; cancelAnimationFrame(raf); removeEventListener('keydown', f); emit('dance', null); set({ dancing: false }); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [npc]);
   return (

@@ -1,4 +1,12 @@
+import { DAY_MS } from '@fl/shared';
+
+/** Dauer in Spielzeit: Ein Tag auf der Farm hat 24 Stunden. */
 export function duration(ms: number): string {
+  const m = Math.max(10, Math.ceil(ms / (DAY_MS / 144)) * 10), h = Math.round(m / 60), d = Math.round(m / 1440);
+  return m >= 1440 * 1.5 ? `${d} Tage` : m >= 120 ? `${h} Std.` : m >= 60 ? '1 Std.' : `${m} Min.`;
+}
+/** Dauer nach der echten Uhr, für alles zwischen den Leuten. */
+export function realDuration(ms: number): string {
   const s = Math.max(1, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h} Std.${m ? ` ${m} Min.` : ''}` : m ? `${m} Min.${m < 5 ? ` ${s % 60} Sek.` : ''}` : `${s} Sek.`;
 }

@@ -1,8 +1,8 @@
 import { io, type Socket } from 'socket.io-client';
-import { type GroupAction, type GroupInput, FEST_GOALS, festAt, introOpen, mergePatch, type ItemId, type Ack, type Action, type Avatar, type ClientEvents, type Entered, type Face, type FarmState, type Goto, type Move, type Patch, type Reply, type ServerEvents, setSlept } from '@fl/shared';
+import { type GroupAction, type GroupInput, FEST_GOALS, festAt, introOpen, mergePatch, type ItemId, type Ack, type Action, type Avatar, type ClientEvents, type Entered, type Face, type FarmState, type Goto, type Move, type Patch, type Reply, type ServerEvents } from '@fl/shared';
 import { emit, peers } from '../bus';
 import { sfx } from '../game/sfx';
-import { get, now, set, toast } from '../store';
+import { get, now, set, setClock, toast } from '../store';
 
 const KEY = 'fl_token';
 let socket: Socket<ServerEvents, ClientEvents>;
@@ -18,8 +18,7 @@ function request<E extends WithAck>(quiet: boolean, ev: E, ...a: In<E>): Promise
     const t0 = Date.now(), timer = setTimeout(() => { if (!quiet) toast('Der Server antwortet nicht.', { bad: true }); resolve(undefined); }, 8000);
     const ack = (r: Reply<Out<E>>) => {
       clearTimeout(timer);
-      const t1 = Date.now();
-      set({ offset: r.now - (t0 + t1) / 2 });
+      if (r.time) setClock(r.time, (Date.now() - t0) / 2);
       if (r.ok) resolve(r.data);
       else { if (!quiet) { toast(r.error, { bad: true }); sfx('bad'); } resolve(undefined); }
     };
@@ -93,11 +92,11 @@ export function connect() {
     if (token) void resume(token); else set({ phase: 'create' });
   });
   socket.on('disconnect', () => set({ online: false, sleep: null }));
-  socket.on('world:clock', (c) => {
-    setSlept(c.slept); set({ offset: c.now - Date.now() });
-    if (c.woke && !get().sleep && get().phase === 'play') toast('Alle haben die Nacht verschlafen. Guten Morgen!', { icon: 'sun' });
+  socket.on('world:clock', (c) => setClock(c));
+  socket.on('day:new', ({ patch, report }) => {
+    apply(patch); set((s) => ({ sleep: { since: s.sleep?.since ?? Date.now(), report }, panel: null, phone: null, talk: null }));
+    if (report.faint) emit('travel', { to: 'house' });
   });
-  socket.on('world:sleepers', (n) => set((s) => (s.sleep ? { sleep: { ...s.sleep, ...n } } : {})));
   socket.on('session:replaced', () => { set({ phase: 'replaced' }); socket.disconnect(); });
   // ---------- Mitspieler ----------
   socket.on('world:join', (p) => { peers.set(p.id, p); emit('join', p); });
@@ -145,9 +144,10 @@ export function connect() {
   });
 }
 // ---------- Schlafen ----------
-/** Bis zum Morgen schlafen. Die Zeit springt vor, sobald alle schlafen, die gerade spielen. */
-export async function fallAsleep() { emit('flush'); set({ sleep: { since: Date.now(), asleep: 1, awake: 0 } }); if (!(await done('world:sleep', true))) set({ sleep: null }); }
-export function wakeUp() { set({ sleep: null }); if (socket.connected) void done('world:sleep', false); }
+/** Bis zum Morgen schlafen. */
+export async function fallAsleep() { emit('flush'); set({ sleep: { since: Date.now(), report: null } }); if (!(await done('world:sleep'))) set({ sleep: null }); }
+/** Hält die Zeit auf der Farm an oder lässt sie weiterlaufen. */
+export function pauseTime(on: boolean) { if (get().clock.paused !== on) set({ clock: { base: now(), at: Date.now(), paused: on } }); if (socket?.connected) socket.emit('world:pause', on); }
 // ---------- Gebiete ----------
 export async function enterWorld(to: Goto): Promise<Entered | undefined> {
   const e = await ask('world:enter', to);
@@ -171,7 +171,7 @@ export async function register(email: string, password: string) {
   return !!r;
 }
 /** Löscht den Spielstand und lädt die frische Farm. */
-export async function restartFarm() { const r = await ask('farm:restart', true); if (r) location.reload(); return !!r; }
+export async function restartFarm() { const ok = await done('farm:restart', true); if (ok) location.reload(); return ok; }
 export async function logout() { if (await done('account:logout')) { localStorage.removeItem(KEY); location.reload(); } }
 
 // ---------- Nachrichten ----------

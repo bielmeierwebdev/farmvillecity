@@ -25,7 +25,7 @@ async function person(points: number, love: Life['love'] = null) {
   await game.db.update(players).set({ life: { ...state.player.life, love } }).where(eq(players.id, id)); await game.db.transaction((tx) => game.write(tx, id, { bonds }));
   const s = ok(await new Promise<Reply<FarmState | null>>((r) => c.emit('session:resume', token, r)))!; return { c, id, s };
 }
-beforeAll(async () => { const d = await openDb({}); game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
+beforeAll(async () => { const d = await openDb({}); game = new Game(d.db, starterFarm); const s = startServer(game, { port: 0, clock: () => t, pace: 1, begin: () => t }); port = await s.ready; stop = async () => { clients.forEach((c) => c.disconnect()); await s.close(); await d.close(); }; }, 60_000);
 afterAll(() => stop());
 
 describe('Liebe auf dem Server', () => {

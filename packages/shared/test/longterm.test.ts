@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isWild,  activeQuests, applyAction, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
+import { ITEM_IDS, PACE,
+  isWild,  applyAction, areaBlocked, areaPath, dayStart, DEFAULT_AVATAR, EXITS, exitTo, FEST_GOALS, festAt, festClaim, festGive, fieldLimit, findPath, FISH, FISH_IDS, fishNow, footprint, freeNear, gate, GATHER, isBlocked,
   LAND_PLAN, castLine, BOAT, TRIP_MS, boardBoat, arrival, veil, MAP_SIZE, MAPS, mergePatch, NEW_LIFE, nextFest, NODES, nodeState, NPC_IDS, npcAt, occupancy, OCCS, PUBLIC_AREAS, rateFarm, realDay, realWeek, RuleError, SEASONS, starterFarm, step, terrainAt, titlesOf, TROPHIES, trophies, weekEnd, key,
   type Action, type Area, type FarmState, type SharedArea } from '../src';
 
@@ -10,7 +10,7 @@ let n = 0;
 function fresh(level = 6, inventory: Record<string, number> = {}, now = FEST): FarmState {
   const f = starterFarm(now);
   return {
-    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 50_000, gems: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 10, life: NEW_LIFE, createdAt: now },
+    player: { id: 'p', name: 'Test', avatar: DEFAULT_AVATAR, coins: 50_000, gems: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 2, life: NEW_LIFE, createdAt: now },
     plots: Object.fromEntries(f.plots.map((p) => [key(p.x, p.y), p])), objects: Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }])), inventory, furniture: {}, bonds: {}, animals: {}, jobs: {},
   };
 }
@@ -32,8 +32,8 @@ describe('Gebiete', () => {
   });
   it('enthalten alles, was sie versprechen', () => {
     const c = (a: 'forest' | 'lake' | 'quarry' | 'fair' | 'orchard' | 'beach', k: string) => Object.values(MAPS[a]).filter((o) => o.kind === k).length;
-    expect([c('forest', 'log'), c('forest', 'mushrooms'), c('forest', 'berrybush'), c('quarry', 'boulder'), c('quarry', 'ore'), c('quarry', 'mine'), c('fair', 'fest_stall'), c('fair', 'stage'), c('lake', 'jetty')]).toEqual([6, 7, 5, 7, 4, 1, 1, 1, expect.any(Number)]);
-    expect(c('lake', 'jetty')).toBeGreaterThan(5); expect([c('orchard', 'cherry_tree'), c('orchard', 'apple_tree'), c('orchard', 'plum_tree'), c('orchard', 'hive'), c('orchard', 'press')]).toEqual([6, 6, 6, 3, 1]); for (const a of ['forest', 'lake', 'quarry', 'fair', 'orchard', 'beach'] as const) expect(c(a, 'find')).toBeGreaterThan(2);
+    expect([c('forest', 'log'), c('forest', 'mushrooms'), c('forest', 'berrybush'), c('quarry', 'boulder'), c('quarry', 'ore'), c('quarry', 'mine'), c('fair', 'fest_stall'), c('fair', 'stage'), c('lake', 'jetty')]).toEqual([8, 7, 5, 7, 4, 1, 1, 1, expect.any(Number)]);
+    expect(c('lake', 'jetty')).toBeGreaterThan(5); expect([c('orchard', 'cherry_tree'), c('orchard', 'apple_tree'), c('orchard', 'plum_tree'), c('orchard', 'hive'), c('orchard', 'press')]).toEqual([6, 6, 6, 3, 1]); for (const a of ['forest', 'lake', 'quarry', 'fair', 'orchard', 'beach'] as const) expect(c(a, 'find')).toBeGreaterThan(1);
     expect([c('beach', 'shells'), c('beach', 'driftwood'), c('beach', 'cutter'), c('beach', 'beach_chair'), c('beach', 'boat'), c('beach', 'buoy')]).toEqual([6, 3, 1, 3, 1, 4]); expect(c('beach', 'jetty')).toBeGreaterThan(14); expect(c('beach', 'palm')).toBeGreaterThan(5);
   });
   it('Bewohner laufen auch durch die neuen Gebiete, ohne zu springen oder durch Wände zu gehen', () => {
@@ -62,7 +62,7 @@ describe('Sammeln', () => {
     expect(() => run(fresh(2, {}, dayStart(480)), { type: 'gather', node: find.id }, dayStart(480))).toThrow(RuleError);
   });
   it('voller Lagerraum verhindert das Sammeln, ohne die Stelle zu leeren', () => {
-    const s = fresh(6, { wheat: 520 }), log = [...GATHER.values()].find((e) => e.kind === 'log')!;
+    const s = fresh(6, Object.fromEntries(ITEM_IDS.filter((i) => i !== 'wood').map((i) => [i, 1]))), log = [...GATHER.values()].find((e) => e.kind === 'log')!;
     expect(() => run(s, { type: 'gather', node: log.id })).toThrow('voll'); expect(s.player.life.gathered).toEqual({}); expect(NEW_LIFE.marks).toBe(0); expect(NEW_LIFE.gathered).toEqual({});
   });
 });
@@ -73,13 +73,13 @@ describe('Angeln', () => {
     expect(() => run(fresh(), { type: 'cast', area: 'lake', ...water })).toThrow('Ben');
     expect(() => run(bens(fresh()), { type: 'cast', area: 'lake', x: 4, y: 5 })).toThrow('beißt nichts');
     const s = run(bens(fresh()), { type: 'cast', area: 'lake', ...water }), c = s.player.life.cast!.bite!;
-    expect(c.at - FEST).toBeGreaterThanOrEqual(3500); expect(c.at - FEST).toBeLessThanOrEqual(12_000);
+    expect(c.at - FEST).toBeGreaterThanOrEqual(3500 * PACE - 1); expect(c.at - FEST).toBeLessThanOrEqual(12_000 * PACE);
     expect(applyAction(s, { type: 'reel' }, c.at - 1, () => '').caught).toEqual({ fish: null, why: 'early' });
     expect(applyAction(s, { type: 'reel' }, c.until + 5000, () => '').caught).toEqual({ fish: null, why: 'late' });
     expect(applyAction(s, { type: 'reel' }, c.at + 60, () => '').caught).toEqual({ fish: null, why: 'early' });
-    const p = applyAction(s, { type: 'reel' }, c.at + 300, () => ''), t = mergePatch(s, p);
+    const p = applyAction(s, { type: 'reel' }, c.at + 500, () => ''), t = mergePatch(s, p);
     expect(p.caught).toMatchObject({ fish: c.fish, why: 'ok', first: true }); expect(t.inventory[c.fish]).toBe(1); expect(t.player.life.cast).toBeNull(); expect(NEW_LIFE.fish).toEqual({});
-    expect(() => run(t, { type: 'reel' }, c.at + 400)).toThrow(RuleError);
+    expect(() => run(t, { type: 'reel' }, c.at + 600)).toThrow(RuleError);
   });
   it('jede Art beißt irgendwann', () => {
     const seen = new Set<string>(); for (let d = 0; d < 120; d += 3) for (let h = 0; h < 24; h += 2) for (const a of ['lake', 'village', 'farm', 'beach', 'sea'] as const) { const l = fishNow(a, dayStart(d) + (h / 24) * 48 * MIN); expect(l.length).toBeGreaterThan(0); l.forEach((f) => seen.add(f)); }
@@ -87,7 +87,7 @@ describe('Angeln', () => {
   });
   it('im Farmteich beißt nur Kleines, auf See geht es schneller', () => {
     const s = bens(fresh()), pond = run(s, { type: 'cast', area: 'farm', x: 24, y: 20 }); expect(pond.player.life.cast!.bite).toBeDefined();
-    for (let i = 0; i < 200; i++) { expect(['perch', 'carp']).toContain(castLine('farm', 24, 20, FEST + i * 977, i).bite!.fish); expect(castLine('sea', 14, 18, FEST + i * 977, i).bite!.at - FEST - i * 977).toBeLessThanOrEqual(6000); }
+    for (let i = 0; i < 200; i++) { expect(['perch', 'carp']).toContain(castLine('farm', 24, 20, FEST + i * 977, i).bite!.fish); expect(castLine('sea', 14, 18, FEST + i * 977, i).bite!.at - FEST - i * 977).toBeLessThanOrEqual(6000 * PACE); }
     for (const f of ['tuna', 'swordfish', 'lanternfish'] as const) expect(FISH[f].where).toEqual(['sea']);
     expect(() => run(s, { type: 'cast', area: 'farm', x: 13, y: 12 })).toThrow('beißt nichts');
   });
@@ -103,9 +103,9 @@ describe('Bootsfahrt', () => {
   });
   it('Mitfahrende zahlen an den Kapitän, bis das Boot voll ist', () => {
     let cap = run(sailor('a', 100), { type: 'sail' }).player; const before = cap.coins;
-    for (let i = 0; i < BOAT.seats; i++) { const r = boardBoat(sailor(`r${i}`, 20).player, cap, FEST + 5000); expect(r.mine.player!.coins).toBe(20 - BOAT.share); expect(r.mine.player!.life.trip).toMatchObject({ host: 'a', until: FEST + TRIP_MS }); expect(() => boardBoat(sailor(`r${i}`, 99).player, r.theirs.player!, FEST + 6000)).toThrow('Mannschaft'); cap = r.theirs.player!; }
-    expect(cap.coins).toBe(before + BOAT.seats * BOAT.share); expect(() => boardBoat(sailor('x', 99).player, cap, FEST + 6000)).toThrow('voll');
-    const free = run(sailor('a', 100), { type: 'sail' }).player; expect(() => boardBoat(sailor('x', 3).player, free, FEST)).toThrow('Münzen'); expect(() => boardBoat(sailor('x', 99).player, free, FEST + TRIP_MS - 1000)).toThrow('Rückweg'); expect(() => boardBoat(free, free, FEST)).toThrow('Rückweg');
+    for (let i = 0; i < BOAT.seats; i++) { const r = boardBoat(sailor(`r${i}`, 20).player, cap, FEST + 5000, FEST + 5000); expect(r.mine.player!.coins).toBe(20 - BOAT.share); expect(r.mine.player!.life.trip).toMatchObject({ host: 'a', until: FEST + TRIP_MS }); expect(() => boardBoat(sailor(`r${i}`, 99).player, r.theirs.player!, FEST + 6000, FEST + 6000)).toThrow('Mannschaft'); cap = r.theirs.player!; }
+    expect(cap.coins).toBe(before + BOAT.seats * BOAT.share); expect(() => boardBoat(sailor('x', 99).player, cap, FEST + 6000, FEST + 6000)).toThrow('voll');
+    const free = run(sailor('a', 100), { type: 'sail' }).player; expect(() => boardBoat(sailor('x', 3).player, free, FEST, FEST)).toThrow('Münzen'); expect(() => boardBoat(sailor('x', 99).player, free, FEST + TRIP_MS - 1000, FEST + TRIP_MS - 1000)).toThrow('Rückweg'); expect(() => boardBoat(free, free, FEST, FEST)).toThrow('Rückweg');
   });
   it('das Deck ist begehbar, das Wasser nicht, und zurück geht es an den Steg', () => {
     const at = arrival(OCCS.sea, 'sea'), back = arrival(OCCS.beach, 'beach', null, 'sea'), sea = areaBlocked('sea'); expect(sea(Math.floor(at.x), Math.floor(at.y))).toBe(false); expect(areaBlocked('beach')(Math.floor(back.x), Math.floor(back.y))).toBe(false);
@@ -128,22 +128,14 @@ describe('Ausbau', () => {
     t = run(run(t, { type: 'expand', what: 'land' }), { type: 'expand', what: 'land' }); expect(terrainAt(46, 10, 'farm', 3)).toBe('grass'); expect(() => run(t, { type: 'expand', what: 'land' })).toThrow('fehlt');
   });
   it('das Haus wächst in zwei Stufen und bringt Felder', () => {
-    const s = fresh(10, { wood: 200, stone: 200, ore: 20 }), a = run(s, { type: 'expand', what: 'house' }), b = run(a, { type: 'expand', what: 'house' });
+    const s = fresh(10, { wood: 200, stone: 200, ore: 20 }), up = (e: FarmState): FarmState => { const id = Object.values(e.objects).find((o) => o.kind.startsWith('house'))!.id, w = run(e, { type: 'expand', what: 'house' }); expect(id in w.player.life.sites).toBe(true); return { ...w, player: { ...w.player, life: { ...w.player.life, sites: {} } }, objects: { ...w.objects, [id]: { ...w.objects[id], kind: w.objects[id].kind === 'house' ? 'house2' : 'house3' } } }; }, a = up(s), b = up(a);
     expect(Object.values(b.objects).filter((o) => o.kind.startsWith('house')).map((o) => o.kind)).toEqual(['house3']);
     expect(fieldLimit(b.objects)).toBe(fieldLimit(s.objects) + 32); expect(rateFarm(b).points).toBeGreaterThan(rateFarm(s).points); expect(() => run(b, { type: 'expand', what: 'house' })).toThrow('voll ausgebaut');
   });
 });
-describe('Feste und Aufgaben', () => {
+describe('Feste', () => {
   it('jede Jahreszeit hat ihr Fest mit Anfang und Ende', () => {
     for (let i = 0; i < 4; i++) { const f = festAt(dayStart(480 + i * 30 + 10))!; expect(f.season).toBe(SEASONS[i]); expect(f.end).toBe(dayStart(480 + i * 30 + 27)); expect(festAt(f.start - 1)).toBeNull(); expect(festAt(f.end)).toBeNull(); expect(nextFest(f.end).season).toBe(SEASONS[(i + 1) % 4]); }
-  });
-  it('Festaufgaben zählen nur während des Festes und zahlen Festmarken', () => {
-    const before = dayStart(480) + 5; let s = run(fresh(6, { seed_wheat: 60 }, before), { type: 'plant', x: 6, y: 17, crop: 'wheat' }, before);
-    expect(s.player.life.fest.counts).toEqual({}); s = run(s, { type: 'plant', x: 7, y: 17, crop: 'wheat' }); expect(s.player.life.fest.counts.plant).toBe(1);
-    s = { ...s, player: { ...s.player, life: { ...s.player.life, fest: { ...s.player.life.fest, counts: { plant: 25 } } } } };
-    const q = activeQuests(s.player, FEST).find((e) => e.kind === 'fest' && e.done)!; s = run(s, { type: 'claim', quest: q.def.id });
-    expect(s.player.life.marks).toBe(q.def.marks); expect(s.player.stats.fest).toBe(1); expect(() => run(s, { type: 'claim', quest: q.def.id })).toThrow(RuleError);
-    expect(activeQuests(s.player, nextFest(FEST).end + 1).some((e) => e.kind === 'fest')).toBe(false);
   });
   it('Festschmuck kostet Marken und gibt es nur zur richtigen Zeit', () => {
     const s = fresh(), rich = { ...s, player: { ...s.player, life: { ...NEW_LIFE, marks: 20 } } }, put = (kind: 'beehive' | 'snowman'): Action => ({ type: 'place', kind, x: 16, y: 24, rot: 0 });
@@ -155,9 +147,8 @@ describe('Feste und Aufgaben', () => {
     expect(s.inventory.bread).toBe(0); expect(s.player.life.marks).toBe(10); expect(() => festClaim(s, 1, 50, FEST)).toThrow('noch nicht');
     s = mergePatch(s, festClaim(s, 0, 50, FEST)); expect(s.player.life.marks).toBe(10 + FEST_GOALS[0].marks); expect(() => festClaim(s, 0, 50, FEST)).toThrow('schon');
   });
-  it('Wochenaufgaben wechseln montags', () => {
+  it('Die Woche wechselt montags', () => {
     const mon = Date.UTC(2027, 0, 4); expect(realWeek(mon)).toBe(realWeek(mon - 1) + 1); expect(weekEnd(mon)).toBe(mon + 7 * 86_400_000); expect(realWeek(mon + 6.9 * 86_400_000)).toBe(realWeek(mon));
-    const l = activeQuests(fresh().player, mon).filter((e) => e.kind === 'week'); expect(l).toHaveLength(3);
   });
 });
 describe('Erfolge und Bewertung', () => {
@@ -170,7 +161,7 @@ describe('Erfolge und Bewertung', () => {
   });
   it('Farmbewertung steigt mit Vielfalt', () => {
     const s = fresh(), r = rateFarm(s); expect(r.stars).toBeGreaterThanOrEqual(1); expect(r.parts.reduce((a, p) => a + p[1], 0)).toBe(r.points);
-    expect(rateFarm(run(s, { type: 'place', kind: 'coop', x: 16, y: 24, rot: 0 })).points).toBe(r.points + 25);
+    expect(rateFarm(run({ ...s, inventory: { ...s.inventory, wood: 50, stone: 50 } }, { type: 'place', kind: 'coop', x: 16, y: 24, rot: 0 })).points).toBe(r.points + 25);
   });
   it('Schrittprüfung gilt auch in den neuen Gebieten', () => {
     const free = freeNear(OCCS.lake, 'lake', 6, 10)!, b = { x: free.x + 0.5, y: free.y + 0.5, dir: 0, anim: 'walk' as const, at: 0, budget: 8 };

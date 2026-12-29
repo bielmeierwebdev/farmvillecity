@@ -1,7 +1,6 @@
 import { CROP_IDS, seedId } from './crops';
 import type { ItemId } from './goods';
-import { FAVORS, favorDef, type FavorDef } from './favors';
-import { NPC_IDS, NPCS, type NpcId } from './npcs';
+import { NPCS, type NpcId } from './npcs';
 
 export type MemoryKind = 'met' | 'gift' | 'favor' | 'choice' | 'birthday' | /** gemeinsam erlebte Szene */ 'scene' | /** Paar, Hochzeit, Trennung */ 'love';
 /** Was sich jemand über dich merkt. `ref` benennt die Sache, `value` die Einzelheit. */
@@ -31,13 +30,3 @@ export function remember(b: Bond, kind: MemoryKind, ref: string, now: number, va
 }
 export const met = (b?: Bond) => !!b?.memories['met:first'];
 
-export interface FavorView { def: FavorDef; state: 'offer' | 'active' | 'ready' | 'locked' }
-/** Der Auftrag, um den es bei jemandem gerade geht. */
-export function favorOf(id: NpcId, bond: Bond | undefined, inventory: Record<string, number>): FavorView | null {
-  const b = bond ?? NO_BOND;
-  if (b.favor) { const def = favorDef(b.favor)!; return { def, state: def.items && hasItems(def, inventory) ? 'ready' : 'active' }; }
-  const def = FAVORS.find((f) => f.npc === id && !b.done.includes(f.id));
-  return def ? { def, state: heartsOf(b.points) >= def.hearts ? 'offer' : 'locked' } : null;
-}
-export const hasItems = (f: FavorDef, inv: Record<string, number>) => Object.entries(f.items ?? {}).every(([i, n]) => (inv[i] ?? 0) >= n!);
-export const activeFavors = (bonds: Bonds): FavorDef[] => NPC_IDS.flatMap((id) => { const f = bonds[id]?.favor; return f ? [favorDef(f)!] : []; });

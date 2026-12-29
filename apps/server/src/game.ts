@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, eq, gt, ne, sql, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, sql, inArray } from 'drizzle-orm';
 import { villageGifts, withVillage, STARTER_HOME, boardBoat, helpWater, plotPatch, tripAt, type Trip,
-  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, realDay, RuleError, newFarm, landOf, overgrow,
+  applyAction, festAt, festClaim, festGive, NEW_LIFE, countStat, key, mergePatch, NEW_HOME, MAX_PHOTOS, RuleError, CROPS, endDay, FIRST_MORNING, DAY_MS, type DayReport, newFarm, landOf, overgrow,
   type Action, type Avatar, type Bonds, type NpcId, type FarmState, type Patch, type PhotoMeta, type Player, type FestState, type ItemId,
 } from '@fl/shared';
 import type { Db } from './db';
@@ -11,20 +11,40 @@ import type { Farm, House } from './world';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+/** Geburtsstunde der Farm. Die Minuten sind gewürfelt, damit keine zwei Farmen dasselbe Glück haben. */
+const born = (now: number) => Math.floor(now) + Math.floor(Math.random() * (DAY_MS / 4));
 /** Alle Zugriffe auf Spielstände. Jede Änderung läuft in einer Transaktion mit gesperrter Spielerzeile. */
 export class Game {
   /** `start` legt fest, womit neue Farmen beginnen */
   constructor(readonly db: Db, private readonly start = newFarm) {}
-  /** Verschlafene Zeit der Welt. Muss Neustarts überstehen, sonst liefe die Uhr rückwärts. */
+  /** Um so viel ging die frühere gemeinsame Uhr vor. Alte Farmen übernehmen diesen Stand. */
+  /** Spielzeit einer Farm, null bei alten Farmen */
+  async clock(id: string): Promise<number | null> { const [r] = await this.db.select({ clock: players.clock }).from(players).where(eq(players.id, id)); return r?.clock ?? null; }
+  async saveClock(id: string, clock: number) { await this.db.update(players).set({ clock: Math.floor(clock) }).where(eq(players.id, id)); }
+  /** Alte Farmen bekommen eine eigene Uhr. Was auf den Feldern steht, wächst ab jetzt in Nächten. */
+  async modernize(id: string, now: number): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const s = await this.read(tx, id, true); await tx.update(players).set({ clock: Math.floor(now) }).where(eq(players.id, id));
+      const fields = Object.fromEntries(Object.entries(s.plots).map(([k, p]) => [k, p.crop ? { ...p, progress: Math.min(CROPS[p.crop].days, Math.round(p.progress / 1_800_000 * 2) + 2), at: Math.floor(now), wetUntil: 0 } : p]));
+      // Aus Lagerplätzen werden Rucksackfächer. Was nicht hineinpasst, bleibt trotzdem erhalten.
+      await this.write(tx, id, { plots: fields, player: { ...s.player, store: s.player.store >= 6 ? 2 : s.player.store >= 2 ? 1 : 0 } });
+    });
+  }
+  /** Nacht: Verkaufskiste abrechnen, ausschlafen, Uhr auf den Morgen stellen. */
+  sleep(id: string, now: number, faint: boolean): Promise<{ patch: Patch; report: DayReport; wake: number }> {
+    return this.db.transaction(async (tx) => {
+      const r = endDay(await this.read(tx, id, true), now, faint); await this.write(tx, id, r.patch);
+      await tx.update(players).set({ clock: Math.floor(r.wake) }).where(eq(players.id, id)); return r;
+    });
+  }
   async slept(): Promise<number> { const [r] = await this.db.select().from(worldState).where(eq(worldState.key, 'slept')); return r?.value ?? 0; }
-  async saveSlept(value: number) { await this.db.insert(worldState).values({ key: 'slept', value }).onConflictDoUpdate({ target: worldState.key, set: { value } }); }
 
-  async create(name: string, avatar: Avatar, now: number): Promise<{ token: string; state: FarmState }> {
+  async create(name: string, avatar: Avatar, now = FIRST_MORNING, seen = Date.now()): Promise<{ token: string; state: FarmState }> {
     const token = newToken(), id = randomUUID(), s = this.start(now);
     const state = await this.db.transaction(async (tx) => {
-      await tx.insert(players).values({ id, code: newCode(7), seenAt: now, name, avatar, coins: 150, gems: 5, xp: 0, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, createdAt: now, /** Das Grundstück ist frei, nur neues Land verwildert */ life: { wild: s.wild } });
+      await tx.insert(players).values({ id, code: newCode(7), seenAt: Math.floor(seen), clock: Math.floor(now), name, avatar, coins: 150, gems: 5, xp: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, createdAt: born(now), /** Das Grundstück ist frei, nur neues Land verwildert */ life: { wild: s.wild } });
       if (s.plots.length) await tx.insert(plots).values(s.plots.map((p) => ({ ...p, playerId: id })));
-      await tx.insert(sessions).values({ tokenHash: hashToken(token), playerId: id, createdAt: now, seenAt: now });
+      await tx.insert(sessions).values({ tokenHash: hashToken(token), playerId: id, createdAt: Math.floor(seen), seenAt: Math.floor(seen) });
       await tx.insert(objects).values(s.objects.map((o) => ({ ...o, id: randomUUID(), playerId: id })));
       await tx.insert(inventory).values(Object.entries(s.inventory).map(([item, qty]) => ({ playerId: id, item, qty })));
       return this.moveIn(tx, await this.read(tx, id));
@@ -32,22 +52,20 @@ export class Game {
     return { token, state };
   }
   /** Ganz von vorn: der Spielstand wird gelöscht und neu angelegt. Name, Aussehen, Konto, Freunde, Gruppe und Fotos bleiben. */
-  async restart(id: string, now: number): Promise<void> {
+  async restart(id: string, now = FIRST_MORNING): Promise<void> {
     const s = this.start(now);
     await this.db.transaction(async (tx) => {
       await tx.select({ id: players.id }).from(players).where(eq(players.id, id)).for('update');
       // Tiere und Aufträge hängen an den Gebäuden und gehen mit ihnen
       await tx.delete(offers).where(and(eq(offers.fromId, id), eq(offers.state, 'open')));
       for (const t of [jobs, animals, objects, plots, inventory, furniture, bonds, memories]) await tx.delete(t).where(eq(t.playerId, id));
-      await tx.update(players).set({ coins: 150, gems: 5, stats: {}, claimed: [], daily: { day: realDay(now), counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: { wild: s.wild }, createdAt: now }).where(eq(players.id, id));
+      await tx.update(players).set({ coins: 150, gems: 5, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, store: 0, life: { wild: s.wild }, createdAt: born(now), clock: now }).where(eq(players.id, id));
       if (s.plots.length) await tx.insert(plots).values(s.plots.map((p) => ({ ...p, playerId: id })));
       await tx.insert(objects).values(s.objects.map((o) => ({ ...o, id: randomUUID(), playerId: id })));
       await tx.insert(inventory).values(Object.entries(s.inventory).map(([item, qty]) => ({ playerId: id, item, qty })));
       await this.moveIn(tx, await this.read(tx, id));
     });
   }
-  /** Hat außer dieser Person kürzlich jemand richtig gespielt? */
-  async othersSince(id: string, since: number): Promise<boolean> { return (await this.db.select({ id: players.id }).from(players).where(and(ne(players.id, id), gt(players.seenAt, since), gt(players.playSeconds, 600))).limit(1)).length > 0; }
   async load(id: string): Promise<FarmState> {
     const s = await this.db.transaction((tx) => this.read(tx, id));
     // Farmen von früher bekommen ihre erste Einrichtung und verwilderte Ecken
@@ -78,7 +96,7 @@ export class Game {
     });
   }
   /** Gießt ein Feld auf einer fremden Farm. Beide Zeilen werden in fester Reihenfolge gesperrt. */
-  help(id: string, owner: string, x: number, y: number, now: number): Promise<{ mine: Patch; theirs: Patch }> {
+  help(id: string, owner: string, x: number, y: number, /** Uhr der besuchten Farm */ now: number): Promise<{ mine: Patch; theirs: Patch }> {
     return this.db.transaction(async (tx) => {
       await tx.select({ id: players.id }).from(players).where(inArray(players.id, [id, owner])).orderBy(players.id).for('update');
       const [row] = await tx.select().from(plots).where(and(eq(plots.playerId, owner), eq(plots.x, x), eq(plots.y, y)));
@@ -88,20 +106,20 @@ export class Game {
     });
   }
   /** Zusteigen auf dem Kutter eines Freundes. Der Anteil wandert in derselben Transaktion. */
-  board(id: string, host: string, now: number): Promise<{ mine: Patch; theirs: Patch }> {
+  board(id: string, host: string, mine: number, now: number): Promise<{ mine: Patch; theirs: Patch }> {
     if (id === host) throw new RuleError('Das ist dein eigenes Boot.');
     return this.db.transaction(async (tx) => {
       await tx.select({ id: players.id }).from(players).where(inArray(players.id, [id, host])).orderBy(players.id).for('update');
-      const r = boardBoat(await this.player(tx, id), await this.player(tx, host), now);
+      const r = boardBoat(await this.player(tx, id), await this.player(tx, host), mine, now);
       await this.write(tx, id, r.mine); await this.write(tx, host, r.theirs);
       return r;
     });
   }
   /** Laufende Fahrten dieser Personen. */
-  async trips(ids: string[], now: number): Promise<{ id: string; name: string; trip: Trip }[]> {
+  async trips(ids: string[], clock: (id: string) => number): Promise<{ id: string; name: string; trip: Trip }[]> {
     if (!ids.length) return [];
     const rows = await this.db.select({ id: players.id, name: players.name, life: players.life }).from(players).where(inArray(players.id, ids));
-    return rows.flatMap(({ id, name, life }) => { const trip = tripAt({ ...NEW_LIFE, ...life }, now); return trip?.host === id ? [{ id, name, trip }] : []; });
+    return rows.flatMap(({ id, name, life }) => { const trip = tripAt({ ...NEW_LIFE, ...life }, clock(id)); return trip?.host === id ? [{ id, name, trip }] : []; });
   }
   /** Stand des Dorfziels beim laufenden Fest. */
   async fest(now: number): Promise<FestState | null> {

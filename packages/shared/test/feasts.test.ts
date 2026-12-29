@@ -5,7 +5,7 @@ import { applyAction, DEFAULT_AVATAR, feastAt, feastFinds, feastOn, feastReach, 
 let ids = 0; const newId = () => `n${ids++}`, H = F.DAY_MS / 24, YEAR = F.DAYS_PER_SEASON * 4;
 const farm = Object.fromEntries(starterFarm(0).objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
 const known = Object.fromEntries(NPC_IDS.map((n) => [n, { ...F.NO_BOND, memories: { 'met:first': { kind: 'met', ref: 'first', value: '', count: 1, at: 1 } } }])) as FarmState['bonds'];
-const fresh = (o: Partial<FarmState> = {}, coins = 1000): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: 0, store: 5, life: NEW_LIFE }, plots: {}, objects: farm, inventory: {}, bonds: known, animals: {}, jobs: {}, furniture: {}, ...o });
+const fresh = (o: Partial<FarmState> = {}, coins = 1000): FarmState => ({ player: { id: 'p', name: 'Mia', avatar: DEFAULT_AVATAR, coins, gems: 0, stats: {}, claimed: [], daily: { day: 0, counts: {}, claimed: [] }, playSeconds: 0, createdAt: 0, store: 2, life: NEW_LIFE }, plots: {}, objects: farm, inventory: {}, bonds: known, animals: {}, jobs: {}, furniture: {}, ...o });
 const run = (s: FarmState, a: Action, now: number) => mergePatch(s, applyAction(s, a, now, newId));
 const all = Array.from({ length: YEAR * 2 }, (_, d) => feastOn(d)).filter((e) => !!e), first = (k: FeastKind) => all.find((e) => e.def.kind === k)!;
 
@@ -17,7 +17,7 @@ describe('Stadtfeste', () => {
   });
   it('das ganze Dorf kommt, steht auf eigenen, erreichbaren Plätzen und ist ansprechbar', () => {
     for (const e of all) {
-      const spots = feastSpots(e), firsts = NPC_IDS.map((n) => spots[n][0]); expect(new Set(firsts.map((p) => `${p.x},${p.y}`)).size, e.key).toBe(6);
+      const spots = feastSpots(e), firsts = NPC_IDS.map((n) => spots[n][0]); expect(new Set(firsts.map((p) => `${p.x},${p.y}`)).size, e.key).toBe(NPC_IDS.length);
       for (const n of NPC_IDS) {
         for (const p of spots[n]) { expect(feastReach(e.def.area, p), `${e.key} ${n}`).toBe(true); expect(Math.hypot(p.x - e.def.at.x, p.y - e.def.at.y), `${e.key} ${n}`).toBeLessThan(13); }
         for (const mate of [false, true]) { const at = npcAt(n, e.start + 1.2 * H, farm, mate); expect(at.area, `${e.key} ${n}`).toBe(e.def.area); expect(at.inside).toBe(false); }
@@ -39,8 +39,8 @@ describe('Stadtfeste', () => {
   it('Tanz: erst auffordern, dann tanzen, jede Person einmal und höchstens drei', () => {
     const e = first('dance'), t = e.start + H; let s = fresh(); expect(() => run(s, { type: 'feastDance', npc: 'emma', stars: 3 }, t)).toThrow('So schnell');
     s = run(s, { type: 'feastDance', npc: 'emma' }, t); expect(() => run(s, { type: 'feastDance', npc: 'emma', stars: 3 }, t + 500)).toThrow('So schnell'); expect(() => run(s, { type: 'feastDance', npc: 'ben', stars: 3 }, t + 20_000)).toThrow('So schnell');
-    s = run(s, { type: 'feastDance', npc: 'emma', stars: 3 }, t + 10_000); expect(s.player.life.feast.danced).toEqual(['emma']); expect(s.bonds.emma!.points).toBe(F.FEAST_JOIN.points + 35); expect(() => run(s, { type: 'feastDance', npc: 'emma' }, t + 11_000)).toThrow('schon getanzt');
-    for (const npc of ['ben', 'finn'] as const) { s = run(s, { type: 'feastDance', npc }, t + 11_000); s = run(s, { type: 'feastDance', npc, stars: 1 }, t + 21_000); } expect(() => run(s, { type: 'feastDance', npc: 'clara' }, t + 30_000)).toThrow('Füße');
+    s = run(s, { type: 'feastDance', npc: 'emma', stars: 3 }, t + 30_000); expect(s.player.life.feast.danced).toEqual(['emma']); expect(s.bonds.emma!.points).toBe(F.FEAST_JOIN.points + 35); expect(() => run(s, { type: 'feastDance', npc: 'emma' }, t + 31_000)).toThrow('schon getanzt');
+    for (const npc of ['ben', 'finn'] as const) { s = run(s, { type: 'feastDance', npc }, t + 31_000); s = run(s, { type: 'feastDance', npc, stars: 1 }, t + 61_000); } expect(() => run(s, { type: 'feastDance', npc: 'clara' }, t + 70_000)).toThrow('Füße');
     expect(() => run(fresh({ bonds: {} }), { type: 'feastDance', npc: 'emma' }, t)).toThrow('kennen');
   });
   it('Topf: eine Zutat je Fest, je feiner, desto mehr Freude', () => {
@@ -50,7 +50,7 @@ describe('Stadtfeste', () => {
   });
   it('Angelfest: nur Fische vom Festplatz zählen, Preise kommen von selbst', () => {
     const e = first('catch'), { area } = e.def, spot = feastSpots(e).ben[0], w = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => ({ x: spot.x + i, y: spot.y + j })).find((p) => F.terrainAt(p.x, p.y, area) === 'water')!;
-    let s = fresh(), t = e.start + 1000; const pull = (ar: typeof area | 'farm') => { s = run(s, { type: 'cast', area: ar as typeof area, ...w }, t); const b = s.player.life.cast!.bite!; t = b.at + 300; s = run(s, { type: 'reel' }, t); };
+    let s = fresh(), t = e.start + 1000; const pull = (ar: typeof area | 'farm') => { s = run(s, { type: 'cast', area: ar as typeof area, ...w }, t); const b = s.player.life.cast!.bite!; t = b.at + 500; s = run(s, { type: 'reel' }, t); };
     for (let i = 0; i < 6; i++) pull(area); expect(s.player.life.feast.fish).toBe(6); expect(s.player.gems).toBe(F.FEAST_JOIN.gems + 2); expect(s.player.life.marks).toBeGreaterThanOrEqual(F.FEAST_JOIN.marks + 12);
     t = e.end + 1000; pull(area); expect(s.player.life.feast.fish).toBe(6);
     const r = F.feastRivals(e, e.end); expect(r[0][0]).toBe('ben'); expect(F.feastRivals(e, e.start).every(([, n]) => n === 0)).toBe(true);
@@ -73,7 +73,7 @@ describe('Talversand', () => {
   it('weist zu viele, zu teure, doppelte und erfundene Bestellungen ab, volles Lager lässt das Paket stehen', () => {
     const one: Action = { type: 'order', lines: [['g_wood', 50]], ship: 'normal' }; let s = fresh({}, 90_000); for (let i = 0; i < F.MAX_ORDERS; i++) s = run(s, one, noon); expect(() => run(s, one, noon)).toThrow('Mehr als');
     expect(() => run(fresh({}, 10), one, noon)).toThrow('Münzen'); expect(() => run(fresh(), { type: 'order', lines: [['g_wood', 1], ['g_wood', 1]], ship: 'normal' }, noon)).toThrow(RuleError); expect(() => run(fresh(), { type: 'order', lines: [['o_house', 1]], ship: 'normal' }, noon)).toThrow('Artikel');
-    const later = noon + F.DAY_MS, full = { ...s, inventory: { stone: F.storeRoom(5) - 60 } }, half = run(full, { type: 'unpack' }, later); expect(half.inventory.wood).toBe(50); expect(half.player.life.orders).toHaveLength(4); expect(() => run(half, { type: 'unpack' }, later)).toThrow('Lager');
+    const later = noon + F.DAY_MS, full = { ...s, inventory: Object.fromEntries(F.ITEM_IDS.filter((i) => i !== 'wood').map((i) => [i, 1])) }; expect(() => run(full, { type: 'unpack' }, later)).toThrow(RuleError); expect(run(s, { type: 'unpack' }, later).inventory.wood).toBe(50 * F.MAX_ORDERS);
   });
   it('das Paket steht frei neben der Haustür', () => { const p = F.parcelSpot(farm), g = F.farmGround(farm); expect(F.isBlocked(F.occupancy(farm), p.x, p.y)).toBe(false); expect(Math.hypot(p.x - g.door.x, p.y - g.door.y)).toBeLessThan(3); expect(p).not.toEqual(g.door); });
 });

@@ -3,8 +3,8 @@ import { dayIndexOf, FAIR, reachOf, NPCS, nextWares, stallWares, wishesOf, type 
 import { sfx } from '../game/sfx';
 import { act, ask, deal } from '../net/session';
 import { set, toast, useStore } from '../store';
-import { AvatarView, Btn, Icon, useNow, Window } from './bits';
-import { ago, duration, num } from './format';
+import { AvatarView, Btn, Icon, useNow, useRealNow, Window } from './bits';
+import { ago, duration, realDuration, num } from './format';
 
 /** Zahl mit Plus und Minus, auch zum Eintippen. */
 function Count({ v, min, max, step = 1, label, on }: { v: number; min: number; max: number; step?: number; label: string; on: (n: number) => void }) {
@@ -29,7 +29,7 @@ function VillageMarket() {
   return <><div className="row between wanted"><h3>Gesucht</h3><small>Neues in {duration(nextWares(t) - t)}</small></div><p>Die Leute zahlen mehr als der Hofladen und mögen dich danach ein bisschen lieber.</p><ul className="offers">{wishesOf(day, reachOf(s.player)).map((w) => row(w, 'wish'))}</ul><h3>Heute im Angebot</h3><ul className="offers">{stallWares(day).map((w) => row(w, 'stall'))}</ul></>;
 }
 function Browse() {
-  const [item, setItem] = useState<ItemId | null>(null), [list, setList] = useState<Offer[] | null>(null), [busy, setBusy] = useState(''), coins = useStore((s) => s.state!.player.coins), t = useNow(10_000);
+  const [item, setItem] = useState<ItemId | null>(null), [list, setList] = useState<Offer[] | null>(null), [busy, setBusy] = useState(''), coins = useStore((s) => s.state!.player.coins), t = useRealNow(10_000);
   const load = useCallback(async () => { const r = await ask('market:list', { item }); if (r) setList(r); }, [item]);
   useEffect(() => { void load(); }, [load]);
   const buy = async (o: Offer) => { setBusy(o.id); const ok = await deal('deal:accept', o.id); if (ok) { const [i, n] = only(o); sfx('coin'); toast(`Gekauft: ${n} ${itemName(i)}`, { icon: i }); } await load(); setBusy(''); };
@@ -43,7 +43,7 @@ function Browse() {
   );
 }
 function Stand() {
-  const inv = useStore((s) => s.state!.inventory), deals = useStore((s) => s.deals), t = useNow(10_000), [item, setItem] = useState<ItemId | null>(null), [qty, setQty] = useState(1), [price, setPrice] = useState(1), [busy, setBusy] = useState(false);
+  const inv = useStore((s) => s.state!.inventory), deals = useStore((s) => s.deals), t = useRealNow(10_000), [item, setItem] = useState<ItemId | null>(null), [qty, setQty] = useState(1), [price, setPrice] = useState(1), [busy, setBusy] = useState(false);
   const goods = ITEM_IDS.filter((i) => inv[i] > 0), mine = deals?.mine.filter((o) => o.kind === 'market') ?? [], open = mine.filter((o) => o.state === 'open'), sold = mine.filter((o) => o.state === 'done'), max = item ? Math.min(MAX_STACK, inv[item] ?? 0) : 0;
   const amount = (i: ItemId, n: number) => { setQty(n); setPrice(Math.round(itemDef(i).sellPrice * Math.max(1, n) * 1.25)); }, [lo, hi] = item ? priceRange(item, Math.max(1, qty)) : [1, 1];
   const offer = async () => { if (!item) return; setBusy(true); if (await deal('market:sell', { item, qty, price })) { sfx('place'); toast('Dein Angebot steht auf dem Markt.', { icon: 'market' }); setItem(null); } setBusy(false); };
@@ -54,13 +54,13 @@ function Stand() {
       {item && max > 0 && <div className="offerform"><div className="set">Menge<Count v={qty} min={1} max={max} label="Menge" on={(n) => amount(item, n)} /></div><div className="set">Preis<Count v={price} min={lo} max={hi} label="Preis" step={Math.max(1, Math.round(price / 20))} on={setPrice} /></div>
         <p><small>Du bekommst {num(price - feeOf(price))} Münzen, {feeOf(price)} kostet der Stand. Im Hofladen wären es {num(itemDef(item).sellPrice * qty)}. {price > itemDef(item).sellPrice * qty * (FAIR + 0.02) ? 'So viel zahlt im Dorf niemand.' : price > itemDef(item).sellPrice * qty * 1.25 ? 'Zu diesem Preis kann es eine Weile dauern.' : 'Dafür findet sich bald jemand.'}</small></p><Btn color="green" disabled={busy || qty < 1 || qty > max || price < lo || price > hi || open.length >= MARKET_MAX} onClick={() => void offer()}>{qty} {itemName(item)} anbieten</Btn></div>}
       <h3>Steht zum Verkauf ({open.length}/{MARKET_MAX})</h3>
-      {open.length ? <ul className="offers">{open.map((o) => { const [i, n] = only(o); return <li key={o.id}><Icon n={i} s={48} /><div><b>{n} {itemName(i)}</b><small>{num(o.wantCoins)} Münzen, {o.until > t ? `noch ${duration(o.until - t)}` : 'abgelaufen'}</small></div><Btn onClick={() => void deal('deal:cancel', o.id)}>{o.until > t ? 'Zurückziehen' : 'Abholen'}</Btn></li>; })}</ul> : <p className="empty">Du hast gerade nichts auf dem Markt.</p>}
+      {open.length ? <ul className="offers">{open.map((o) => { const [i, n] = only(o); return <li key={o.id}><Icon n={i} s={48} /><div><b>{n} {itemName(i)}</b><small>{num(o.wantCoins)} Münzen, {o.until > t ? `noch ${realDuration(o.until - t)}` : 'abgelaufen'}</small></div><Btn onClick={() => void deal('deal:cancel', o.id)}>{o.until > t ? 'Zurückziehen' : 'Abholen'}</Btn></li>; })}</ul> : <p className="empty">Du hast gerade nichts auf dem Markt.</p>}
       {sold.length > 0 && <><h3>Verkauft</h3><ul className="offers">{sold.map((o) => { const [i, n] = only(o); return <li key={o.id}><Icon n={i} s={48} /><div><b>{n} {itemName(i)}</b><small>an {o.by ?? 'jemanden'}, {ago(t - (o.doneAt ?? t))}</small></div><span className="reward">+{num(o.wantCoins - feeOf(o.wantCoins))}<Icon n="coin" /></span></li>; })}</ul></>}
     </>
   );
 }
 function Deals() {
-  const deals = useStore((s) => s.deals), friends = useStore((s) => s.social?.friends ?? []), t = useNow(10_000), [busy, setBusy] = useState(false);
+  const deals = useStore((s) => s.deals), friends = useStore((s) => s.social?.friends ?? []), t = useRealNow(10_000), [busy, setBusy] = useState(false);
   if (!deals) return <p>Deine Angebote werden geladen …</p>;
   const mine = deals.mine.filter((o) => o.kind !== 'market'), open = mine.filter((o) => o.state === 'open'), past = mine.filter((o) => o.state === 'done');
   const answer = async (o: Offer, yes: boolean) => { setBusy(true); if (await deal(yes ? 'deal:accept' : 'deal:decline', o.id)) { if (yes) { sfx(o.kind === 'gift' ? 'heart' : 'coin'); toast(`${o.kind === 'gift' ? 'Ausgepackt' : 'Getauscht'}: ${[...goodsList(o.give).map(([i, n]) => `${n} ${itemName(i)}`), ...(o.giveCoins ? [`${num(o.giveCoins)} Münzen`] : [])].join(', ') || 'erledigt'}`, { icon: o.kind === 'gift' ? 'gift' : 'trade' }); } } setBusy(false); };
@@ -68,9 +68,9 @@ function Deals() {
   return (
     <>
       <h3>Für dich</h3>
-      {deals.incoming.length ? <ul className="offers">{deals.incoming.map((o) => card(o, <><b className="row tight"><i className="mug tiny"><AvatarView avatar={o.from.avatar} crop="face" scale={0.5} /></i>{o.from.name} {o.kind === 'gift' ? 'schenkt dir' : 'gibt dir'}</b><small>noch {duration(o.until - t)}</small></>, <><Btn disabled={busy} onClick={() => void answer(o, false)}>Ablehnen</Btn><Btn color="green" disabled={busy} onClick={() => void answer(o, true)}>{o.kind === 'gift' ? 'Auspacken' : 'Tauschen'}</Btn></>))}</ul> : <p className="empty">Gerade wartet nichts auf dich.</p>}
+      {deals.incoming.length ? <ul className="offers">{deals.incoming.map((o) => card(o, <><b className="row tight"><i className="mug tiny"><AvatarView avatar={o.from.avatar} crop="face" scale={0.5} /></i>{o.from.name} {o.kind === 'gift' ? 'schenkt dir' : 'gibt dir'}</b><small>noch {realDuration(o.until - t)}</small></>, <><Btn disabled={busy} onClick={() => void answer(o, false)}>Ablehnen</Btn><Btn color="green" disabled={busy} onClick={() => void answer(o, true)}>{o.kind === 'gift' ? 'Auspacken' : 'Tauschen'}</Btn></>))}</ul> : <p className="empty">Gerade wartet nichts auf dich.</p>}
       <h3>Von dir</h3>
-      {open.length ? <ul className="offers">{open.map((o) => card(o, <><b>{o.kind === 'gift' ? 'Geschenk für' : 'Tausch mit'} {o.to?.name}</b><small>{o.until > t ? `noch ${duration(o.until - t)}` : 'abgelaufen'}</small></>, <Btn disabled={busy} onClick={() => void deal('deal:cancel', o.id)}>Zurücknehmen</Btn>))}</ul> : <p className="empty">Keine offenen Angebote.</p>}
+      {open.length ? <ul className="offers">{open.map((o) => card(o, <><b>{o.kind === 'gift' ? 'Geschenk für' : 'Tausch mit'} {o.to?.name}</b><small>{o.until > t ? `noch ${realDuration(o.until - t)}` : 'abgelaufen'}</small></>, <Btn disabled={busy} onClick={() => void deal('deal:cancel', o.id)}>Zurücknehmen</Btn>))}</ul> : <p className="empty">Keine offenen Angebote.</p>}
       {friends.length > 0 ? <><h3>Neuer Tausch oder Geschenk</h3><ul className="offers">{friends.map((f) => <li key={f.id}><i className="mug"><AvatarView avatar={f.avatar} crop="head" /></i><div><b>{f.name}</b></div><Btn title={`Mit ${f.name} tauschen`} onClick={() => set({ barter: { id: f.id, name: f.name, kind: 'trade' } })}><Icon n="trade" /></Btn><Btn title={`${f.name} etwas schenken`} onClick={() => set({ barter: { id: f.id, name: f.name, kind: 'gift' } })}><Icon n="gift" /></Btn></li>)}</ul></> : <p>Tauschen und schenken kannst du mit Freunden.</p>}
       {past.length > 0 && <><h3>Zuletzt</h3><ul className="lines">{past.map((o) => <li key={o.id}><Icon n={o.kind === 'gift' ? 'gift' : 'trade'} /><b>{o.kind === 'gift' ? 'Geschenk an' : 'Tausch mit'} {o.to?.name}</b><span>{ago(t - (o.doneAt ?? t))}</span></li>)}</ul></>}
     </>

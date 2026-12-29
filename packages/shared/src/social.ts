@@ -54,7 +54,7 @@ export { AvatarSchema };
 
 /** Eine andere Person im selben Gebiet. */
 export interface Peer extends Move { id: string; name: string; avatar: Avatar }
-export interface Visit { id: string; name: string; objects: Record<string, FarmObject>; plots: Record<string, Plot>; animals: Record<string, Animal>; jobs: Record<string, Job>; /** gesetzt, wenn man drinnen im Haus ist */ house?: HouseView }
+export interface Visit { id: string; name: string; objects: Record<string, FarmObject>; plots: Record<string, Plot>; animals: Record<string, Animal>; jobs: Record<string, Job>; /** gesetzt, wenn man drinnen im Haus ist */ house?: HouseView; /** So viel geht die eigene Uhr der besuchten Farm vor */ skew?: number }
 export interface HouseView { furniture: Record<string, FarmObject>; home: Home }
 export interface Entered { area: Area; x: number; y: number; visit: Visit | null; peers: Peer[]; lines: ChatLine[] }
 export interface ChatLine { id: number; channel: 'here' | 'all' | 'group'; from: { id: string; name: string }; text: string; at: number }

@@ -20,7 +20,7 @@ export const players = pgTable('players', {
   daily: jsonb('daily').$type<Player['daily']>().notNull(),
   playSeconds: integer('play_seconds').notNull().default(0), store: integer('store').notNull().default(0),
   /** Langzeitstand: Sammelstellen, Wochenaufgaben, Erfolge, Feste */ life: jsonb('life').$type<Partial<Player['life']>>().notNull().default({}),
-  createdAt: ms('created_at'),
+  createdAt: ms('created_at'), /** Spielzeit der eigenen Farm. Leer bei Farmen aus der Zeit der gemeinsamen Uhr */ clock: bigint('clock', { mode: 'number' }),
 }, (t) => [check('players_not_negative', sql`${t.coins} >= 0 and ${t.gems} >= 0 and ${t.xp} >= 0`)]);
 
 /** Gemeinsames Dorfziel je Fest */

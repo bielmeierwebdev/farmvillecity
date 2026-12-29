@@ -6,11 +6,12 @@ import { spawn } from 'node:child_process';
 import { deserialize, serialize } from 'node:v8';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
-import { ANIMAL_IDS, GNOME_IDS, CROP_IDS, FLOOR_IDS, objectDef, SEASONS, STAGES, WALL_IDS, type ObjectKind } from '@fl/shared';
+import { ANIMAL_IDS, ELF_LOOKS, CROP_IDS, FLOOR_IDS, objectDef, SEASONS, STAGES, WALL_IDS, type ObjectKind } from '@fl/shared';
 import * as G from './ground';
 import { LAYER_NAMES, layerSheet, portraitSheet } from './models/avatar';
 import { barn, board, house, stall } from './models/buildings';
 import * as V from './models/village';
+import * as F from './models/folk';
 import { animal, ANIMAL_FRAMES } from './models/animals';
 import { gnome, GNOME_FRAMES, gnomeHome } from './models/gnomes';
 import * as Y from './models/yard';
@@ -38,7 +39,7 @@ function save(file: string, w: number, h: number, px: Uint8Array) {
 const save2 = (file: string, s: Sprite) => { const g = twice(s); save(file, g.w, g.h, g.px); };
 /** Richtung im Feld -> Drehung im Bild: Richtung 1 kommt auf uns zu. */
 const heading = (d: number) => ((d + 1) * Math.PI) / 4;
-/** Tiere und Wichtel sehen wir flacher als den Boden, damit man die Gesichter erkennt. */
+/** Tiere und Elfen sehen wir flacher als den Boden, damit man die Gesichter erkennt. */
 const CREATURE = { shadow: false, flat: 0.42, ao: false } as const;
 type Meta = Record<string, { lights?: number[][]; smoke?: number[] }>;
 interface Part { sprites: Record<string, Sprite>; meta: Meta }
@@ -56,6 +57,9 @@ function draw(part: number, parts: number, only?: RegExp): Part {
   };
   add('house', house()); add('barn', barn()); add('stall', stall()); add('board', board());
   add('townhall', V.townhall()); add('bakery', V.bakery()); add('smithy', V.smithy()); add('post', V.post()); add('cottage', V.cottage()); add('fisher_hut', V.fisherHut()); add('vet', V.vet()); for (const l of ['ruin', 'clear', 'frame', 'done'] as const) add(`glasshouse.${l}`, V.glasshouse(l)); add('crate', L.crate()); add('press', L.press());
+  add('inn', F.inn()); add('workshop', F.workshop()); add('lab', F.lab()); add('nursery', F.nursery()); add('beach_hut', F.beachHut()); add('store_chest', F.storeChest());
+  for (let i = 0; i < 5; i++) add(`observatory.${i}`, F.observatory(i)); for (const [w, h] of [[2, 2], [3, 2], [4, 3], [3, 3]]) add(`site.${w}x${h}`, F.site(w, h));
+  for (const k of ['oak', 'pine', 'birch', 'apple', 'cherry', 'plum'] as const) for (const b of [0, 1]) add(`seedling_${k}.${b}`, F.seedling(k, !!b));
   add('bread_stand', V.breadStand()); add('anvil', V.anvil()); add('forge', V.forge()); add('jetty', V.jetty());
   add('coop', Y.coop()); add('shed', Y.shed()); add('mill', Y.mill()); add('oven', Y.oven()); add('dairy', Y.dairy()); add('jam_kitchen', Y.jamKitchen()); add('loom', Y.loom());
   for (let i = 0; i < 6; i++) add(`sails.${i}`, Y.sails(i), false);
@@ -71,7 +75,7 @@ function draw(part: number, parts: number, only?: RegExp): Part {
   }
   add('rock.spring', N.rock(false)); add('rock.winter', N.rock(true)); add('stump', N.stump()); add('reeds', N.reeds()); add('lily.0', N.lily(false)); add('lily.1', N.lily(true));
   add('hay', P.hay()); add('barrel', P.barrel()); add('bench.0', P.bench(0)); add('bench.1', P.bench(1)); add('lantern', P.lantern()); add('scarecrow', P.scarecrow());
-  for (const k of GNOME_IDS) for (const f of GNOME_FRAMES) { if (!mine(`gnome.${k}`)) continue; const m = gnome(k, f); for (let d = 0; d < 8; d++) if (f !== 'sleep' || d === 1) sprites[`gnome.${k}.${f}.${d}`] = paint(m, render(m, { ...CREATURE, rot: heading(d) }), 0.14); }
+  for (const k of ELF_LOOKS.keys()) for (const f of GNOME_FRAMES) { if (!mine(`gnome.${k}`)) continue; const m = gnome(k, f); for (let d = 0; d < 8; d++) if (f !== 'sleep' || d === 1) sprites[`gnome.${k}.${f}.${d}`] = paint(m, render(m, { ...CREATURE, rot: heading(d) }), 0.14); }
   add('gnome_home', gnomeHome()); add('well', P.well()); add('mailbox', P.mailbox()); add('golden_sunflower', P.goldenSunflower()); add('fountain', P.fountain());
   for (let i = 0; i < 16; i++) add(`fence.${i}`, P.fence(i));
   add('gate.x', P.gate('x')); add('gate.y', P.gate('y'));

@@ -1,42 +1,24 @@
 import { useState } from 'react';
-import { KEEPSAKES, CROP_IDS, CROPS, FEED_PRICE, GOODS, isCrop, isItem, ITEM_IDS, itemDef, itemName, fieldLimit, seedId, STORE_MAX, stored, storePrice, storeRoom, type CropId } from '@fl/shared';
+import { FRUIT_TREES, saplingPrice, SEEDLINGS, BAG_NAMES, BAG_PRICES, BAG_ROOM, KEEPSAKES, CROP_IDS, CROPS, FEED_PRICE, GOODS, isItem, ITEM_IDS, itemDef, itemName, SEASON_NAMES, seedId, stored, type ItemId } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { act } from '../net/session';
-import { MAX_ZOOM, set, setSettings, setTool, useStore } from '../store';
+import { MAX_ZOOM, set, setSettings, useStore } from '../store';
 import { AccountBox, PrivacyBox, RestartBox } from './Account';
-import { Bar, Btn, Icon, Window } from './bits';
+import { Btn, Icon, Window } from './bits';
 import { num } from './format';
 
+const FRUIT_SEEDS = ['sapling_cherry', 'sapling_plum', 'sapling_apple'] as const;
 export function Shop({ onClose }: { onClose: () => void }) {
   const tab = useStore((s) => s.shopTab), p = useStore((s) => s.state!.player), inv = useStore((s) => s.state!.inventory), [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<boolean>) => { setBusy(true); if (await f()) sfx('coin'); setBusy(false); };
-  const goods = ITEM_IDS.filter((c) => inv[c] > 0);
   return (
     <Window title="Hofladen" icon="shop" onClose={onClose}>
       <div className="tabs"><button type="button" className={tab === 'seeds' ? 'on' : ''} onClick={() => set({ shopTab: 'seeds' })}>Einkaufen</button><button type="button" className={tab === 'sell' ? 'on' : ''} onClick={() => set({ shopTab: 'sell' })}>Verkaufen</button><span className="purse"><Icon n="coin" />{num(p.coins)}</span></div>
-      {tab === 'seeds' ? <ul className="list">{CROP_IDS.map((c) => {
+      {tab === 'seeds' ? <ul className="list">{BAG_PRICES[p.store] && <li><Icon n="storage" s={48} /><div><b>{BAG_NAMES[p.store + 1]}</b><p>{BAG_ROOM[p.store + 1]} Fächer statt {BAG_ROOM[p.store]}. Mit extra breiten Riemen.</p><small>Gerade belegt: {stored(inv)} von {BAG_ROOM[p.store]}</small></div><span className="buy"><Btn color="green" disabled={busy || p.coins < BAG_PRICES[p.store]} onClick={() => run(() => act({ type: 'upgradeStore' }))}>{num(BAG_PRICES[p.store])}<Icon n="coin" /></Btn></span></li>}{CROP_IDS.map((c) => {
         const d = CROPS[c];
-        return <li key={c}><Icon n={seedId(c)} s={48} /><div><b>{d.name}</b><p>{d.text}</p><small>{d.minutes} Min., {d.yield} Stück je Pflanze, Verkauf {d.sellPrice} je Stück. Du hast {inv[seedId(c)] ?? 0} Samen.</small></div>
+        return <li key={c}><Icon n={seedId(c)} s={48} /><div><b>{d.name}</b><p>{d.text}</p><small>{d.seasons.map((e) => SEASON_NAMES[e]).join(' und ')}, {d.days} Nächte{d.again ? `, trägt danach alle ${d.again} Tage` : ''}. {d.yield} Stück je Pflanze, Verkauf je {d.sellPrice}. Du hast {inv[seedId(c)] ?? 0} Samen.</small></div>
           {<span className="buy">{[1, 5, 10].map((q) => <Btn key={q} color="green" disabled={busy || p.coins < q * d.seedPrice} title={`${q} Samen kaufen`} onClick={() => run(() => act({ type: 'buySeed', crop: c, qty: q }))}>{q} für {q * d.seedPrice}<Icon n="coin" /></Btn>)}</span>}</li>;
-      })}<li><Icon n="feed" s={48} /><div><b>Futter</b><p>{GOODS.feed.text}</p><small>In der Windmühle stellst du es günstiger selbst her. Du hast {inv.feed ?? 0}.</small></div><span className="buy">{[5, 20].map((q) => <Btn key={q} color="green" disabled={busy || p.coins < q * FEED_PRICE} title={`${q} Futter kaufen`} onClick={() => run(() => act({ type: 'buyFeed', qty: q }))}>{q} für {q * FEED_PRICE}<Icon n="coin" /></Btn>)}</span></li><li><Icon n="bouquet" s={48} /><div><b>{KEEPSAKES.bouquet.name}</b><p>{KEEPSAKES.bouquet.text}</p><small>Aus 5 Sonnenblumen, du hast {inv.sunflower ?? 0}.{(inv.bouquet ?? 0) > 0 && ' Ein Strauß steckt schon in deiner Tasche.'}</small></div><span className="buy"><Btn color="green" disabled={busy || (inv.bouquet ?? 0) > 0 || p.coins < KEEPSAKES.bouquet.coins || (inv.sunflower ?? 0) < 5} onClick={() => run(() => act({ type: 'keepsake', kind: 'bouquet' }))}>Binden für {KEEPSAKES.bouquet.coins}<Icon n="coin" /></Btn></span></li></ul> : goods.length ? <ul className="list">{goods.map((c) => {
-        const d = itemDef(c), n = inv[c];
-        return <li key={c}><Icon n={c} s={48} /><div><b>{d.name}</b><p>{n} im Lager, {d.sellPrice} Münzen je Stück</p></div><span className="buy"><Btn disabled={busy} onClick={() => run(() => act({ type: 'sell', item: c, qty: 1 }))}>1 für {d.sellPrice}<Icon n="coin" /></Btn>{n > 1 && <Btn color="green" disabled={busy} onClick={() => run(() => act({ type: 'sell', item: c, qty: Math.min(999, n) }))}>Alle für {num(Math.min(999, n) * d.sellPrice)}<Icon n="coin" /></Btn>}</span></li>;
-      })}</ul> : <p className="empty">Du hast noch nichts zu verkaufen. Ernte reife Pflanzen oder versorge deine Tiere.</p>}
-    </Window>
-  );
-}
-export function Storage({ onClose }: { onClose: () => void }) {
-  const inv = useStore((s) => s.state!.inventory), plots = useStore((s) => Object.keys(s.state!.plots).length), objects = useStore((s) => s.state!.objects), p = useStore((s) => s.state!.player), [busy, setBusy] = useState(false), used = stored(inv), room = storeRoom(p.store), price = storePrice(p.store);
-  const items = Object.entries(inv).filter(([, n]) => n > 0), seeds = items.filter(([i]) => i.startsWith('seed_')), crops = items.filter(([i]) => isCrop(i)), wares = items.filter(([i]) => isItem(i) && !isCrop(i)), toShop = () => set({ panel: 'shop', shopTab: 'sell' });
-  const grid = (list: [string, number][], f: (i: string) => void) => <div className="grid">{list.map(([i, n]) => <button key={i} type="button" className="slot" title={itemName(i)} aria-label={`${itemName(i)}, ${n} Stück`} onClick={() => { sfx('click'); f(i); }}><Icon n={i} s={48} /><i className="qty">{n}</i></button>)}</div>;
-  return (
-    <Window title="Lager" icon="storage" onClose={onClose}>
-      <div className="room"><span><b>{num(used)} von {num(room)} Plätzen belegt</b><Bar v={used} max={room} color={used >= room ? '#e0635a' : used > room * 0.85 ? '#e8b24a' : '#7dbb4e'} label="Lagerplatz" /></span>{p.store < STORE_MAX ? <Btn color="green" disabled={busy || p.coins < price} title="Platz für 40 Stück mehr" onClick={async () => { setBusy(true); if (await act({ type: 'upgradeStore' })) sfx('place'); setBusy(false); }}>+40 für {num(price)}<Icon n="coin" /></Btn> : <small>Voll ausgebaut</small>}</div>
-      <h3>Ernte</h3>{crops.length ? grid(crops, toShop) : <p className="empty">Noch keine Ernte eingelagert.</p>}
-      <h3>Hof, Wald und See</h3>{wares.length ? grid(wares, toShop) : <p className="empty">Eier, Milch, Holz, Fische und alles, was Hof, Wald und See liefern, kommt hierher.</p>}
-      {items.some(([i]) => i in KEEPSAKES) && <><h3>In deiner Tasche</h3>{grid(items.filter(([i]) => i in KEEPSAKES), () => undefined)}</>}
-      <h3>Saatgut</h3>{seeds.length ? grid(seeds, (i) => { setTool('seeds'); set({ seed: i.slice(5) as CropId, panel: null }); }) : <p className="empty">Kein Saatgut. Im Hofladen gibt es Nachschub.</p>}
-      <p><small>Felder: {plots} von {fieldLimit(objects)}. Tippe auf Saatgut, um es in die Hand zu nehmen. Es braucht keinen Lagerplatz.</small></p>
+      })}<li><Icon n="feed" s={48} /><div><b>Futter</b><p>{GOODS.feed.text}</p><small>In der Windmühle stellst du es günstiger selbst her. Du hast {inv.feed ?? 0}.</small></div><span className="buy">{[5, 20].map((q) => <Btn key={q} color="green" disabled={busy || p.coins < q * FEED_PRICE} title={`${q} Futter kaufen`} onClick={() => run(() => act({ type: 'buyFeed', qty: q }))}>{q} für {q * FEED_PRICE}<Icon n="coin" /></Btn>)}</span></li>{FRUIT_SEEDS.map((t) => <li key={t}><Icon n={t} s={48} /><div><b>{itemDef(t).name}</b><p>{itemDef(t).text}</p><small>Braucht {SEEDLINGS[t].days} Nächte und trägt danach jedes Jahr im {SEASON_NAMES[FRUIT_TREES[SEEDLINGS[t].grows]!.season]}. Du hast {inv[t] ?? 0}.</small></div><span className="buy"><Btn color="green" disabled={busy || p.coins < saplingPrice(t)} onClick={() => run(() => act({ type: 'buySapling', seed: t }))}>{num(saplingPrice(t))}<Icon n="coin" /></Btn></span></li>)}<li><Icon n="bouquet" s={48} /><div><b>{KEEPSAKES.bouquet.name}</b><p>{KEEPSAKES.bouquet.text}</p><small>Aus 5 Sonnenblumen, du hast {inv.sunflower ?? 0}.{(inv.bouquet ?? 0) > 0 && ' Ein Strauß steckt schon in deiner Tasche.'}</small></div><span className="buy"><Btn color="green" disabled={busy || (inv.bouquet ?? 0) > 0 || p.coins < KEEPSAKES.bouquet.coins || (inv.sunflower ?? 0) < 5} onClick={() => run(() => act({ type: 'keepsake', kind: 'bouquet' }))}>Binden für {KEEPSAKES.bouquet.coins}<Icon n="coin" /></Btn></span></li></ul> : <SellBox busy={busy} run={run} />}
     </Window>
   );
 }
@@ -55,4 +37,14 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <p>Tastatur: WASD oder Pfeile laufen, E oder Leertaste Werkzeug, 1 bis 7 Werkzeugwahl, Q winken, R drehen, Enter chatten.</p>
     </Window>
   );
+}
+/** Verkaufskiste: Bis zum Schlafengehen lässt sich alles wieder herausnehmen. */
+function SellBox({ busy, run }: { busy: boolean; run: (f: () => Promise<boolean>) => Promise<void> }) {
+  const inv = useStore((s) => s.state!.inventory), bin = useStore((s) => s.state!.player.life.bin), goods = ITEM_IDS.filter((c) => inv[c] > 0), inside = Object.entries(bin).filter(([i, n]) => isItem(i) && n > 0) as [ItemId, number][];
+  return <>
+    <h3>In der Verkaufskiste</h3>
+    {inside.length ? <><div className="grid">{inside.map(([i, n]) => <button key={i} type="button" className="slot" disabled={busy} title={`${itemName(i)} wieder herausnehmen`} aria-label={`${n} ${itemName(i)} herausnehmen`} onClick={() => void run(() => act({ type: 'unsell', item: i }))}><Icon n={i} s={48} /><i className="qty">{n}</i></button>)}</div><p>Finn holt die Kiste heute Nacht ab. Morgen früh hast du <b>{num(inside.reduce((n, [i, q]) => n + itemDef(i).sellPrice * q, 0))} Münzen</b> mehr.</p></> : <p className="empty">Noch leer. Was du hineinlegst, holt Finn heute Nacht ab, bezahlt wird beim Aufwachen.</p>}
+    <h3>In deinem Rucksack</h3>
+    {goods.length ? <ul className="list">{goods.map((c) => { const d = itemDef(c), n = inv[c]; return <li key={c}><Icon n={c} s={48} /><div><b>{d.name}</b><p>{n} Stück, je {d.sellPrice} Münzen</p></div><span className="buy"><Btn disabled={busy} onClick={() => void run(() => act({ type: 'sell', item: c, qty: 1 }))}>1 hinein</Btn>{n > 1 && <Btn color="green" disabled={busy} onClick={() => void run(() => act({ type: 'sell', item: c, qty: Math.min(999, n) }))}>Alle hinein, {num(Math.min(999, n) * d.sellPrice)}<Icon n="coin" /></Btn>}</span></li>; })}</ul> : <p className="empty">Du hast nichts zu verkaufen. Ernte reife Pflanzen, geh angeln oder versorge deine Tiere.</p>}
+  </>;
 }

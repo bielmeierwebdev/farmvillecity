@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  areaBlocked, GATHER, nodeDef, CARE_MS, CHECK_PRICE, moodOf, settle, WELL_MS, type Animal, applyAction, canTalk, isCrop, RECIPES, ANIMALS, type ItemId, DAY_MS, dayStart, DEFAULT_AVATAR, FAVORS, findPath, EXITS, gate, greeting, heartsOf, isFeastDay, legsOf, MAP_SIZE, mergePatch, NPC_IDS, NPC_SPEED, npcAt, NPCS, openTopic, PLACES, realDay, NEW_LIFE,
-  RuleError, starterFarm, VILLAGE, villageBlocked, VOICES, type Action, type Bond, type FarmState, type Memory, type NpcId, type SharedArea } from '../src';
+  areaBlocked, CARE_MS, CHECK_PRICE, moodOf, settle, WELL_MS, type Animal, applyAction, canTalk, DAY_MS, dayStart, DEFAULT_AVATAR, findPath, EXITS, gate, greeting, isFeastDay, legsOf, MAP_SIZE, mergePatch, NPC_IDS, NPC_SPEED, npcAt, NPCS, openTopic, PLACES, realDay, NEW_LIFE,
+  RuleError, starterFarm, VILLAGE,  VOICES, type Action, type Bond, type FarmState, type Memory, type NpcId, type SharedArea } from '../src';
 
 const T = dayStart(0), H = DAY_MS / 24, f = starterFarm(T);
 const farm = Object.fromEntries(f.objects.map((o, i) => [`o${i}`, { ...o, id: `o${i}` }]));
@@ -19,7 +19,7 @@ describe('Dorf', () => {
     for (const k of ['townhall', 'bakery', 'post', 'smithy', 'cottage', 'fisher_hut', 'fountain', 'bread_stand', 'anvil', 'forge', 'board'] as const) expect(kinds, k).toContain(k);
     expect(kinds.filter((k) => k === 'jetty')).toHaveLength(3);
     expect(kinds.filter((k) => k === 'bench')).toHaveLength(3);
-    for (const p of Object.values(PLACES)) expect(findPath(MAP_SIZE, villageBlocked, () => 1, gate(EXITS.village[0]).edge, [p.door]), p.name).not.toBeNull();
+    for (const p of Object.values(PLACES)) expect(findPath(MAP_SIZE, areaBlocked(p.area), () => 1, gate(EXITS[p.area][0]).edge, [p.door]), p.name).not.toBeNull();
   });
 });
 describe('Tagesabläufe', () => {
@@ -98,42 +98,14 @@ describe('Freundschaft', () => {
     expect(() => run(s, { type: 'answer', npc: 'martha', topic: 'martha_bread', option: 0 }, t)).toThrow(RuleError);
     expect(openTopic('martha', s.bonds.martha)).toBeNull();
   });
-  it('Lieferauftrag: annehmen, abgeben, Herz mit Dankeschön, kein zweites Mal', () => {
-    const t = out('martha'); let s = run(fresh(), { type: 'talk', npc: 'martha' }, t);
-    expect(() => run(s, { type: 'favor', npc: 'martha', favor: 'martha1', step: 'deliver' }, t)).toThrow(RuleError);
-    expect(() => run(s, { type: 'favor', npc: 'martha', favor: 'martha2', step: 'accept' }, t)).toThrow(RuleError);
-    s = run(s, { type: 'favor', npc: 'martha', favor: 'martha1', step: 'accept' }, t);
-    const p = applyAction(s, { type: 'favor', npc: 'martha', favor: 'martha1', step: 'deliver' }, t, () => 'x');
-    expect(p.heartUp).toMatchObject({ npc: 'martha', hearts: 1 });
-    s = mergePatch(s, p);
-    expect(s.inventory.wheat).toBe(30); expect(s.player.coins).toBe(175); expect(s.player.stats.favor).toBe(1); expect(heartsOf(s.bonds.martha!.points)).toBe(1);
-    expect(() => run(s, { type: 'favor', npc: 'martha', favor: 'martha1', step: 'deliver' }, t)).toThrow(RuleError);
-    s = run(s, { type: 'favor', npc: 'martha', favor: 'martha2', step: 'accept' }, t);
-    expect(() => run({ ...s, inventory: {} }, { type: 'favor', npc: 'martha', favor: 'martha2', step: 'deliver' }, t)).toThrow('fehlt dir noch');
-  });
-  it('Botengang endet am Ziel und zählt für die auftraggebende Person', () => {
-    const t = out('finn'), t2 = out('ben', 1); let s = run(fresh(), { type: 'talk', npc: 'finn' }, t);
-    s = run(s, { type: 'favor', npc: 'finn', favor: 'finn1', step: 'accept' }, t);
-    const p = applyAction(s, { type: 'talk', npc: 'ben' }, t2, () => 'x'); s = mergePatch(s, p);
-    expect(p.arrived).toEqual(['finn1']); expect(s.bonds.finn).toMatchObject({ favor: null, done: ['finn1'], points: 26 }); expect(s.player.coins).toBe(150);
-    expect(applyAction(s, { type: 'talk', npc: 'ben' }, t2, () => 'x').arrived).toBeUndefined();
-  });
-  it('Inhalte sind vollständig: Aufträge erfüllbar, Begrüßungen ohne Platzhalter', () => {
-    expect(new Set(FAVORS.map((e) => e.id)).size).toBe(FAVORS.length);
-    for (const v of FAVORS) {
-      expect(!!v.items !== !!v.visit, v.id).toBe(true); expect(v.visit ? v.answer : v.thanks, v.id).toBeTruthy();
-      for (const c of Object.keys(v.items ?? {}) as ItemId[]) {
-        const from = isCrop(c) ? [c] : [...Object.values(RECIPES).filter((r) => r.makes === c), ...Object.values(ANIMALS).filter((a) => a.product === c), ...[...GATHER.values()].filter((g) => nodeDef(g.kind).item === c)];
-        expect(from.length, c).toBeGreaterThan(0);
-      }
-    }
+  it('Inhalte sind vollständig: Begrüßungen ohne Platzhalter', () => {
     for (const id of NPC_IDS) {
       const n = NPCS[id], tastes = [...n.love, ...n.like, ...n.dislike];
       expect(new Set(tastes).size).toBe(tastes.length);
       const mem = (kind: Memory['kind'], ref: string, value = ''): [string, Memory] => [`${kind}:${ref}`, { kind, ref, value, count: 1, at: 1 }];
-      const bond: Bond = { points: 400, talkDay: -1, giftDay: -1, favor: null, done: ['x'], memories: Object.fromEntries([mem('met', 'first'), mem('gift', 'carrot', 'love'), mem('favor', 'x'), ...VOICES[id].topics.map((t) => mem('choice', t.id, '0'))]) };
+      const bond: Bond = { points: 400, talkDay: -1, giftDay: -1, favor: null, done: ['x'], memories: Object.fromEntries([mem('met', 'first'), mem('gift', 'carrot', 'love'), ...VOICES[id].topics.map((t) => mem('choice', t.id, '0'))]) };
       const said = new Set<string>();
-      for (let d = 0; d < 130; d++) for (const l of greeting({ id, bond, name: 'Test', now: at(d, 18) }, () => 'Auftrag')) { said.add(l.text); expect(l.text).not.toMatch(/[{}]|undefined/); }
+      for (let d = 0; d < 130; d++) for (const l of greeting({ id, bond, name: 'Test', now: at(d, 18) })) { said.add(l.text); expect(l.text).not.toMatch(/[{}]|undefined/); }
       expect(said.size, id).toBeGreaterThan(8);
     }
   });

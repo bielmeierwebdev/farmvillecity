@@ -1,3 +1,4 @@
+import { FOLK_NOTES } from './folk';
 import { heartsOf, met } from './bonds';
 import { hash } from './config';
 import { GNOME_IDS } from './gnomes';
@@ -21,8 +22,8 @@ const RULES: Rule[] = [
   { id: 'story_martha', from: 'martha', title: 'Noch ein Stück', text: 'Ich habe die halbe Nacht wach gelegen und an Omas Sonntage gedacht. Schön war das. Hier ist noch ein Brot für alle, die auf dem Bau arbeiten. Also für dich.', items: { bread: 1 }, when: step(3) },
   { id: 'story_oskar', from: 'oskar', title: 'Vom Bau', text: 'Ich gehe jetzt jeden Morgen einmal um das Glashaus herum. Nur so. Es steht ja gleich nebenan. Hier ist ein bisschen Holz, falls etwas klappert.', items: { wood: 5 }, when: step(5) },
   { id: 'story_done', from: 'clara', title: 'Amtliche Mitteilung', text: 'Gestern saß das ganze Dorf im Glashaus, und niemand hatte einen Grund dafür. Das ist das schönste Protokoll, das ich je geschrieben habe. Mir fallen übrigens noch ein paar andere verschlossene Türen in diesem Tal ein …', gems: 2, when: (s) => chapterDone(s.player, CHAPTERS[0]) },
-  { id: 'gnomes', from: 'finn', title: 'GANZ kleine Fußspuren!', text: 'Auf meiner Runde habe ich Fußspuren gesehen, so groß wie Bohnen! Und hinter einem Fass hat eine Zipfelmütze gewackelt! Emma sagt, das sind Wichtel. Sie verstecken sich überall im Tal, jeden Tag woanders. Schau hinter Büsche, Bäume und Kisten! Und wenn es kichert, bist du nah dran!', items: { berry: 3 }, when: (s) => (s.player.stats.harvest ?? 0) >= 6 },
-  { id: 'gnomes_all', from: 'emma', title: 'Alle acht!', text: 'Meine Großmutter hat mir von den Wichteln erzählt, und ich habe es nie jemandem gesagt. Und du findest sie einfach alle. Sie suchen sich ihre Menschen aus, weißt du. Nicht umgekehrt.', items: { honey: 1 }, gems: 2, when: (s) => Object.keys(s.player.life.gnomes).length >= GNOME_IDS.length },
+  { id: 'gnomes', from: 'finn', title: 'GANZ kleine Fußspuren!', text: 'Auf meiner Runde habe ich Fußspuren gesehen, so groß wie Bohnen! Und hinter einem Fass hat ein Flügel geglitzert! Emma sagt, das sind Elfen. HUNDERT soll es geben! Manche verstecken sich im Tal, jeden Tag woanders. Andere ziehen ein, wenn du fleißig warst. In deinem Handy steht jetzt, wie man jede bekommt!', items: { berry: 3 }, when: (s) => (s.player.stats.harvest ?? 0) >= 6 },
+  { id: 'gnomes_all', from: 'emma', title: 'Alle hundert!', text: 'Meine Großmutter hat mir von den Elfen erzählt, und ich habe es nie jemandem gesagt. Und du findest sie einfach alle. Sie suchen sich ihre Menschen aus, weißt du. Nicht umgekehrt.', items: { honey: 1 }, gems: 2, when: (s) => Object.keys(s.player.life.gnomes).length >= GNOME_IDS.length },
   { id: 'wilma', from: 'finn', title: 'Eine Karte vom Meer!', text: 'Post von Wilma! Diesmal hat es nur zwei Tage gedauert, ich bin nämlich gerannt! Sie schreibt: „Ich habe gehört, auf meinem Feld wächst wieder etwas. Ich habe den ganzen Strand zusammengerufen und es allen erzählt. Auch den Möwen.“ Der Honig ist von ihr!', items: { honey: 1 }, when: (s) => s.player.life.intro && (s.player.stats.harvest ?? 0) >= 12 },
   { id: 'martha2', from: 'martha', title: 'Zu viel gebacken', text: 'Ich habe mich verzählt. Schon wieder. Komisch, dass es immer genau ein Brot für dich zu viel ist.', items: { bread: 2 }, when: near('martha', 2) },
   { id: 'ben2', from: 'ben', title: 'Fisch', text: 'War zu viel im Netz. Iss.', items: { trout: 2 }, when: near('ben', 2) },
@@ -52,6 +53,7 @@ const NOTES: Record<NpcId, [string, string, Record<string, number>][]> = {
   oskar: [['Kling, klang', 'Ich habe heute ein Lied geschmiedet. Also gesungen, beim Schmieden. Martha hat das Fenster zugemacht.', { stone: 2 }], ['Muskelkater', 'Habe versucht, zwei Ambosse auf einmal zu heben. Frag nicht.', { wood: 3 }]],
   finn: [['Neuigkeiten!', 'Heute habe ich 41 Briefe ausgetragen und bin nur einmal in den Brunnen gefallen!', { berry: 3 }], ['Wettrennen', 'Ich bin gegen eine Ente gelaufen und habe verloren! Sie ist aber geflogen, das zählt nicht!', { carrot: 2 }]],
   emma: [['Aus der Praxis', 'Der Papagei kann jetzt „Bitte tief einatmen“ sagen. Meine Patienten sind verwirrt.', { feed: 4 }], ['Gute Nachricht', 'Alle gesund, alle satt, und die Ziege hat nur eine einzige Akte gefressen.', { egg: 1 }]],
+  ...FOLK_NOTES,
 };
 const EVERY = 3;
 /** Alle Briefe, die gerade im Kasten liegen, die neuesten zuerst. */

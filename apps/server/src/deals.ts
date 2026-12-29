@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, gt, gte, inArray, ne, or } from 'drizzle-orm';
 import {
-  countStat, feeOf, NPCS, shopperFor, GIFTS_PER_DAY, goodsList, itemName, MARKET_MAX, OFFER_MS, OFFERS_MAX, priceRange, realDay, RuleError, stored, storeRoom,
+  countStat, feeOf, NPCS, shopperFor, GIFTS_PER_DAY, goodsList, itemName, MARKET_MAX, OFFER_MS, OFFERS_MAX, priceRange, realDay, RuleError, stored, BAG_ROOM,
   type DealsView, type GiftInput, type Goods, type ItemId, type Offer, type OfferKind, type Patch, type Person, type SellInput, type TradeInput,
 } from '@fl/shared';
 import type { Game, Tx } from './game';
@@ -96,7 +96,7 @@ export class DealBook {
       const mv = (p: Patch, base: Record<string, number>, i: string, q: number) => { p.inventory![i] = (p.inventory![i] ?? base[i] ?? 0) + q; };
       for (const [i, q] of goodsList(r.want)) { need((me.inventory[i] ?? 0) >= q, `Dafür fehlt dir ${itemName(i)}.`); mv(mine, me.inventory, i, -q); mv(theirs, them.inventory, i, q); theirs.gains!.push({ item: i, qty: q }); }
       for (const [i, q] of goodsList(r.give)) { mv(mine, me.inventory, i, q); mine.gains!.push({ item: i, qty: q }); }
-      need(stored({ ...me.inventory, ...mine.inventory }) <= Math.max(storeRoom(me.player.store), stored(me.inventory)), FULL);
+      need(stored({ ...me.inventory, ...mine.inventory }) <= Math.max(BAG_ROOM[me.player.store], stored(me.inventory)), FULL);
       const paid = r.wantCoins - (r.kind === 'market' ? feeOf(r.wantCoins) : 0);
       mine.player!.coins += r.giveCoins - r.wantCoins; theirs.player!.coins += paid;
       if (r.giveCoins) mine.gains!.push({ coins: r.giveCoins }); if (paid) theirs.gains!.push({ coins: paid });

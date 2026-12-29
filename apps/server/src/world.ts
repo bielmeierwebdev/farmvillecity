@@ -7,10 +7,10 @@ export interface Farm { id: string; name: string; objects: Record<string, FarmOb
 /** Innenraum eines Hauses mit Möbeln, Zimmern und Tapeten */ export interface House { id: string; name: string; objects: Record<string, FarmObject>; home: Home }
 const isHouse = (t: unknown): t is House => typeof t === 'object' && !!t && 'home' in t;
 const ROOMY = new Set<Action['type']>(['furnish', 'arrange', 'stow', 'sellFurniture', 'toggle', 'wallpaper', 'flooring', 'addRoom', 'rest']);
-interface Room { key: string; area: Area; farm: Farm | null; house: House | null; occ: Occupancy; members: Map<string, Who>; lines: ChatLine[]; /** Ende der Bootsfahrt */ until?: number; mine?: MineLife }
+interface Room { key: string; area: Area; farm: Farm | null; house: House | null; occ: Occupancy; members: Map<string, Who>; lines: ChatLine[]; mine?: MineLife }
 /** Ebene der Mine, auf der `mine` gerade gräbt */ export interface Shaft { mine: string; life: MineLife }
 /** Fahrt auf dem Kutter von `sea` */ export interface Cruise { sea: string; until: number }
-export interface Who { id: string; name: string; avatar: Avatar; /** Mit wem man verheiratet ist */ mate: NpcId | null; room: Room; body: Body; dirty: boolean; fixedAt: number; friends: Set<string>; walls: Set<string>; talk: { npc: NpcId; x: number; y: number; at: number } | null; /** Standort beim Auswerfen der Angel */ line: { x: number; y: number; /** gesetzt, bis der Biss gemeldet ist */ bite?: Bite } | null; said: string[] }
+export interface Who { id: string; name: string; avatar: Avatar; /** Mit wem man verheiratet ist */ mate: NpcId | null; room: Room; body: Body; dirty: boolean; fixedAt: number; friends: Set<string>; walls: Set<string>; talk: { npc: NpcId; x: number; y: number; at: number } | null; /** Standort beim Auswerfen der Angel */ line: { x: number; y: number; /** gesetzt, bis der Biss gemeldet ist */ bite?: Bite } | null; /** Ende der Bootsfahrt nach der eigenen Uhr */ trip: number | null; said: string[] }
 export interface Out {
   toRoom(key: string, ev: 'world:join' | 'world:leave' | 'world:moves' | 'world:farm' | 'world:look' | 'world:house' | 'world:play', data: unknown, except?: string): void;
   /** Meldet einer Person, dass gerade etwas anbeißt. */ bite(id: string, ms: number): void;
@@ -18,13 +18,13 @@ export interface Out {
   fix(id: string, p: { x: number; y: number }): void;
 }
 const PLOT = new Set<Action['type']>(['till', 'plant', 'water', 'harvest', 'clear']), BUILD = new Set<Action['type']>(['place', 'move', 'remove', 'design', 'sellStored']);
-const REACH = 3.6, TALK_REACH = 3.6, BUILDING_REACH = 3, ASHORE_AGAIN = 5000, PARK_MS = 120_000;
+const REACH = 3.6, TALK_REACH = 3.6, BUILDING_REACH = 3, ASHORE_AGAIN = 15_000, PARK_MS = 120_000;
 
 /** Wer ist wo? Lebt im Speicher des Servers und prüft jeden Schritt. */
 export class World {
   readonly people = new Map<string, Who>();
   private rooms = new Map<string, Room>(); private parked = new Map<string, { key: string; body: Body; at: number }>(); /** Beginnt bei der Uhrzeit, damit gespeicherte Zeilen auch nach einem Neustart älter sind */ private serial = Date.now(); private all: ChatLine[] = [];
-  constructor(private out: Out) {}
+  constructor(private out: Out, private pace = 1) {}
 
   where(id: string): Whereabouts | null { const w = this.people.get(id); if (!w) return null; const { area, farm, house } = w.room; return area === 'farm' || area === 'house' ? ((farm ?? house)!.id === id ? 'home' : 'visit') : area; }
   /** Liegt diese Person in einem Bett? */
@@ -46,7 +46,7 @@ export class World {
     return r;
   }
   /** Setzt jemanden auf eine Farm oder in ein gemeinsames Gebiet. */
-  enter(p: Pick<Who, 'id' | 'name' | 'avatar' | 'mate' | 'friends' | 'walls'>, to: Farm | House | PublicArea | Cruise | Shaft, now: number, o: { back?: boolean; door?: boolean } = {}): { who: Who; left: string | null; result: Entered } {
+  enter(p: Pick<Who, 'id' | 'name' | 'avatar' | 'mate' | 'friends' | 'walls'>, to: Farm | House | PublicArea | Cruise | Shaft, /** echte Uhr */ now: number, o: { back?: boolean; door?: boolean } = {}): { who: Who; left: string | null; result: Entered } {
     const old = this.people.get(p.id), park = this.parked.get(p.id);
     const cruise = typeof to === 'object' && 'sea' in to ? to : null, shaft = typeof to === 'object' && 'mine' in to ? to : null, house = isHouse(to) ? to : null, farm = typeof to === 'object' && 'plots' in to ? to : null, area: Area = typeof to === 'string' ? to : cruise ? 'sea' : shaft ? 'mine' : house ? 'house' : 'farm', own = house ? `house:${house.id}` : farm ? `farm:${farm.id}` : cruise ? `sea:${cruise.sea}` : shaft ? `mine:${shaft.mine}:${shaft.life.day}:${shaft.life.floor}` : null;
     let room: Room, body: Body | null = null;
@@ -59,8 +59,7 @@ export class World {
     // Beim Wiederverbinden geht es kurz über die eigene Farm: den gemerkten Platz erst vergessen, wenn er benutzt wurde
     if (body || !o.back) this.parked.delete(p.id);
     body ??= { ...arrival(room.occ, room.area, o.door && room.farm ? this.porch(room.farm) : null, old?.room.area), dir: 1, anim: 'idle', at: now, budget: 0 };
-    if (cruise) room.until = cruise.until;
-    const who: Who = { talk: null, line: null, said: old?.said ?? [], ...p, room, body, dirty: false, fixedAt: 0 };
+    const who: Who = { talk: null, line: null, trip: cruise?.until ?? null, said: old?.said ?? [], ...p, room, body, dirty: false, fixedAt: 0 };
     const known = room.members.has(p.id);
     room.members.set(p.id, who); this.people.set(p.id, who);
     if (!known) this.out.toRoom(room.key, 'world:join', this.peer(who), p.id);
@@ -92,10 +91,12 @@ export class World {
     w.body = next; w.dirty = true;
   }
   /** Bündelt alle Bewegungen seit dem letzten Takt. */
-  tick(now: number) {
-    for (const w of this.people.values()) { const b = w.line?.bite; if (b && now >= b.at) { w.line!.bite = undefined; this.out.bite(w.id, Math.max(0, b.until - now)); } }
+  tick(clock: (id: string) => number) {
+    for (const w of this.people.values()) {
+      const b = w.line?.bite, now = clock(w.id); if (b && now >= b.at) { w.line!.bite = undefined; this.out.bite(w.id, Math.max(0, (b.until - now) / this.pace)); }
+      if (w.trip !== null && now >= w.trip) { w.trip = now + ASHORE_AGAIN; this.out.ashore(w.id); }
+    }
     for (const r of this.rooms.values()) {
-      if (r.until !== undefined && now >= r.until) { r.until = now + ASHORE_AGAIN; for (const id of r.members.keys()) this.out.ashore(id); }
       const list = [...r.members.values()].filter((w) => w.dirty); if (!list.length) continue;
       for (const w of list) w.dirty = false;
       if (r.members.size > 1) this.out.toRoom(r.key, 'world:moves', list.map((w) => [w.id, Math.round(w.body.x * 1000) / 1000, Math.round(w.body.y * 1000) / 1000, w.body.dir, w.body.anim]));
@@ -115,10 +116,11 @@ export class World {
     const w = this.get(id), home = w.room.farm?.id === id, dist = (x: number, y: number) => Math.hypot(x - w.body.x, y - w.body.y);
     if (PLOT.has(a.type) || BUILD.has(a.type)) {
       if (!home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
-      if (PLOT.has(a.type) && 'x' in a && dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.');
+      if (PLOT.has(a.type) && 'x' in a && a.x !== undefined && a.y !== undefined && dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.');
     }
     // Stall und Betrieb bedient man nur, wenn man davorsteht
-    const at = 'home' in a ? a.home : 'at' in a ? a.at : null;
+    // Mit einem einzelnen Tier beschäftigt man sich auf der Wiese, dort wo es gerade steht
+    const single = 'animal' in a && !!a.animal && a.type !== 'sellAnimal', at = 'home' in a ? (single && home ? null : a.home) : 'at' in a ? a.at : a.type === 'stash' ? a.chest : null;
     if (at !== null) {
       const o = home ? w.room.farm!.objects[at] : undefined;
       if (!o) throw new RuleError(home ? 'Das steht hier nicht mehr.' : 'Das geht nur auf deiner eigenen Farm.');
@@ -135,7 +137,7 @@ export class World {
       this.beside(w, o);
     }
     if (a.type === 'basket' || (a.type === 'story' && !a.npc)) { if (w.room.area !== 'village') throw new RuleError('Das geht nur am Glashaus im Dorf.'); this.beside(w, Object.values(MAPS.village).find((o) => o.kind === 'glasshouse')); }
-    if (a.type === 'gnome') { const { area } = gnomeDef(a.id), at = area === w.room.area && (area !== 'farm' || home) ? gnomeSpot(a.id, now, home ? w.room.farm!.objects : {}) : null; if (!at || dist(at.at.x + 0.5, at.at.y + 0.5) > REACH) throw new RuleError('Husch, da ist niemand mehr.'); }
+    if (a.type === 'gnome' && gnomeDef(a.id).area) { const { area } = gnomeDef(a.id), at = area === w.room.area && (area !== 'farm' || home) ? gnomeSpot(a.id, now, home ? w.room.farm!.objects : {}) : null; if (!at || dist(at.at.x + 0.5, at.at.y + 0.5) > REACH) throw new RuleError('Husch, da ist niemand mehr.'); }
     if (a.type === 'feastFind' || a.type === 'feastPot' || a.type === 'feastDance') {
       const e = feastAt(now); if (!e || e.def.area !== w.room.area) throw new RuleError('Hier wird gerade nicht gefeiert.');
       if (a.type === 'feastFind') { const p = feastFinds(e)[a.n]; if (!p || dist(p.x + 0.5, p.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
@@ -143,13 +145,14 @@ export class World {
     }
     if (a.type === 'unpack') { if (!home) throw new RuleError('Dein Paket steht auf deiner Farm.'); const p = parcelSpot(w.room.farm!.objects); if (dist(p.x + 0.5, p.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
     if (a.type === 'spirit') { const at = spiritDef(a.id).area === w.room.area ? spiritSpot(a.id, now, w.room.mine ?? null) : null; if (!at || dist(at.x + 0.5, at.y + 0.5) > REACH) throw new RuleError('Hier ist niemand mehr. Nur ein leises Schimmern.'); }
-    if (a.type === 'gnomeHelp' && !home) throw new RuleError('Die Wichtel helfen dir auf deiner Farm.');
+    if (a.type === 'gnomeHelp' && !home) throw new RuleError('Die Elfen helfen dir auf deiner Farm.');
     if (a.type === 'dig') { const m = w.room.mine; if (!m || m.floor !== a.floor) throw new RuleError('Dafür stehst du zu weit weg.'); this.beside(w, mineObjects(m)[a.id]); }
     if (a.type === 'delve') this.atShaft(w, a.floor, a.top);
     if (a.type === 'expand' && !home) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
     if (a.type === 'cut') { if (!home) throw new RuleError('Das geht nur auf deiner eigenen Farm.'); this.beside(w, w.room.farm!.objects[a.id]); }
-    if (a.type === 'chop') { if (a.area !== w.room.area || (a.area === 'farm' && !home)) throw new RuleError(a.area === 'farm' ? 'Das geht nur auf deiner eigenen Farm.' : 'Dafür stehst du zu weit weg.'); this.beside(w, a.area === 'farm' ? w.room.farm!.objects[a.id] : chopAt(a.area, a.id, now)?.o); }
+    if (a.type === 'chop' || a.type === 'lift') { if (a.area !== w.room.area || (a.area === 'farm' && !home)) throw new RuleError(a.area === 'farm' ? 'Das geht nur auf deiner eigenen Farm.' : 'Dafür stehst du zu weit weg.'); this.beside(w, a.area === 'farm' ? w.room.farm!.objects[a.id] : chopAt(a.area, a.id, now)?.o); }
     if ((a.type === 'upgradeTool' || a.type === 'forge' || (a.type === 'keepsake' && a.kind === 'ring')) && !(w.talk?.npc === 'oskar' && dist(w.talk.x, w.talk.y) < 1.5)) { if (w.room.area !== 'village') throw new RuleError('Das macht Oskar in der Schmiede im Dorf.'); this.beside(w, Object.values(MAPS.village).find((o) => o.kind === 'smithy')); }
+    if (a.type === 'letgo' && a.x !== undefined && a.y !== undefined && (!home || dist(a.x + 0.5, a.y + 0.5) > REACH)) throw new RuleError('Das geht nur auf deiner eigenen Farm.');
     if (a.type === 'gather') { const n = GATHER.get(a.node); if (!n || n.area !== w.room.area || dist(n.x + 0.5, n.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.'); }
     if (a.type === 'cast') { if (a.area !== w.room.area || dist(a.x + 0.5, a.y + 0.5) > REACH) throw new RuleError('So weit reicht deine Angel nicht.'); w.line = { x: w.body.x, y: w.body.y }; }
     if (a.type === 'sail') this.atBoat(id);
@@ -165,7 +168,7 @@ export class World {
     if (a.type === 'scene' || a.type === 'wed') {
       const e = a.type === 'wed' ? weddingScene(w.mate ?? 'martha') : sceneDef(a.id); if (!e || e.area !== w.room.area || dist(e.me.x + 0.5, e.me.y + 0.5) > REACH) throw new RuleError('Dafür stehst du zu weit weg.');
     }
-    if (a.type === 'answer' || a.type === 'feastDance' || a.type === 'court' || a.type === 'propose' || a.type === 'gift' || a.type === 'favor' || a.type === 'checkup' || (a.type === 'story' && a.npc)) {
+    if (a.type === 'answer' || a.type === 'feastDance' || a.type === 'court' || a.type === 'propose' || a.type === 'gift' || a.type === 'checkup' || (a.type === 'story' && a.npc)) {
       if (!w.talk || w.talk.npc !== a.npc || dist(w.talk.x, w.talk.y) > (a.type === 'feastDance' ? TALK_REACH : 1.5)) throw new RuleError('Sprich die Person zuerst an.');
       // Zum Tanzen stellt man sich nebeneinander, danach geht das Gespräch von dort weiter
       w.talk = a.type === 'feastDance' ? { npc: a.npc, x: w.body.x, y: w.body.y, at: now } : { ...w.talk, at: now };

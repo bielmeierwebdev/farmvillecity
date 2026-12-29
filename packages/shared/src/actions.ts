@@ -3,37 +3,39 @@ import { AvatarSchema } from './avatar';
 import { KEEPSAKE_IDS, KEEPSAKES, MATE_HELP, mateOf, PART_HEARTS, pointCap, WED_AFTER, weddingReady, whyNotCourt, whyNotPropose } from './romance';
 import { INTRO_OPTIONS } from './intro';
 import { nextScene, sceneDef, sceneLate, WEDDING_FROM, WEDDING_TO } from './scenes';
-import { HEARTS, favorOf, hasItems, heartReward, heartsOf, met, NO_BOND, remember, TALK_POINTS, TASTE_POINTS, tasteOf, type Bond } from './bonds';
-import { favorDef, type FavorDef } from './favors';
+import { HEARTS, heartReward, heartsOf, met, NO_BOND, remember, TALK_POINTS, TASTE_POINTS, tasteOf, type Bond } from './bonds';
 import { canTalk, isBirthday, NPC_IDS, npcAt, NPCS, type NpcId } from './npcs';
 import { BRINGS, stallWares, WISH_POINTS, wishesOf } from './neighbors';
 import { basketFor, chapterDone, CHAPTERS, storyOf, storyReady } from './story';
 import { keepMail, lettersFor } from './letters';
 import { VOICES } from './talk';
 import { reachOf } from './reach';
-import { arrived, arrivesAt, article, bulk, MAX_EACH, MAX_LINES, MAX_ORDERS, orderSum, SHIPPING } from './orders';
+import { arrived, arrivesAt, article, MAX_EACH, MAX_LINES, MAX_ORDERS, orderSum, SHIPPING } from './orders';
 import { CATCH_PRIZES, DANCE_MS, DANCES, FEAST_FINDS, FEAST_JOIN, FEAST_PACE, feastAt, feastPart, FIND_ALL, FIND_COINS, isTasty, potStars, type Feast } from './feasts';
 import { hash, LAND_EAST, landSize, MAP_SIZE, SOUTH_X } from './config';
 import { GATHER, nodeDef, nodeState, seasonHint } from './areas';
 import { BOAT, TRIP_MS, tripAt } from './boat';
-import { castLine, LAG, REFLEX } from './fishing';
+import { castLine, LAG, REFLEX, FISH_IDS } from './fishing';
 import { CHESTS, digDef, liftStops, mineObjects, wayDown } from './mine';
 import { MINE_DEPTH } from './cave';
 import { fieldLimit, HOUSE_PLAN, HOUSES, houseLevel, isHouse, LAND_PLAN, landOf } from './estate';
 import { festAt, FEST_GOALS, giftMarks } from './fests';
 import { TIER_REWARD, titlesOf, trophies } from './trophies';
 import { CROP_IDS, CROPS, seedId } from './crops';
-import { growMs, isRipe, isWet, progressAt, WET_MS } from './growth';
+import { growDays, isDead, isRipe, isWet, progressAt, wetTill } from './growth';
+import { energyOf, foodOf, maxEnergy } from './day';
 import { ANIMAL_IDS, ANIMALS, CARE_MS, checkPrice, FOOD_MS, WELL_MS, HAPPY, HOMES, isHome, moodOf, PET_NAMES, settle, type Animal } from './animals';
-import { FEED_PRICE, ITEM_IDS, isItem, itemDef, stored, storePrice, storeRoom, STORE_MAX, type ItemId } from './goods';
+import { FEED_PRICE, ITEM_IDS, isItem, itemDef, stored, fillsBag, type ItemId } from './goods';
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
 import { lookFits } from './paint';
-import { isLoose } from './objects';
+import { footprint, isLoose } from './objects';
 import { respray, SPRINKLER_KINDS, SPRINKLERS } from './sprinkler';
 import { chopAt, chopDef, keepCut, regrowIn } from './chop';
 import { MAPS as GROUNDS } from './areas';
 import { extraOf, reachCells, sizeOf, tierOf, TIER_LABEL, TOOL_IDS, TOOL_MAX, TOOL_PLAN, TOOLS, type ToolId } from './tools';
+import { FRUIT_TREES, FRUITS, hasFruit, seedFrom, SEEDLINGS, seedlingOf, TREE_SEEDS, type TreeSeed } from './trees';
+import { canGaze, starOf, TOWER, TOWER_DAYS, TOWER_VIGOR, towerSite } from './tower';
 import { isFixed, isWild, overgrow, sprout, SWATH, wildDef } from './wild';
 import { canPlace, groundAt, isGround, occupancy, PUBLIC_AREAS, terrainAt, isPond, isOldPond, tillable, pondStart, fieldCells, fits } from './map';
 import { type ObjectKind, objectDef, OBJECT_KINDS, type FarmObject } from './objects';
@@ -41,11 +43,11 @@ import { boxKey, canFurnish, comfortOf, homeMask, isFurniture, MAX_FURNITURE, mi
 import { FLOOR_IDS, FLOORS, lookOf, ROOM_IDS, ROOMS, WALL_IDS, WALLS } from './rooms';
 import { CURIO_COINS, CURIO_SET_GEMS, curiosIn, playOf, PLAY_MS, PLAYS_PER_HOUR } from './plays';
 import { DUST_FIELDS, DUST_SHARE, SPIRIT_GIFT, SPIRIT_IDS, SPIRIT_REWARD, SPIRIT_TALK, spiritDef, spiritLuck, spiritSpot, spiritStage, spiritTaste } from './spirits';
-import { GNOME_ALL, GNOME_FIND, GNOME_IDS, GNOME_REAP, gnomeDef, gnomeSpot } from './gnomes';
+import { ELF_JOIN, ELF_MILES, elfReady, GNOME_FIND, GNOME_IDS, GNOME_REAP, gnomeDef, gnomeSpot } from './gnomes';
 import { canStow, designFits, MAX_DESIGN } from './design';
-import { activeQuests } from './quests';
+import { BAG_PRICES, BAG_ROOM, chestEmpty, chestOf, CHESTS_ROOM, HANDMADE, HELD_NAMES, isChest, LIFTS } from './bag';
 import { key, mergePatch, type FarmState, type FeastPart, type Patch, type Player, type StatKey } from './state';
-import { DAY_MS, dayIndexOf, gameTime, realDay, realWeek } from './time';
+import { DAY_MS, dayIndexOf, gameTime, PACE, realDay, realNow, realWeek, SEASON_NAMES, seasonOf } from './time';
 
 const look = z.partialRecord(z.string().max(12), z.string().max(12));
 const WILD = 'Das räumst du mit der Hand weg, nicht beim Gestalten.';
@@ -55,6 +57,10 @@ const xy = { x: c, y: c };
 const rot = z.number().int().min(0).max(3);
 const qty = z.number().int().min(1).max(999);
 const id = z.string().max(40);
+/** So viele Nächte dauert ein Neubau. */
+export const BUILD_DAYS = 2;
+export const nights = (n: number) => (n <= 1 ? 'einer Nacht' : `${n} Nächten`);
+export const saplingPrice = (i: TreeSeed) => itemDef(i).sellPrice * 2;
 export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('till'), ...xy, size: z.number().int().min(1).max(5).optional() }),
   z.object({ type: z.literal('plant'), ...xy, crop: z.enum(CROP_IDS) }),
@@ -66,7 +72,9 @@ export const ActionSchema = z.discriminatedUnion('type', [
   /** Bei Oskar oder an der Schmiede */ z.object({ type: z.literal('upgradeTool'), tool: z.enum(TOOL_IDS) }),
   /** Sprenger bauen lassen, er kommt ins Dekolager */ z.object({ type: z.literal('forge'), kind: z.enum(SPRINKLER_KINDS) }),
   z.object({ type: z.literal('buySeed'), crop: z.enum(CROP_IDS), qty }),
-  z.object({ type: z.literal('sell'), item: z.enum(ITEM_IDS), qty }),
+  /** In die Verkaufskiste legen oder wieder herausnehmen. Bezahlt wird über Nacht. */ z.object({ type: z.literal('sell'), item: z.enum(ITEM_IDS), qty }),
+  z.object({ type: z.literal('unsell'), item: z.enum(ITEM_IDS) }),
+  /** Etwas essen, das gibt Kraft */ z.object({ type: z.literal('eat'), item: z.enum(ITEM_IDS) }),
   z.object({ type: z.literal('place'), kind: z.enum(OBJECT_KINDS), ...xy, rot }),
   z.object({ type: z.literal('move'), id, ...xy, rot }),
   z.object({ type: z.literal('remove'), id }),
@@ -74,18 +82,22 @@ export const ActionSchema = z.discriminatedUnion('type', [
   /** Ein neuer Morgen auf der Farm: in den wilden Ecken wächst etwas nach. */ z.object({ type: z.literal('dawn') }),
   /** Farm leerräumen: alles kommt ins Lager, mit `wild` verschwindet auch der Wildwuchs. */ z.object({ type: z.literal('sweep'), wild: z.boolean(), /** Danach Teich und Feld wie auf einer neuen Farm anlegen */ fresh: z.boolean().optional() }),
   z.object({ type: z.literal('sellStored'), kind: z.enum(OBJECT_KINDS) }),
-  z.object({ type: z.literal('claim'), quest: id }),
   z.object({ type: z.literal('talk'), npc: z.enum(NPC_IDS) }),
   z.object({ type: z.literal('answer'), npc: z.enum(NPC_IDS), topic: id, option: rot }),
   z.object({ type: z.literal('gift'), npc: z.enum(NPC_IDS), item: z.enum(ITEM_IDS) }),
-  z.object({ type: z.literal('favor'), npc: z.enum(NPC_IDS), favor: id, step: z.enum(['accept', 'deliver']) }),
   /** Anfangsszene erlebt. Ohne Antwort wurde sie übersprungen. */ z.object({ type: z.literal('intro'), option: rot.optional() }),
   /** Herzszene erleben. Die Antwort zählt für die Freundschaft. */ z.object({ type: z.literal('scene'), id: z.string().max(40), option: rot }),
   /** Strauß binden oder Ring schmieden lassen */ z.object({ type: z.literal('keepsake'), kind: z.enum(KEEPSAKE_IDS) }),
   /** Strauß überreichen, Antrag machen, heiraten, sich trennen */ z.object({ type: z.literal('court'), npc: z.enum(NPC_IDS) }), z.object({ type: z.literal('propose'), npc: z.enum(NPC_IDS) }), z.object({ type: z.literal('wed') }), z.object({ type: z.literal('part') }),
   /** Emma untersucht alle Tiere auf der Farm */ z.object({ type: z.literal('checkup'), npc: z.literal('emma') }),
   z.object({ type: z.literal('buyFeed'), qty }),
-  z.object({ type: z.literal('upgradeStore') }),
+  /** Größerer Rucksack */ z.object({ type: z.literal('upgradeStore') }),
+  /** Zwischen Rucksack und Truhe umräumen */ z.object({ type: z.literal('stash'), chest: id, item: z.string().max(40), qty, out: z.boolean() }),
+  /** Selbst bauen, das Ergebnis liegt bei der Dekoration */ z.object({ type: z.literal('make'), kind: z.enum(OBJECT_KINDS) }),
+  /** Ast oder Stein vom Boden aufheben */ z.object({ type: z.literal('lift'), id: z.string().max(60), area: z.enum(['farm', ...PUBLIC_AREAS]) }),
+  /** In den Rucksack stecken */ z.object({ type: z.literal('pocket') }),
+  /** Ablegen oder absetzen */ z.object({ type: z.literal('letgo'), x: z.number().int().min(0).max(200).optional(), y: z.number().int().min(0).max(200).optional() }),
+  /** Tier streicheln oder auf den Arm nehmen */ z.object({ type: z.literal('pet'), home: id, animal: id }), z.object({ type: z.literal('carry'), home: id, animal: id }),
   // `home` und `at` sind Gebäude auf der eigenen Farm. Ohne `animal` gilt es für alle Tiere darin.
   z.object({ type: z.literal('buyAnimal'), home: id, kind: z.enum(ANIMAL_IDS) }),
   z.object({ type: z.literal('feed'), home: id, animal: id.optional() }),
@@ -118,7 +130,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('letter'), id }),
   /** Bei Bewohnern kaufen oder ihnen etwas Gesuchtes bringen. `day` verhindert Verwechslungen um Mitternacht. */ z.object({ type: z.literal('stall'), npc: z.enum(NPC_IDS), day: z.number().int() }),
   z.object({ type: z.literal('wish'), npc: z.enum(NPC_IDS), day: z.number().int() }),
-  /** Einen versteckten Wichtel entdecken oder einen gefundenen um Hilfe bitten */ z.object({ type: z.literal('gnome'), id: z.enum(GNOME_IDS) }),
+  /** Einen versteckten Elfe entdecken oder einen gefundenen um Hilfe bitten */ z.object({ type: z.literal('gnome'), id: z.enum(GNOME_IDS) }),
   z.object({ type: z.literal('gnomeHelp'), id: z.enum(GNOME_IDS) }),
   /** Mit einem geheimnisvollen Wesen reden, ihm etwas schenken oder um seinen Segen bitten */ z.object({ type: z.literal('spirit'), id: z.enum(SPIRIT_IDS), step: z.enum(['talk', 'gift', 'bless']), item: z.enum(ITEM_IDS).optional() }),
   /** Stadtfest: Verstecktes finden */ z.object({ type: z.literal('feastFind'), n: z.number().int().min(0).max(FEAST_FINDS - 1) }),
@@ -126,6 +138,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
   /** Etwas in den Topf geben */ z.object({ type: z.literal('feastPot'), item: z.enum(ITEM_IDS) }),
   /** Am Telefon bestellen und das Paket später auspacken */ z.object({ type: z.literal('order'), lines: z.array(z.tuple([z.string().max(40), z.number().int().min(1).max(MAX_EACH)])).min(1).max(MAX_LINES), ship: z.enum(['normal', 'express']) }),
   z.object({ type: z.literal('unpack') }),
+  /** Baumsamen oder Setzling einpflanzen */ z.object({ type: z.literal('sow'), seed: z.enum(TREE_SEEDS), x: z.number().int(), y: z.number().int() }),
+  /** Obst vom eigenen Baum pflücken */ z.object({ type: z.literal('pick'), id }),
+  /** Obstsetzling im Hofladen kaufen */ z.object({ type: z.literal('buySapling'), seed: z.enum(['sapling_apple', 'sapling_cherry', 'sapling_plum']) }),
+  /** Nächster Abschnitt der Sternwarte */ z.object({ type: z.literal('tower') }), z.object({ type: z.literal('stargaze') }),
   z.object({ type: z.literal('trophy'), trophy: id }),
   z.object({ type: z.literal('title'), title: id.nullable() }),
   z.object({ type: z.literal('avatar'), avatar: AvatarSchema }),
@@ -136,16 +152,17 @@ export type Action = z.infer<typeof ActionSchema>;
 export class RuleError extends Error {}
 function need(ok: unknown, msg: string): asserts ok { if (!ok) throw new RuleError(msg); }
 
+/** Dabei bekommt man etwas geschenkt. Das geht nie verloren, auch wenn der Rucksack voll ist. */
+const GIFTED = new Set<Action['type']>(['talk', 'answer', 'gift', 'scene', 'court', 'propose', 'wed', 'intro', 'story', 'basket', 'letter', 'gnomeHelp', 'feastDance', 'feastPot', 'checkup', 'trophy', 'spirit', 'gnome', 'unsell']);
 const hour = (now: number) => Math.floor(now / 3_600_000);
 /** Eigener Stand beim laufenden Fest. Ein neues Fest beginnt bei null. */
 export const festPart = (p: Player, key: string): Player['life']['fest'] => (p.life.fest.key === key ? p.life.fest : { key, counts: {}, claimed: [], given: 0 });
-export function countStat(p: Player, stat: StatKey, n: number, now: number) {
-  const day = realDay(now);
-  const daily = p.daily.day === day ? p.daily : { day, counts: {} as Player['stats'], claimed: [] };
-  p.stats = { ...p.stats, [stat]: (p.stats[stat] ?? 0) + n };
-  const plus = (c: Player['stats']) => ({ ...c, [stat]: (c[stat] ?? 0) + n }), week = realWeek(now), w = p.life.week.week === week ? p.life.week : { week, counts: {}, claimed: [] }, fest = festAt(now), f = fest && festPart(p, fest.key);
-  p.life = { ...p.life, week: { ...w, counts: plus(w.counts) }, fest: f ? { ...f, counts: plus(f.counts) } : p.life.fest };
-  p.daily = { ...daily, counts: { ...daily.counts, [stat]: (daily.counts[stat] ?? 0) + n } };
+/** Zählt mit, was man geschafft hat. Tag und Woche laufen nach der echten Uhr und zählen nur für Gruppen und Hilfe bei Freunden. */
+export function countStat(p: Player, stat: StatKey, n: number, _now: number) {
+  const plus = (c: Player['stats']) => ({ ...c, [stat]: (c[stat] ?? 0) + n }), day = realDay(realNow()), week = realWeek(realNow());
+  p.stats = plus(p.stats);
+  p.daily = p.daily.day === day ? { ...p.daily, counts: plus(p.daily.counts) } : { day, counts: { [stat]: n }, claimed: [] };
+  p.life = { ...p.life, week: p.life.week.week === week ? { ...p.life.week, counts: plus(p.life.week.counts) } : { week, counts: { [stat]: n }, claimed: [] } };
 }
 
 /** Führt mehrere Aktionen nacheinander aus und fasst sie zusammen. Was gerade nicht geht, wird übersprungen. */
@@ -163,7 +180,7 @@ function chain(s: FarmState, first: Patch, list: Action[], now: number, newId: (
 export function applyAction(s: FarmState, a: Action, now: number, newId: () => string): Patch { return respray(s, perform(s, a, now, newId), now); }
 function perform(s: FarmState, a: Action, now: number, newId: () => string): Patch {
   const player = { ...s.player };
-  const patch: Required<Omit<Patch, 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought' | 'helped'>> & Pick<Patch, 'heartUp' | 'arrived' | 'caught' | 'played' | 'brought' | 'helped'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
+  const patch: Required<Omit<Patch, 'heartUp' | 'caught' | 'played' | 'brought' | 'helped'>> & Pick<Patch, 'heartUp' | 'caught' | 'played' | 'brought' | 'helped'> = { player, plots: {}, objects: {}, inventory: {}, bonds: {}, animals: {}, jobs: {}, furniture: {}, gains: [] };
   const have = (i: string) => patch.inventory[i] ?? s.inventory[i] ?? 0;
   const add = (i: string, n: number) => { patch.inventory[i] = have(i) + n; };
   const reach = reachOf(player), today = dayIndexOf(now);
@@ -181,10 +198,14 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       patch.heartUp = { npc: n, hearts: h, reward };
     }
   };
-  const room = () => storeRoom(player.store) - stored({ ...s.inventory, ...patch.inventory }), FULL = 'Dein Lager ist voll. Verkaufe etwas oder baue es aus.';
+  const FULL = 'Dein Rucksack ist voll. Leg etwas in eine Truhe oder kauf dir einen größeren.';
+  /** Passen diese Sorten noch in den Rucksack? Was schon drin ist, braucht kein neues Fach. */
+  const holds = (...l: string[]) => { const now = { ...s.inventory, ...patch.inventory }, fresh = new Set(l.filter((i) => fillsBag(i) && !((now[i] ?? 0) > 0))); return !fresh.size || stored(now) + fresh.size <= BAG_ROOM[player.store]; };
+  /** Arbeit kostet Kraft. Besseres Werkzeug macht sie leichter. */
+  const tire = (n: number, tier = 1) => { const e = energyOf(player); need(e > 0, 'Du bist völlig erschöpft. Iss etwas oder geh schlafen.'); player.life = { ...player.life, energy: Math.max(0, e - Math.max(1, Math.round(n * (1 - (tier - 1) * 0.2)))) }; };
   /** Tiere eines Stalls, auf die sich eine Aktion bezieht. */
   const herd = (home: string, one?: string): Animal[] => {
-    need(s.objects[home] && isHome(s.objects[home].kind), 'Dieser Stall steht nicht mehr.');
+    need(s.objects[home] && isHome(s.objects[home].kind), 'Dieser Stall steht nicht mehr.'); built(home);
     const l = Object.values(s.animals).filter((e) => e.home === home && (!one || e.id === one));
     need(l.length, one ? 'Dieses Tier lebt hier nicht.' : 'Hier wohnt noch niemand.');
     return l;
@@ -197,26 +218,25 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
   };
   /** Kauft ein Teil für die Farm. `n` stehen davon schon da. */
   const buy = (kind: ObjectKind, n: number) => {
-    const def = objectDef(kind); outdoors(kind, n); need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(!def.spirit, `${def.name} ist ein Geschenk von ${def.spirit}.`); need(!def.made, `${def.name} baut dir Oskar in der Schmiede.`);
+    const def = objectDef(kind); outdoors(kind, n); need(def.category !== 'building', 'Dieses Gebäude kannst du nicht kaufen.'); need(!def.spirit, `${def.name} ist ein Geschenk von ${def.spirit}.`); need(!(def.made && def.category === 'plant'), `${def.name} wächst aus einem Samen oder Setzling.`); need(!def.made, HANDMADE[kind] ? `${def.name} baust du selbst, im Rucksack unter „Werkeln“.` : `${def.name} baut dir Oskar in der Schmiede.`);
     
     need(player.coins >= (def.price ?? 0), 'Dafür reichen deine Münzen nicht.');
     need(player.gems >= (def.gems ?? 0), 'Dafür reichen deine Sonnentaler nicht.');
     need(!def.fest || festAt(now)?.season === def.fest, 'Diesen Schmuck gibt es nur während des Festes.');
     need(player.life.marks >= (def.marks ?? 0), 'Dafür reichen deine Festmarken nicht.');
+    for (const [i, q] of Object.entries(def.needs ?? {})) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
     if (def.marks) player.life = { ...player.life, marks: player.life.marks - def.marks };
     player.coins -= def.price ?? 0; player.gems -= def.gems ?? 0; countStat(player, 'place', 1, now);
   };
+  /** Manchmal liegt nach dem Fällen ein Samen da. */
+  const drop = (o: { kind: ObjectKind; x: number; y: number }) => { const i = seedFrom(o.kind, o.x, o.y, now); if (i && holds(i)) { add(i, 1); patch.gains.push({ x: o.x, y: o.y, item: i, qty: 1 }); } };
+  /** Neue Gebäude brauchen zwei Nächte, bis Hedda fertig ist. */
+  const site = (nid: string) => { player.life = { ...player.life, sites: { ...player.life.sites, [nid]: today + BUILD_DAYS } }; };
+  const built = (oid: string) => need(!(oid in player.life.sites), `Hier wird noch gebaut. Fertig in ${nights(player.life.sites[oid] - today)}.`);
   const outdoors = (kind: ObjectKind, n: number) => { const def = objectDef(kind); need(kind !== 'lawn', 'Wiese wächst von selbst.'); need(def.category !== 'wild', 'Das wächst von ganz allein.'); need(def.category !== 'building' || isLoose(kind), 'Dieses Gebäude kannst du nicht kaufen.'); need(def.category !== 'home', 'Möbel stellst du in deinem Haus auf.'); need(!def.max || n < def.max, `Mehr davon passt nicht auf deine Farm (höchstens ${def.max}).`); };
   /** Bearbeitete Kacheln. Größer als die Werkzeugstufe geht es nicht. */
   const cells = (e: { x: number; y: number; size?: number }, t: ToolId) => { const n = e.size ?? 1; need(n <= sizeOf(player, t), `Dafür brauchst du eine bessere ${TOOLS[t].name}.`); return reachCells(e.x, e.y, n); };
   const near = (n: NpcId) => need(canTalk(n, now, s.objects, mateOf(player) === n), `${NPCS[n].name} ist gerade nicht zu sprechen.`);
-  const finish = (f: FavorDef) => {
-    const b = bond(f.npc);
-    player.coins += f.coins ?? 0; player.gems += f.gems ?? 0; 
-    patch.gains.push({ coins: f.coins, gems: f.gems });
-    befriend(f.npc, remember({ ...b, favor: null, done: [...b.done, f.id] }, 'favor', f.id, now), f.points);
-    countStat(player, 'favor', 1, now);
-  };
 
   /** Trägt etwas beim laufenden Stadtfest ein. Beim ersten Mal gibt es das Willkommen. */
   const party = (e: Feast, change: Partial<FeastPart>) => {
@@ -233,7 +253,8 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       const occ = occupancy(s.objects), max = fieldLimit(s.objects), free = max - Object.keys(s.plots).length, l = cells(a, 'hoe'), open = l.filter(({ x, y }) => { const k = key(x, y); return tillable(occ, x, y) && !s.plots[k]; });
       need(open.length, l.length === 1 && s.plots[key(a.x, a.y)] ? 'Hier ist schon ein Feld.' : isWild(occ.get(key(a.x, a.y))?.kind ?? 'house') ? 'Hier wuchert es noch. Räum die Stelle zuerst frei.' : 'Hier kannst du kein Feld anlegen.');
       need(free > 0, `Du kannst zurzeit höchstens ${max} Felder bewirtschaften. Mehr werden es, wenn du dein Haus ausbaust.`);
-      const done = open.slice(0, free), wetUntil = tierOf(player, 'hoe') >= TOOL_MAX ? now + WET_MS : 0;
+      const done = open.slice(0, free), wetUntil = tierOf(player, 'hoe') >= TOOL_MAX ? wetTill(now) : 0;
+      tire(2);
       for (const { x, y } of done) patch.plots[key(x, y)] = { x, y, crop: null, progress: 0, at: now, wetUntil };
       countStat(player, 'till', done.length, now);
       break;
@@ -241,7 +262,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     case 'plant': {
       const p = s.plots[key(a.x, a.y)], def = CROPS[a.crop];
       need(p, 'Säen geht nur auf einem Feld.');
-      need(!p.crop, 'Hier wächst schon etwas.');
+      need(!p.crop, 'Hier wächst schon etwas.'); need(def.seasons.includes(seasonOf(today)), `${def.name} wächst nur im ${def.seasons.map((e) => SEASON_NAMES[e]).join(' und ')}.`);
       
       need(have(seedId(a.crop)) > 0, `Du hast kein Saatgut für ${def.name}.`);
       add(seedId(a.crop), -1);
@@ -250,10 +271,10 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       break;
     }
     case 'water': {
-      const l = cells(a, 'can').flatMap((c) => s.plots[key(c.x, c.y)] ?? []), dry = l.filter((p) => !isWet(p, now)), wetUntil = now + WET_MS * (a.size && tierOf(player, 'can') >= TOOL_MAX ? 2 : 1);
+      const l = cells(a, 'can').flatMap((c) => s.plots[key(c.x, c.y)] ?? []), dry = l.filter((p) => !isWet(p, now) && !isDead(p, now)), wetUntil = wetTill(now, a.size && tierOf(player, 'can') >= TOOL_MAX ? 2 : 1);
       need(l.length, 'Hier gibt es nichts zu gießen.');
       need(dry.length, l.length > 1 ? 'Diese Felder sind noch nass.' : 'Dieses Feld ist noch nass.');
-      for (const p of dry) patch.plots[key(p.x, p.y)] = { ...p, progress: progressAt(p, now), at: now, wetUntil };
+      tire(2); for (const p of dry) patch.plots[key(p.x, p.y)] = { ...p, progress: progressAt(p, now), at: now, wetUntil };
       countStat(player, 'water', dry.length, now);
       break;
     }
@@ -264,11 +285,11 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
         const p = s.plots[key(x, y)];
         if (!p?.crop || !isRipe(p, now)) continue;
         const def = CROPS[p.crop], qty = def.yield + (lucky && n % 3 === 2 ? 1 : 0);
-        if (room() < qty) { full = true; continue; }
+        if (!holds(p.crop)) { full = true; continue; }
         add(p.crop, qty);
         
         patch.gains.push({ x, y, item: p.crop, qty });
-        patch.plots[key(x, y)] = { ...p, crop: null, progress: 0, at: now };
+        patch.plots[key(x, y)] = def.again ? { ...p, progress: def.days - def.again, at: now } : { ...p, crop: null, progress: 0, at: now };
         n++;
       }
       need(n, full ? FULL : 'Hier ist noch nichts reif.');
@@ -278,6 +299,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     case 'clear': {
       const p = s.plots[key(a.x, a.y)];
       need(p, 'Hier gibt es nichts zu mähen.');
+      if (isDead(p, now)) { patch.plots[key(a.x, a.y)] = { ...p, crop: null, progress: 0, at: now }; break; }
       need(!p.crop, 'Hier wächst noch etwas.');
       patch.plots[key(a.x, a.y)] = null;
       break;
@@ -286,13 +308,14 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       const o = s.objects[a.id]; need(o && isWild(o.kind), 'Das ist schon weggeräumt.');
       const def = wildDef(o.kind), tier = tierOf(player, def.tool); need(tier >= def.tier, `Dafür brauchst du eine ${TOOLS[def.tool].name} aus ${TIER_LABEL[def.tier - 1]}. Oskar in der Schmiede macht dir eine.`);
       // Unkraut geht mit einer besseren Sichel gleich im ganzen Umkreis weg
+      if (def.tool !== 'sickle') tire(def.hits * 2, tier);
       const mow = o.kind === 'weeds' || o.kind === 'tallgrass', area = mow ? new Set((o.kind === 'weeds' ? cells({ x: o.x, y: o.y, size: a.size }, 'sickle') : reachCells(o.x, o.y, Math.max(SWATH, sizeOf(player, 'sickle')))).map((c) => key(c.x, c.y))) : null, l = [o, ...(area ? Object.values(s.objects).filter((e) => e.id !== o.id && e.kind === o.kind && area.has(key(e.x, e.y))) : [])];
       let n = 0;
       for (const e of l) {
         const got = def.items.map(([item, lo, hi], i) => ({ item, qty: lo + Math.floor(hash(Math.floor(now) % 1e9, e.x, e.y, i) * (hi - lo + 1)) + extraOf(player, item) }));
-        if (room() < got.reduce((q, g) => q + g.qty, 0)) break;
+        if (!holds(...got.map((g) => g.item))) break;
         for (const g of got) { add(g.item, g.qty); patch.gains.push({ x: e.x, y: e.y, ...g }); }
-        patch.objects[e.id] = null; n++;
+        patch.objects[e.id] = null; n++; drop(e);
       }
       need(n, FULL); countStat(player, 'clear', n, now);
       break;
@@ -304,16 +327,16 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(tierOf(player, def.tool) >= def.tier, `Dafür brauchst du eine ${TOOLS[def.tool].name} aus ${TIER_LABEL[def.tier - 1]}.`);
       if (hit.o.kind === 'tallgrass' && a.area !== 'farm') {
         // Hohes Gras fällt mit einem Schwung im ganzen Umkreis
-        const at = new Set(reachCells(hit.o.x, hit.o.y, Math.max(SWATH, sizeOf(player, 'sickle'))).map((c) => key(c.x, c.y))), l = Object.values(GROUNDS[a.area]).filter((e) => e.kind === 'tallgrass' && at.has(key(e.x, e.y)) && !regrowIn(e.id, player.life.cut, now)).slice(0, room()); need(l.length, FULL);
+        const at = new Set(reachCells(hit.o.x, hit.o.y, Math.max(SWATH, sizeOf(player, 'sickle'))).map((c) => key(c.x, c.y))), l = Object.values(GROUNDS[a.area]).filter((e) => e.kind === 'tallgrass' && at.has(key(e.x, e.y)) && !regrowIn(e.id, player.life.cut, now)); need(l.length && holds('feed'), FULL);
         add('feed', l.length); patch.gains.push({ x: hit.o.x, y: hit.o.y, item: 'feed', qty: l.length }, { x: hit.o.x, y: hit.o.y });
         player.life = { ...player.life, cut: { ...keepCut(player.life.cut, now), ...Object.fromEntries(l.map((e) => [e.id, dayIndexOf(now)])) } }; countStat(player, 'clear', l.length, now); break;
       }
       // Eigene Bäume bringen keinen Zuschlag, sonst lohnte sich Kaufen und Fällen
       const got = def.items.map(([item, lo, hi], i) => ({ item, qty: lo + Math.floor(hash(Math.floor(now) % 1e9, hit.o.x, hit.o.y, i) * (hi - lo + 1)) + (own ? 0 : extraOf(player, item)) }));
-      need(room() >= got.reduce((q, g) => q + g.qty, 0), FULL);
+      need(holds(...got.map((g) => g.item)), FULL); tire(def.hits * 2, tierOf(player, def.tool));
       for (const g of got) { add(g.item, g.qty); patch.gains.push({ x: hit.o.x, y: hit.o.y, ...g }); }
-     
-      if (own) { patch.objects[a.id] = null; if (def.tool === 'axe') { const k = newId(); patch.objects[k] = { id: k, kind: 'old_stump', x: hit.o.x, y: hit.o.y, rot: 0 }; } }
+      drop(hit.o);
+      if (own) { patch.objects[a.id] = null; if (a.id in player.life.trees) { const { [a.id]: _, ...trees } = player.life.trees; player.life = { ...player.life, trees }; } if (def.tool === 'axe') { const k = newId(); patch.objects[k] = { id: k, kind: 'old_stump', x: hit.o.x, y: hit.o.y, rot: 0 }; } }
       else player.life = { ...player.life, cut: { ...keepCut(player.life.cut, now), [a.id]: dayIndexOf(now) } };
       countStat(player, wild ? 'clear' : 'chop', 1, now);
       break;
@@ -329,13 +352,14 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     case 'dig': {
       const m = player.life.mine; need(m.floor === a.floor, 'Hier bist du nicht mehr.'); const o = mineObjects(m)[a.id]; need(o, 'Das ist schon abgebaut.');
       if (o.kind === 'mine_chest') {
-        need(!m.chests.includes(m.floor), 'Die Truhe ist leer.'); const c = CHESTS[m.floor], l = Object.entries(c.items) as [ItemId, number][]; need(room() >= l.reduce((n, [, q]) => n + q, 0), FULL);
+        need(!m.chests.includes(m.floor), 'Die Truhe ist leer.'); const c = CHESTS[m.floor], l = Object.entries(c.items) as [ItemId, number][]; need(holds(...l.map(([i]) => i)), FULL);
         for (const [i, q] of l) { add(i, q); patch.gains.push({ x: o.x, y: o.y, item: i, qty: q }); } player.coins += c.coins; player.gems += c.gems; patch.gains.push({ x: o.x, y: o.y, coins: c.coins }, { x: o.x, y: o.y, gems: c.gems });
         player.life = { ...player.life, mine: { ...m, chests: [...m.chests, m.floor] } }; break;
       }
       const def = digDef(o.kind); need(def, 'Das lässt sich nicht abbauen.'); need(!def.tool || tierOf(player, def.tool) >= def.tier, `Dafür brauchst du eine Spitzhacke aus ${TIER_LABEL[def.tier - 1]}. Oskar in der Schmiede macht dir eine.`);
-      const got = def.items.map(([item, lo, hi], i) => { const q = lo + Math.floor(hash(m.day, m.floor, o.x, o.y, i) * (hi - lo + 1)); return { item, qty: (q + (q ? extraOf(player, item) : 0)) * spiritLuck(player.life.spirits, 'glimma', now) }; }).filter((g) => g.qty); need(room() >= got.reduce((n, g) => n + g.qty, 0), FULL);
+      const got = def.items.map(([item, lo, hi], i) => { const q = lo + Math.floor(hash(m.day, m.floor, o.x, o.y, i) * (hi - lo + 1)); return { item, qty: (q + (q ? extraOf(player, item) : 0)) * spiritLuck(player.life.spirits, 'glimma', now) }; }).filter((g) => g.qty); need(holds(...got.map((g) => g.item)), FULL);
       for (const g of got) { add(g.item, g.qty); patch.gains.push({ x: o.x, y: o.y, ...g }); }
+      tire(def.hits * 2, tierOf(player, 'pick'));
       player.life = { ...player.life, mine: { ...m, got: { ...m.got, [m.floor]: [...(m.got[m.floor] ?? []), `${o.x},${o.y}`] } } };
       countStat(player, 'dig', 1, now); break;
     }
@@ -362,16 +386,24 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     }
     case 'sell': {
       need(have(a.item) >= a.qty, 'So viel hast du nicht.');
-      const coins = itemDef(a.item).sellPrice * a.qty;
       add(a.item, -a.qty);
-      player.coins += coins;
+      player.life = { ...player.life, bin: { ...player.life.bin, [a.item]: (player.life.bin[a.item] ?? 0) + a.qty } };
       countStat(player, 'sell', a.qty, now);
-      countStat(player, 'earned', coins, now);
+      break;
+    }
+    case 'unsell': {
+      const { [a.item]: n = 0, ...bin } = player.life.bin; need(n > 0, 'Das liegt nicht in der Verkaufskiste.');
+      add(a.item, n); player.life = { ...player.life, bin }; player.stats = { ...player.stats, sell: Math.max(0, (player.stats.sell ?? 0) - n) };
+      break;
+    }
+    case 'eat': {
+      const food = foodOf(a.item), e = energyOf(player), top = maxEnergy(player); need(food, 'Das kann man nicht essen.'); need(have(a.item) > 0, 'Davon hast du nichts mehr.'); need(e < top, 'Du bist satt und munter.');
+      add(a.item, -1); player.life = { ...player.life, energy: Math.min(top, e + food) }; countStat(player, 'eat', 1, now);
       break;
     }
     case 'place': {
       buy(a.kind, Object.values(s.objects).filter((o) => o.kind === a.kind).length); need(canPlace(s, a.kind, a.x, a.y, a.rot), 'Hier ist kein Platz.');
-      const nid = newId(); patch.objects[nid] = { id: nid, kind: a.kind, x: a.x, y: a.y, rot: a.rot % (objectDef(a.kind).rots ?? 1) };
+      const nid = newId(); patch.objects[nid] = { id: nid, kind: a.kind, x: a.x, y: a.y, rot: a.rot % (objectDef(a.kind).rots ?? 1) }; if (objectDef(a.kind).needs) site(nid);
       break;
     }
     case 'design': {
@@ -380,19 +412,56 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need([...ids, ...a.paint.map((e) => e.id)].every((e) => s.objects[e]) && from.every((k) => s.plots[k]), 'Das steht hier nicht mehr.'); need(a.move.every((m) => s.objects[m.id].kind !== 'marker'), 'Der Grenzstein bleibt, wo er ist.'); need(a.move.every((m) => !isFixed(s.objects[m.id].kind)), WILD);
       const turn = <T extends { rot: number }>(o: T, kind: ObjectKind): T => ({ ...o, rot: o.rot % (objectDef(kind).rots ?? 1) }), adds = a.add.map((e) => turn(e, e.kind)), moves = a.move.map((e) => turn(e, s.objects[e.id].kind));
       need(designFits(s, { add: adds, move: moves, stow: a.stow, plots: a.plots, paint: [] }), 'Hier ist kein Platz.');
-      const n = new Map<ObjectKind, number>(); for (const o of Object.values(s.objects)) if (!a.stow.includes(o.id)) n.set(o.kind, (n.get(o.kind) ?? 0) + 1);
+      let news = false; const n = new Map<ObjectKind, number>(); for (const o of Object.values(s.objects)) if (!a.stow.includes(o.id)) n.set(o.kind, (n.get(o.kind) ?? 0) + 1);
       for (const e of adds) {
-        const c = n.get(e.kind) ?? 0, box = boxKey(e.kind); if (have(box) > 0) { outdoors(e.kind, c); add(box, -1); countStat(player, 'place', 1, now); } else buy(e.kind, c);
-        n.set(e.kind, c + 1); const nid = newId(); patch.objects[nid] = { id: nid, ...e };
+        const c = n.get(e.kind) ?? 0, box = boxKey(e.kind); if (have(box) > 0) { outdoors(e.kind, c); add(box, -1); countStat(player, 'place', 1, now); } else { buy(e.kind, c); if (objectDef(e.kind).needs) news = true; }
+        n.set(e.kind, c + 1); const nid = newId(); if (news) site(nid); news = false; patch.objects[nid] = { id: nid, ...e };
       }
       for (const e of a.stow) { const o = s.objects[e]; need(canStow(s, o), `${objectDef(o.kind).name} lässt sich gerade nicht einlagern.`); patch.objects[e] = null; add(boxKey(o.kind), 1); }
-      for (const e of moves) patch.objects[e.id] = { ...s.objects[e.id], ...e };
+      for (const e of moves) patch.objects[e.id] = { ...s.objects[e.id], ...e, ...(s.objects[e.id].kind === 'observatory' ? { rot: player.life.tower.done } : {}) };
       need(adds.every((e) => lookFits(e.kind, e.look)) && a.paint.every((e) => !a.stow.includes(e.id) && lookFits(s.objects[e.id].kind, e.look)), 'Diese Farbe passt hier nicht.');
       for (const e of a.paint) patch.objects[e.id] = { ...(patch.objects[e.id] ?? s.objects[e.id]), look: e.look && Object.keys(e.look).length ? e.look : null };
       for (const k of from) patch.plots[k] = null; for (const p of a.plots) patch.plots[key(p.tx, p.ty)] = { ...s.plots[key(p.x, p.y)], x: p.tx, y: p.ty };
       break;
     }
-    case 'dawn': { const p = sprout(s, now, newId); need(p, 'Heute ist schon alles gewachsen.'); player.life = p.player!.life; Object.assign(patch.objects, p.objects); break; }
+    case 'dawn': { const p = sprout(s, now, newId); need(p, 'Heute ist schon alles gewachsen.'); player.life = p.player!.life; Object.assign(patch.objects, p.objects);
+      // Über Nacht wachsen Bäume, und Baustellen werden fertig
+      const trees = { ...player.life.trees }, sites = { ...player.life.sites };
+      for (const [k, day] of Object.entries(trees)) { const o = s.objects[k], e = o && seedlingOf(o.kind); if (!o) delete trees[k]; else if (e && today - day >= e.days) { patch.objects[k] = { ...o, kind: e.grows }; if (FRUIT_TREES[e.grows]) trees[k] = -1; else delete trees[k]; } }
+      for (const [k, day] of Object.entries(sites)) { const o = s.objects[k]; if (today < day && o) continue; delete sites[k]; if (o && isHouse(o.kind)) patch.objects[k] = { ...o, kind: HOUSES[Math.min(HOUSES.length - 1, HOUSES.indexOf(o.kind) + 1)] }; if (o?.kind === 'observatory') { const done = player.life.tower.done + 1; player.life = { ...player.life, tower: { ...player.life.tower, done }, vigor: player.life.vigor + (TOWER_VIGOR[done - 1] ?? 0) }; patch.objects[k] = { ...o, rot: done }; } }
+      if (!Object.values(s.objects).some((o) => o.kind === 'observatory')) {
+        const all = { ...s.objects, ...patch.objects } as typeof s.objects; for (const k in all) if (!all[k]) delete all[k];
+        const at = towerSite({ objects: all, plots: s.plots }); if (at) { for (const o of Object.values(all)) if (isWild(o.kind)) { const [w, h] = footprint(o.kind, o.rot); if (o.x + w > at.x && o.x < at.x + 3 && o.y + h > at.y && o.y < at.y + 3) { if (s.objects[o.id]) patch.objects[o.id] = null; else delete patch.objects[o.id]; } } const nid = newId(); patch.objects[nid] = { id: nid, kind: 'observatory', ...at, rot: player.life.tower.done }; }
+      }
+      player.life = { ...player.life, trees, sites }; countStat(player, 'night', 1, now); break; }
+    case 'sow': {
+      const e = SEEDLINGS[a.seed]; need(have(a.seed) > 0, `Dafür fehlt dir ${itemDef(a.seed).name}.`); need(canPlace(s, e.kind, a.x, a.y, 0) && !occupancy(s.objects).ground.get(key(a.x, a.y)), 'Ein Baum braucht freie Wiese.');
+      let close = 0; for (const o of Object.values(s.objects)) if ((seedlingOf(o.kind) || FRUIT_TREES[o.kind]) && Math.abs(o.x - a.x) < 2 && Math.abs(o.y - a.y) < 2) close++; need(!close, 'Hier steht schon ein Baum zu dicht daneben.');
+      tire(4, 1); add(a.seed, -1); const nid = newId(); patch.objects[nid] = { id: nid, kind: e.kind, x: a.x, y: a.y, rot: 0 }; player.life = { ...player.life, trees: { ...player.life.trees, [nid]: today } }; countStat(player, 'tree', 1, now);
+      break;
+    }
+    case 'pick': {
+      const o = s.objects[a.id], f = o && FRUIT_TREES[o.kind]; need(f, 'Hier wächst kein Obst.'); need(f.season === seasonOf(today), `${itemDef(f.item).name} gibt es hier im ${SEASON_NAMES[f.season]}.`); need(hasFruit(s, o, now), 'Heute hast du hier schon gepflückt. Morgen hängt wieder etwas dran.');
+      need(holds(f.item), FULL); add(f.item, FRUITS); patch.gains.push({ x: o.x, y: o.y, item: f.item, qty: FRUITS }); player.life = { ...player.life, trees: { ...player.life.trees, [o.id]: today } }; countStat(player, 'gather', 1, now);
+      break;
+    }
+    case 'buySapling': {
+      const price = saplingPrice(a.seed); need(player.coins >= price, 'Dafür reichen deine Münzen nicht.'); need(holds(a.seed), FULL); player.coins -= price; add(a.seed, 1);
+      break;
+    }
+    case 'tower': {
+      const o = Object.values(s.objects).find((e) => e.kind === 'observatory'), step = TOWER[player.life.tower.done]; need(o, 'Hier steht keine Sternwarte.'); need(step, 'Die Sternwarte ist fertig.'); built(o.id);
+      need(met(bond('quirin')), 'Allein wird das nichts. Frag im Dorf nach Professor Quirin Blitz.'); need(heartsOf(bond('quirin').points) >= step.hearts, `Quirin hält den Plan noch zurück. Dafür braucht ihr ${step.hearts} ${step.hearts === 1 ? 'Herz' : 'Herzen'}.`);
+      need(player.coins >= step.coins, 'Dafür reichen deine Münzen nicht.'); for (const [i, q] of Object.entries(step.items)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
+      player.coins -= step.coins; player.life = { ...player.life, sites: { ...player.life.sites, [o.id]: today + TOWER_DAYS } }; befriend('quirin', bond('quirin'), 25);
+      break;
+    }
+    case 'stargaze': {
+      const night = dayIndexOf(now - 3 * 120_000), t = player.life.tower; need(t.done >= TOWER.length, 'Ohne Fernrohr sieht man nicht viel.'); need(canGaze(now), 'Dafür ist es noch zu hell. Komm nach 19 Uhr wieder.'); need(t.night !== night, 'Für heute Nacht hast du dir schon etwas gewünscht.');
+      const star = starOf(now, s.player.createdAt % 997); if (star.item) add(star.item, star.qty ?? 1); player.coins += star.coins ?? 0; player.gems += star.gems ?? 0;
+      player.life = { ...player.life, tower: { ...t, night }, ...(star.energy ? { energy: Math.min(maxEnergy(player), energyOf(player) + star.energy) } : {}) }; patch.gains.push({ ...(star.item ? { item: star.item, qty: star.qty } : {}), ...(star.coins ? { coins: star.coins } : {}), ...(star.gems ? { gems: star.gems } : {}) }); countStat(player, 'star', 1, now);
+      break;
+    }
     case 'sweep': {
       let n = 0; for (const o of Object.values(s.objects)) { const wild = isWild(o.kind); if (wild ? !a.wild : (isPond(o) && !(a.fresh && isOldPond(o))) || o.kind === 'soil_earth' || !canStow(s, o)) continue; patch.objects[o.id] = null; n++; if (!wild) add(boxKey(o.kind), 1); }
       for (const [k, p] of Object.entries(s.plots)) if (!p.crop) { patch.plots[k] = null; n++; }
@@ -417,7 +486,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(o, 'Das steht hier nicht mehr.');
       need(o.kind !== 'marker', 'Der Grenzstein bleibt, wo er ist.'); need(!isWild(o.kind), WILD); need(!isGround(o.kind), LAND);
       need(canPlace(s, o.kind, a.x, a.y, a.rot, o.id), 'Hier ist kein Platz.');
-      patch.objects[o.id] = { ...o, x: a.x, y: a.y, rot: a.rot % (objectDef(o.kind).rots ?? 1) };
+      patch.objects[o.id] = { ...o, x: a.x, y: a.y, rot: o.kind === 'observatory' ? player.life.tower.done : a.rot % (objectDef(o.kind).rots ?? 1) };
       break;
     }
     case 'remove': {
@@ -426,24 +495,10 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       const def = objectDef(o.kind);
       need(def.category !== 'building', 'Gebäude kannst du verschieben, aber nicht abreißen.');
       need(!Object.values(s.animals).some((e) => e.home === o.id), 'Hier wohnen noch Tiere.');
-      need(!jobsAt(s.jobs, o.id).length, 'Hier wird noch gearbeitet. Hol zuerst alles ab.');
+      need(!jobsAt(s.jobs, o.id).length, 'Hier wird noch gearbeitet. Hol zuerst alles ab.'); need(chestEmpty(s, o.id), 'Räum die Truhe zuerst leer.');
       player.coins += Math.floor((def.price ?? 0) / 2);
       player.gems += Math.floor((def.gems ?? 0) / 2);
       patch.objects[o.id] = null;
-      break;
-    }
-    case 'claim': {
-      const q = activeQuests(player, now).find((e) => e.def.id === a.quest);
-      need(q && q.done && !q.claimed, 'Diese Aufgabe ist noch nicht abgeschlossen.');
-      if (q.kind === 'story') player.claimed = [...player.claimed, q.def.id];
-      else if (q.kind === 'week') player.life = { ...player.life, week: { ...player.life.week, claimed: [...player.life.week.claimed, q.def.id] } };
-      else if (q.kind === 'fest') { const f = festPart(player, festAt(now)!.key); player.life = { ...player.life, marks: player.life.marks + (q.def.marks ?? 0), fest: { ...f, claimed: [...f.claimed, q.def.id] } }; }
-      else player.daily = { ...player.daily, claimed: [...player.daily.claimed, q.def.id] };
-      player.coins += q.def.coins ?? 0;
-      player.gems += q.def.gems ?? 0;
-      
-      patch.gains.push({ coins: q.def.coins, gems: q.def.gems, marks: q.def.marks });
-      if (q.kind === 'fest') countStat(player, 'fest', 1, now);
       break;
     }
     case 'talk': {
@@ -451,12 +506,9 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       let b = bond(a.npc);
       if (!met(b)) { b = remember(b, 'met', 'first', now); countStat(player, 'meet', 1, now); }
       const fresh = b.talkDay !== today; befriend(a.npc, { ...b, talkDay: today }, fresh ? TALK_POINTS : 0);
-      const done = NPC_IDS.flatMap((n) => { const f = s.bonds[n]?.favor, def = f ? favorDef(f) : undefined; return def?.visit === a.npc ? [def] : []; });
-      done.forEach(finish);
-      if (done.length) patch.arrived = done.map((f) => f.id);
-      const wed = mateOf(player) === a.npc, gift = BRINGS[a.npc]; if (!wed && gift && fresh && npcAt(a.npc, now, s.objects).area === 'farm' && room() >= gift[1]) { add(gift[0], gift[1]); patch.brought = { item: gift[0], qty: gift[1] }; patch.gains.push({ item: gift[0], qty: gift[1] }); }
+      const wed = mateOf(player) === a.npc, gift = BRINGS[a.npc]; if (!wed && gift && fresh && npcAt(a.npc, now, s.objects).area === 'farm' && holds(gift[0])) { add(gift[0], gift[1]); patch.brought = { item: gift[0], qty: gift[1] }; patch.gains.push({ item: gift[0], qty: gift[1] }); }
       if (wed && player.life.love!.helped !== today && npcAt(a.npc, now, s.objects, true).area === 'farm') {
-        const { items = {}, coins = 0, job } = MATE_HELP[a.npc], size = Object.values(items).reduce((n, q) => n + q!, 0); if (size > room()) break;
+        const { items = {}, coins = 0, job } = MATE_HELP[a.npc]; if (!holds(...Object.keys(items))) break;
         player.life = { ...player.life, love: { ...player.life.love!, helped: today } }; patch.helped = a.npc;
         player.coins += coins; if (coins) patch.gains.push({ coins }); for (const [i, q] of Object.entries(items)) { add(i, q!); patch.gains.push({ item: i, qty: q }); }
         if (job) return { ...chain(s, patch, job === 'water' ? Object.values(s.plots).filter((p) => p.crop && !isRipe(p, now)).map((p) => ({ type: 'water', x: p.x, y: p.y })) : [...new Set(Object.values(s.animals).map((e) => e.home))].map((home) => ({ type: 'brush', home })), now, newId).patch, helped: a.npc };
@@ -527,17 +579,6 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       countStat(player, 'gift', 1, now);
       break;
     }
-    case 'favor': {
-      near(a.npc);
-      const b = bond(a.npc), v = favorOf(a.npc, b, s.inventory);
-      need(met(b) && v?.def.id === a.favor, 'Diesen Auftrag gibt es gerade nicht.');
-      if (a.step === 'accept') { need(v.state === 'offer', 'Diesen Auftrag hast du schon angenommen.'); patch.bonds[a.npc] = { ...b, favor: v.def.id }; break; }
-      need(b.favor === v.def.id && v.def.items, 'Hier gibt es nichts abzugeben.');
-      need(hasItems(v.def, s.inventory), 'Dafür fehlt dir noch etwas.');
-      for (const [i, q] of Object.entries(v.def.items)) add(i, -q!);
-      finish(v.def);
-      break;
-    }
     case 'checkup': {
       near('emma'); need(met(bond('emma')), 'Stell dich zuerst vor.');
       const l = Object.values(s.animals).filter((e) => e.well <= now), price = checkPrice(l.length, heartsOf(bond('emma').points));
@@ -554,15 +595,56 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       break;
     }
     case 'upgradeStore': {
-      need(player.store < STORE_MAX, 'Größer wird das Lager nicht.');
-      const price = storePrice(player.store);
+      const price = BAG_PRICES[player.store]; need(price, 'Größer wird dein Rucksack nicht.');
       need(player.coins >= price, 'Dafür reichen deine Münzen nicht.');
       player.coins -= price; player.store++;
       break;
     }
+    case 'stash': {
+      const o = s.objects[a.chest]; need(o && isChest(o.kind), 'Diese Truhe steht nicht mehr.'); need(fillsBag(a.item), 'Das gehört nicht in die Truhe.');
+      const box = { ...chestOf(s, a.chest) }, there = box[a.item] ?? 0;
+      if (a.out) { need(there >= a.qty, 'So viel liegt nicht in der Truhe.'); need(holds(a.item), FULL); add(a.item, a.qty); if (there === a.qty) delete box[a.item]; else box[a.item] = there - a.qty; }
+      else { need(have(a.item) >= a.qty, 'So viel hast du nicht.'); need(there > 0 || Object.keys(box).length < CHESTS_ROOM[o.kind], 'Diese Truhe ist voll.'); add(a.item, -a.qty); box[a.item] = there + a.qty; }
+      player.life = { ...player.life, chests: { ...player.life.chests, [a.chest]: box } }; if (!Object.keys(box).length) delete player.life.chests[a.chest];
+      break;
+    }
+    case 'make': {
+      const def = HANDMADE[a.kind]; need(def, 'Das kannst du nicht selbst bauen.');
+      for (const [i, q] of Object.entries(def.items)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
+      add(boxKey(a.kind), def.qty ?? 1); countStat(player, 'make', 1, now);
+      break;
+    }
+    case 'lift': {
+      need(!player.life.held, 'Du hast schon etwas in den Händen.'); const own = a.area === 'farm', o = own ? s.objects[a.id] : a.area === 'farm' ? undefined : chopAt(a.area, a.id, now)?.o;
+      need(o && LIFTS[o.kind] && (own || !(a.id in player.life.cut)), 'Hier liegt nichts mehr.');
+      if (own) patch.objects[a.id] = null; else player.life = { ...player.life, cut: { ...keepCut(player.life.cut, now), [a.id]: dayIndexOf(now) } };
+      player.life = { ...player.life, held: { kind: o.kind } }; countStat(player, 'clear', 1, now);
+      break;
+    }
+    case 'pocket': {
+      const h = player.life.held; need(h && 'kind' in h, 'Du hast nichts zum Einstecken in den Händen.'); const i = LIFTS[h.kind]!; need(holds(i), FULL);
+      add(i, 1); player.life = { ...player.life, held: null }; patch.gains.push({ item: i, qty: 1 });
+      break;
+    }
+    case 'letgo': {
+      const h = player.life.held; need(h, 'Deine Hände sind leer.'); player.life = { ...player.life, held: null };
+      if ('animal' in h || a.x === undefined || a.y === undefined) break;
+      need(canPlace(s, h.kind, a.x, a.y, 0), `Hier ist kein Platz für den ${HELD_NAMES[h.kind]}.`); const nid = newId(); patch.objects[nid] = { id: nid, kind: h.kind, x: a.x, y: a.y, rot: 0 };
+      break;
+    }
+    case 'pet': {
+      const [e] = herd(a.home, a.animal), old = player.life.petted, ids = old.day === today ? old.ids : []; need(!ids.includes(e.id), `${e.name} hat heute schon genug gekuschelt.`);
+      const c = settle(e, now); patch.animals[e.id] = { ...c, care: Math.min(CARE_MS, c.care + CARE_MS * 0.4) }; player.life = { ...player.life, petted: { day: today, ids: [...ids, e.id] } }; countStat(player, 'pet', 1, now);
+      break;
+    }
+    case 'carry': {
+      const [e] = herd(a.home, a.animal); need(!player.life.held, 'Du hast schon etwas in den Händen.'); need(e.kind === 'chicken', `${e.name} ist viel zu schwer zum Hochheben.`);
+      player.life = { ...player.life, held: { animal: e.id } };
+      break;
+    }
     case 'buyAnimal': {
       const o = s.objects[a.home], def = ANIMALS[a.kind], all = Object.values(s.animals);
-      need(o && isHome(o.kind), 'Dieser Stall steht nicht mehr.');
+      need(o && isHome(o.kind), 'Dieser Stall steht nicht mehr.'); built(o.id);
       need(o.kind === def.home, `${def.name} braucht einen anderen Stall.`);
       
       need(all.filter((e) => e.home === o.id).length < HOMES[o.kind], 'Hier ist kein Platz mehr.');
@@ -598,7 +680,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       for (const e of herd(a.home, a.animal)) {
         const m = moodOf(e, now), def = ANIMALS[e.kind], q = def.qty + (m.joy >= HAPPY ? 1 : 0);
         if (!m.ready) continue;
-        if (room() < q) { full = true; continue; }
+        if (!holds(def.product)) { full = true; continue; }
         add(def.product, q); n++;
         patch.gains.push({ item: def.product, qty: q });
         patch.animals[e.id] = { ...settle(e, now), progress: 0 };
@@ -616,7 +698,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     }
     case 'craft': {
       const o = s.objects[a.at], def = recipe(a.recipe), jobs = jobsAt(s.jobs, a.at);
-      need(o && isWork(o.kind) && o.kind === def.at, 'Das wird hier nicht hergestellt.');
+      need(o && isWork(o.kind) && o.kind === def.at, 'Das wird hier nicht hergestellt.'); built(o.id);
       
       need(jobs.length < QUEUE, 'Hier ist schon alles belegt. Hol zuerst Fertiges ab.');
       for (const [i, q] of Object.entries(def.needs)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as keyof typeof def.needs).name}.`); add(i, -q!); }
@@ -630,7 +712,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       for (const j of jobsAt(s.jobs, a.at)) {
         const def = recipe(j.recipe);
         if (j.end > now) continue;
-        if (room() < def.qty) { full = true; continue; }
+        if (!holds(def.makes)) { full = true; continue; }
         add(def.makes, def.qty); n += def.qty; patch.jobs[j.id] = null;
         patch.gains.push({ item: def.makes, qty: def.qty });
       }
@@ -645,7 +727,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(st.ready, st.why === 'season' ? seasonHint(n.kind) : 'Hier ist gerade nichts mehr. Schau später wieder vorbei.');
       const q = lo + Math.floor(hash(Math.floor(now) % 1e9, n.x, n.y) * (hi - lo + 1)) + (def.rich === gameTime(now).season ? 1 : 0) + (def.anim === 'hammer' ? extraOf(player, def.item) : 0), kept = Object.entries(player.life.gathered).filter(([, t]) => now - t < 7_200_000);
       player.life = { ...player.life, gathered: { ...Object.fromEntries(kept), [n.id]: now } };
-      if (def.item === 'marks') player.life.marks += q; else { need(room() >= q, FULL); add(def.item, q); }
+      if (def.item === 'marks') player.life.marks += q; else { need(holds(def.item), FULL); add(def.item, q); }
       patch.gains.push({ x: n.x, y: n.y, ...(def.item === 'marks' ? { marks: q } : { item: def.item, qty: q }) });
       countStat(player, 'gather', 1, now);
       break;
@@ -654,7 +736,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(met(s.bonds.ben), 'Ben leiht dir eine Angel. Lern ihn zuerst im Dorf kennen.');
       need((a.area === 'farm' ? groundAt(occupancy(s.objects), a.x, a.y) : terrainAt(a.x, a.y, a.area)) === 'water', 'Hier beißt nichts.');
       need(a.area !== 'sea' || tripAt(player.life, now), 'Deine Bootsfahrt ist vorbei.');
-      need(room() >= 1, FULL);
+      need(BAG_ROOM[player.store] > stored(s.inventory) || FISH_IDS.some((i) => have(i) > 0), FULL); tire(6);
       player.life = { ...player.life, cast: castLine(a.area, a.x, a.y, now, Math.floor(player.createdAt % 1e6) + (player.stats.fish ?? 0), player.life.haul.hour === hour(now) ? player.life.haul.n : 0, ((e) => (e?.def.kind === 'catch' && e.def.area === a.area ? FEAST_PACE : 1))(feastAt(now))) };
       break;
     }
@@ -669,10 +751,10 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     case 'reel': {
       const l = player.life.cast?.bite; need(l, 'Deine Angel ist nicht im Wasser.');
       player.life = { ...player.life, cast: null };
-      const why = now < l.at + REFLEX ? 'early' : now > l.until + LAG ? 'late' : room() < 1 ? 'full' : 'ok';
+      const why = now < l.at + REFLEX * PACE ? 'early' : now > l.until + LAG * PACE ? 'late' : !holds(l.fish) ? 'full' : 'ok';
       if (why !== 'ok') { patch.caught = { fish: null, why }; break; }
       const n = player.life.fish[l.fish] ?? 0;
-      const luck = Math.max(1, Math.min(room(), spiritLuck(player.life.spirits, 'nox', now))); add(l.fish, luck); player.life.fish = { ...player.life.fish, [l.fish]: n + 1 }; player.life.haul = { hour: hour(now), n: (player.life.haul.hour === hour(now) ? player.life.haul.n : 0) + 1 };
+      const luck = Math.max(1, spiritLuck(player.life.spirits, 'nox', now)); add(l.fish, luck); player.life.fish = { ...player.life.fish, [l.fish]: n + 1 }; player.life.haul = { hour: hour(now), n: (player.life.haul.hour === hour(now) ? player.life.haul.n : 0) + 1 };
       patch.caught = { fish: l.fish, why, first: !n }; patch.gains.push({ item: l.fish, qty: luck });
       countStat(player, 'fish', 1, now);
       { const e = feastAt(now); if (e?.def.kind === 'catch' && s.player.life.cast?.area === e.def.area) { const n = feastPart(player, e.key).fish + 1, prize = CATCH_PRIZES.find((q) => q.fish === n); party(e, { fish: n }); if (prize) treat(prize); } }
@@ -686,7 +768,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       for (const [i, q] of Object.entries(plan.items)) { need(have(i) >= q!, `Dafür fehlt dir ${itemDef(i as ItemId).name}.`); add(i, -q!); }
       player.coins -= plan.coins;
       if (land) { const nid = newId(); patch.objects[nid] = { id: nid, kind: 'marker', ...(done < LAND_EAST ? { x: landSize(done + 1).w - 3, y: 2 } : { x: SOUTH_X - 1, y: landSize(done + 1).h - 4 }), rot: 0 }; const w = overgrow(mergePatch(s, { player, objects: patch.objects }), newId); if (w) { Object.assign(patch.objects, w.objects); player.life = w.player!.life; } }
-      else { const h = Object.values(s.objects).find((o) => isHouse(o.kind)); need(h, 'Dein Haus steht nicht mehr.'); patch.objects[h.id] = { ...h, kind: HOUSES[done + 1] }; }
+      else { const h = Object.values(s.objects).find((o) => isHouse(o.kind)); need(h, 'Dein Haus steht nicht mehr.'); built(h.id); site(h.id); }
       break;
     }
     case 'furnish': {
@@ -733,7 +815,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       break;
     }
     case 'rest': {
-      const o = piece(a.id), day = realDay(now); need(objectDef(o.kind).use === 'sleep', 'Hier kannst du nicht schlafen.');
+      const o = piece(a.id), day = today; need(objectDef(o.kind).use === 'sleep', 'Hier kannst du nicht schlafen.');
       if (player.life.home.rest === day) break;
       const coins = restCoins(comfortOf(s.furniture, player.life.home).stars); player.coins += coins; player.life = { ...player.life, home: { ...player.life.home, rest: day } }; patch.gains.push({ coins });
       break;
@@ -750,7 +832,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
         const c = finds[Math.floor(hash(seed, own, 7) * finds.length)], n = player.life.curios[c] ?? 0, curios = { ...player.life.curios, [c]: n + 1 };
         player.life = { ...player.life, curios }; patch.played = { ...patch.played, curio: c, first: !n };
         if (n) { player.coins += CURIO_COINS; gain.coins = CURIO_COINS; } else if (finds.every((e) => curios[e])) { player.gems += CURIO_SET_GEMS; gain.gems = CURIO_SET_GEMS; patch.played.set = true; }
-      } else if (def.items && r < 0.55 && room() >= 1) { const i = def.items[Math.floor(hash(seed, own, 8) * def.items.length)]; add(i, 1); gain.item = i; gain.qty = 1; }
+      } else if (def.items && r < 0.55 && holds(...def.items)) { const i = def.items[Math.floor(hash(seed, own, 8) * def.items.length)]; add(i, 1); gain.item = i; gain.qty = 1; }
       else if (a.area !== 'house' && r > 0.88) { const n = 2 + Math.floor(hash(seed, own, 9) * 5); player.coins += n; gain.coins = n; }
       patch.gains.push(gain); countStat(player, 'play', 1, now);
       break;
@@ -780,7 +862,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       const e = feast('dance'), part = feastPart(player, e.key); near(a.npc); need(met(bond(a.npc)), 'Lernt euch erst kennen.');
       need(!part.danced.includes(a.npc), `Mit ${NPCS[a.npc].name} hast du heute schon getanzt.`); need(part.danced.length < DANCES, 'Puh! Mehr Tänze schaffen deine Füße heute nicht.');
       if (a.stars === undefined) { party(e, { ask: { npc: a.npc, at: now } }); break; }
-      need(part.ask?.npc === a.npc && now - part.ask.at >= DANCE_MS, 'So schnell ist kein Tanz vorbei.');
+      need(part.ask?.npc === a.npc && now - part.ask.at >= DANCE_MS * PACE * 0.9, 'So schnell ist kein Tanz vorbei.');
       party(e, { ask: null, danced: [...part.danced, a.npc] }); treat({ coins: a.stars * 20, marks: a.stars }); befriend(a.npc, bond(a.npc), 8 + a.stars * 9);
       break;
     }
@@ -798,22 +880,22 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     }
     case 'unpack': {
       const all = arrived(player.life.orders, now); need(all.length, 'Hier liegt kein Paket.'); const done: string[] = [];
-      for (const o of all) { if (bulk([o]) > room()) continue; done.push(o.id); for (const [i, q] of o.lines) { const e = article(i); if (!e) continue; add(e.stock, q); if (isItem(e.stock)) patch.gains.push({ item: e.stock, qty: q }); } }
+      for (const o of all) { if (!holds(...o.lines.map(([i]) => article(i)?.stock ?? ''))) continue; done.push(o.id); for (const [i, q] of o.lines) { const e = article(i); if (!e) continue; add(e.stock, q); if (isItem(e.stock)) patch.gains.push({ item: e.stock, qty: q }); } }
       need(done.length, FULL); player.life = { ...player.life, orders: player.life.orders.filter((o) => !done.includes(o.id)) };
       break;
     }
     case 'gnome': {
-      const mine = player.life.gnomes; need(mine[a.id] === undefined, 'Den kennst du doch schon.'); need(gnomeSpot(a.id, now, s.objects), 'Husch, da ist niemand mehr.');
-      const gnomes = { ...mine, [a.id]: -1 }, all = GNOME_IDS.every((g) => gnomes[g] !== undefined); player.life = { ...player.life, gnomes };
-      for (const r of all ? [GNOME_FIND, GNOME_ALL] : [GNOME_FIND]) { player.coins += r.coins; player.gems += r.gems; patch.gains.push(r); }
+      const mine = player.life.gnomes; need(mine[a.id] === undefined, 'Den kennst du doch schon.'); const def = gnomeDef(a.id); need(def.need ? elfReady(a.id, s) : gnomeSpot(a.id, now, s.objects), def.need ? 'So weit bist du noch nicht.' : 'Husch, da ist niemand mehr.');
+      const gnomes = { ...mine, [a.id]: -1 }, n = GNOME_IDS.filter((g) => gnomes[g] !== undefined).length, mile = ELF_MILES.find((m) => m.at === n); player.life = { ...player.life, gnomes, vigor: player.life.vigor + (mile?.vigor ?? 0) };
+      for (const r of [def.need ? ELF_JOIN : GNOME_FIND, ...(mile ? [mile] : [])]) { player.coins += r.coins; player.gems += r.gems; patch.gains.push(r.gems ? { coins: r.coins, gems: r.gems } : { coins: r.coins }); }
       break;
     }
     case 'gnomeHelp': {
-      const mine = player.life.gnomes, def = gnomeDef(a.id); need(mine[a.id] !== undefined, 'Diesen Wichtel hast du noch nicht gefunden.'); need(mine[a.id] !== today, `${def.name} hat heute schon geholfen und ruht sich aus.`);
+      const mine = player.life.gnomes, def = gnomeDef(a.id); need(mine[a.id] !== undefined, 'Diese Elfe hast du noch nicht gefunden.'); need(def.job, `${def.name} schaut lieber zu.`); need(mine[a.id] !== today, `${def.name} hat heute schon geholfen und ruht sich aus.`);
       player.life = { ...player.life, gnomes: { ...mine, [a.id]: today } };
       if (def.job === 'bring') { player.coins += def.coins ?? 0; if (def.coins) patch.gains.push({ coins: def.coins }); for (const [i, q] of Object.entries(def.items ?? {})) { add(i, q!); patch.gains.push({ item: i, qty: q }); } break; }
       const list: Action[] = def.job === 'water' ? Object.values(s.plots).filter((p) => p.crop && !isRipe(p, now)).map((p) => ({ type: 'water', x: p.x, y: p.y })) : def.job === 'harvest' ? Object.values(s.plots).filter((p) => isRipe(p, now)).slice(0, GNOME_REAP).map((p) => ({ type: 'harvest', x: p.x, y: p.y })) : [...new Set(Object.values(s.animals).map((e) => e.home))].map((home) => ({ type: 'brush', home }));
-      const r = chain(s, patch, list, now, newId); need(r.n, r.why === FULL ? FULL : { water: 'Gerade ist kein Feld trocken.', harvest: 'Gerade ist nichts reif.', brush: 'Gerade ist kein Tier zu striegeln.' }[def.job]);
+      const r = chain(s, patch, list, now, newId); need(r.n, r.why === FULL ? FULL : { water: 'Gerade ist kein Feld trocken.', harvest: 'Gerade ist nichts reif.', brush: 'Gerade ist kein Tier zu striegeln.' }[def.job!]);
       return r.patch;
     }
     case 'spirit': {
@@ -827,10 +909,10 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
         need(before >= 2, `${def.name} vertraut dir dafür noch nicht genug.`); need(b.bless !== today, `${def.name} hat dir heute schon geholfen.`); b.bless = today; const strong = before > 3 ? 2 : 1;
         if (a.id === 'mirabel') {
           const l = Object.values(s.plots).filter((p) => p.crop && !isRipe(p, now)).slice(0, DUST_FIELDS * strong); need(l.length, 'Auf deinen Feldern wächst gerade nichts.');
-          for (const p of l) patch.plots[key(p.x, p.y)] = { ...p, progress: Math.min(growMs(p), progressAt(p, now) + growMs(p) * DUST_SHARE), at: now };
+          for (const p of l) patch.plots[key(p.x, p.y)] = { ...p, progress: Math.min(growDays(p), progressAt(p, now) + Math.ceil(growDays(p) * DUST_SHARE)), at: now };
         } else if (a.id === 'quilla') {
           const l = Object.values(s.plots).filter((p) => p.crop && !isRipe(p, now)); need(l.length, 'Auf deinen Feldern wächst gerade nichts.');
-          for (const p of l) patch.plots[key(p.x, p.y)] = { ...p, progress: progressAt(p, now), at: now, wetUntil: Math.max(p.wetUntil, now + DAY_MS * strong) };
+          for (const p of l) patch.plots[key(p.x, p.y)] = { ...p, progress: progressAt(p, now), at: now, wetUntil: Math.max(p.wetUntil, wetTill(now, 1 + strong)) };
         }
         b.until = now + DAY_MS;
       }
@@ -868,7 +950,8 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
     case 'avatar': player.avatar = a.avatar; break;
   }
   const load = stored({ ...s.inventory, ...patch.inventory });
-  need(load <= stored(s.inventory) || load <= storeRoom(player.store), FULL);
+  // Geschenke und Belohnungen dürfen überstehen, eingekauft wird nur, was hineinpasst
+  need(load <= stored(s.inventory) || load <= BAG_ROOM[player.store] || GIFTED.has(a.type), FULL);
   return patch;
 }
 

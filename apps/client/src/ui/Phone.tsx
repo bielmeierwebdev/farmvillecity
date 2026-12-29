@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { farmYear, activeFavors, activeQuests, CROPS, arrived, feastHours, feastsOf, nextFeast, met, nextBirthday, NPC_IDS, NPCS, AREAS, areaName, nextFest, PUBLIC_AREAS, rateFarm, weekEnd, type Area, type FriendSpot, DAY_MS, DAYS_PER_SEASON, dayIndexOf, dayStart, gameTime, isRipe, ANIMALS, itemName, moodOf, recipe, MAX_PHOTOS, ripeAt, SEASON_NAMES, SEASONS, seasonOf, type Season, STORY_QUESTS, WEATHER_NAMES, weatherOf, type StatKey } from '@fl/shared';
+import { farmYear, CROPS, arrived, feastHours, feastsOf, nextFeast, met, nextBirthday, NPC_IDS, NPCS, AREAS, areaName, nextFest, PUBLIC_AREAS, rateFarm, type Area, type FriendSpot, DAYS_PER_SEASON, dayIndexOf, dayStart, gameTime, isRipe, ANIMALS, itemName, moodOf, recipe, MAX_PHOTOS, ripeAt, SEASON_NAMES, SEASONS, seasonOf, type Season, WEATHER_NAMES, weatherOf, type StatKey } from '@fl/shared';
 import { emit } from '../bus';
 import { loadAtlas } from '../game/assets';
 import { sfx } from '../game/sfx';
@@ -12,7 +12,7 @@ import { CuriosApp } from './House';
 import { GnomeBook } from './Gnomes';
 import { SpiritBook } from './Spirits';
 import { EstateApp, FestApp, readyTrophies, Stars, TitlePick, TrophyApp } from './Goals';
-import { FavorRow, MoodButtons, QuestRow } from './Hud';
+import { MoodButtons } from './Hud';
 import { Messages, showMessages, useAsks, useUnread } from './Friends';
 import { StoryBook } from './Story';
 import { FeastList } from './Feast';
@@ -21,7 +21,7 @@ import { useGroupAsks } from './Group';
 import { MarketApp, useOffers } from './Market';
 import { FRIEND, MiniMap, npcColor, PEER } from './MiniMap';
 
-const APPS: [Exclude<AppId, 'home'>, string, string, string][] = [['map', 'map', 'Karte', '#bfe3a0'], ['tasks', 'tasks', 'Aufgaben', '#ffd9a0'], ['calendar', 'calendar', 'Kalender', '#ffc4bd'], ['fest', 'feast', 'Feste', '#f9c6da'], ['market', 'market', 'Marktplatz', '#ffe0a6'], ['trophies', 'trophy', 'Erfolge', '#ffeeb0'], ['estate', 'build', 'Ausbau', '#e6cfae'], ['curios', 'curios', 'Fundstücke', '#d6ecd9'], ['gnomes', 'gnome', 'Wichtel', '#f7d3cf'], ['spirits', 'spirit', 'Wesen', '#d9ccf5'], ['album', 'album', 'Album', '#d9cdf2'], ['profile', 'profile', 'Profil', '#fbe6a0'], ['contacts', 'contacts', 'Kontakte', '#cdeac0'], ['messages', 'messages', 'Nachrichten', '#c9ecf5'], ['shop', 'parcel', 'Talversand', '#ffcf9a'], ['camera', 'camera', 'Kamera', '#cfe6f7']];
+const APPS: [Exclude<AppId, 'home'>, string, string, string][] = [['map', 'map', 'Karte', '#bfe3a0'], ['story', 'story', 'Geschichte', '#ffd9a0'], ['calendar', 'calendar', 'Kalender', '#ffc4bd'], ['fest', 'feast', 'Feste', '#f9c6da'], ['market', 'market', 'Marktplatz', '#ffe0a6'], ['trophies', 'trophy', 'Erfolge', '#ffeeb0'], ['estate', 'build', 'Ausbau', '#e6cfae'], ['curios', 'curios', 'Fundstücke', '#d6ecd9'], ['gnomes', 'gnome', 'Elfen', '#f7d3cf'], ['spirits', 'spirit', 'Wesen', '#d9ccf5'], ['album', 'album', 'Album', '#d9cdf2'], ['profile', 'profile', 'Profil', '#fbe6a0'], ['contacts', 'contacts', 'Kontakte', '#cdeac0'], ['messages', 'messages', 'Nachrichten', '#c9ecf5'], ['shop', 'parcel', 'Talversand', '#ffcf9a'], ['camera', 'camera', 'Kamera', '#cfe6f7']];
 /** Immer unten griffbereit */
 const DOCK: AppId[] = ['contacts', 'messages', 'shop', 'camera'];
 
@@ -37,7 +37,7 @@ export function Phone() {
         <div className={`display ${app === 'home' ? 'wall' : ''}`}>
           <div className="status"><span>{two(g.hour)}:{two(g.minute)}</span><i className="cam" /><span className="signal"><i /><i /><i /><i /></span></div>
           {app === 'home' && <Wallpaper season={g.season} night={g.hour >= 20 || g.hour < 6} />}
-          {app === 'home' ? <Home /> : <><header className="apptitle" style={{ background: meta![3] }}><button type="button" aria-label="Zum Startbildschirm" onClick={() => { sfx('phone'); set({ phone: 'home' }); }}><Icon n="back" /></button><h2>{meta![2]}</h2><Icon n={meta![1]} /></header><div className="app" key={app}>{app === 'shop' ? <VersandApp /> : app === 'spirits' ? <SpiritBook /> : app === 'map' ? <MapApp /> : app === 'tasks' ? <Tasks /> : app === 'calendar' ? <Calendar /> : app === 'album' ? <Album /> : app === 'contacts' ? <Contacts /> : app === 'messages' ? <Messages /> : app === 'market' ? <MarketApp /> : app === 'trophies' ? <TrophyApp /> : app === 'fest' ? <FestApp /> : app === 'estate' ? <EstateApp /> : app === 'curios' ? <CuriosApp /> : app === 'gnomes' ? <GnomeBook /> : <Profile />}</div></>}
+          {app === 'home' ? <Home /> : <><header className="apptitle" style={{ background: meta![3] }}><button type="button" aria-label="Zum Startbildschirm" onClick={() => { sfx('phone'); set({ phone: 'home' }); }}><Icon n="back" /></button><h2>{meta![2]}</h2><Icon n={meta![1]} /></header><div className="app" key={app}>{app === 'shop' ? <VersandApp /> : app === 'spirits' ? <SpiritBook /> : app === 'map' ? <MapApp /> : app === 'story' ? <StoryBook /> : app === 'calendar' ? <Calendar /> : app === 'album' ? <Album /> : app === 'contacts' ? <Contacts /> : app === 'messages' ? <Messages /> : app === 'market' ? <MarketApp /> : app === 'trophies' ? <TrophyApp /> : app === 'fest' ? <FestApp /> : app === 'estate' ? <EstateApp /> : app === 'curios' ? <CuriosApp /> : app === 'gnomes' ? <GnomeBook /> : <Profile />}</div></>}
           <button type="button" className="homebtn" aria-label={app === 'home' ? 'Smartphone einstecken' : 'Zum Startbildschirm'} onClick={() => { sfx('phone'); set({ phone: app === 'home' ? null : 'home' }); }}><i /></button>
         </div>
       </section>
@@ -65,7 +65,7 @@ function Wallpaper({ season, night }: { season: Season; night: boolean }) {
   return <canvas ref={ref} className="icon wallpaper" width={170} height={320} />;
 }
 function Home() {
-  const t = useNow(1000), g = gameTime(t), w = weatherOf(g.dayIndex), st = useStore((s) => s.state!), open = activeQuests(st.player, t).filter((q) => q.done && !q.claimed), feast = open.filter((q) => q.kind === 'fest').length, ready = open.length - feast, cups = readyTrophies(st), unread = useUnread(), asks = useAsks(), calls = useGroupAsks(), offers = useOffers(), badge = (id: AppId) => (id === 'tasks' ? ready : id === 'fest' ? feast : id === 'trophies' ? cups : id === 'messages' ? unread : id === 'contacts' ? asks + calls : id === 'market' ? offers : 0);
+  const t = useNow(1000), g = gameTime(t), w = weatherOf(g.dayIndex), st = useStore((s) => s.state!), cups = readyTrophies(st), unread = useUnread(), asks = useAsks(), calls = useGroupAsks(), offers = useOffers(), badge = (id: AppId) => (id === 'trophies' ? cups : id === 'messages' ? unread : id === 'contacts' ? asks + calls : id === 'market' ? offers : 0);
   const e = nextFeast(t), days = e.day - g.dayIndex, parcels = st.player.life.orders, here = arrived(parcels, t).length, count = (id: AppId) => (id === 'shop' ? here : badge(id));
   const tile = ([id, icon, name, bg]: (typeof APPS)[number]) => <button key={id} type="button" onClick={() => { sfx('phone'); if (id === 'messages') showMessages(); else set({ phone: id }); }}><i style={{ background: bg }}><Icon n={icon} s={48} />{count(id) > 0 && <u className="badge">{count(id)}</u>}</i><span>{name}</span></button>;
   return (
@@ -94,14 +94,9 @@ function MapApp() {
     <ul className="legend">{[...(area === 'farm' ? farm : lands[area] ?? village), ...folk, ...spots.map((f): [string, string] => [FRIEND, f.name]), [PEER, 'Mitspieler'] as [string, string]].map(([c, l]) => <li key={l}><i style={{ background: c }} />{l}</li>)}</ul>
     {away.length > 0 && <><h3>Freunde unterwegs</h3><ul className="lines">{away.map((f) => <li key={f.id}><b>{f.name}</b><span>{f.area === 'house' ? (f.farm === f.id ? 'Im eigenen Haus' : f.farm === my ? 'In deinem Haus' : 'Zu Besuch in einem Haus') : f.area !== 'farm' ? areaName(f.area) : f.farm === f.id ? 'Auf der eigenen Farm' : f.farm === my ? 'Auf deiner Farm' : 'Zu Besuch auf einer Farm'}</span></li>)}</ul></>}</>;
 }
-function Tasks() {
-  const p = useStore((s) => s.state!.player), t = useNow(1000), q = activeQuests(p, t), left = 86_400_000 - (t % 86_400_000);
-  const favors = activeFavors(useStore((s) => s.state!.bonds));
-  return <><StoryBook />{favors.length > 0 && <><h3>Für das Dorf</h3><ul>{favors.map((f) => <FavorRow key={f.id} f={f} />)}</ul></>}<h3>Dein Start auf dem Hof</h3><small>{p.claimed.length} von {STORY_QUESTS.length} geschafft</small><ul>{q.filter((e) => e.kind === 'story').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Heute</h3><small>Neue Aufgaben in {duration(left)}</small><ul>{q.filter((e) => e.kind === 'daily').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul><h3>Diese Woche</h3><small>Neue Aufgaben in {duration(weekEnd(t) - t)}</small><ul>{q.filter((e) => e.kind === 'week').map((e) => <QuestRow key={e.def.id} q={e} />)}</ul>{q.some((e) => e.kind === 'fest') && <Btn onClick={() => set({ phone: 'fest' })}><Icon n="fest" />Zu den Festaufgaben</Btn>}</>;
-}
 function Calendar() {
   const t = useNow(1000), since = useStore((s) => s.state!.player.createdAt), g = gameTime(t), plots = useStore((s) => s.state!.plots), first = g.dayIndex - g.day + 1, next = SEASONS[(SEASONS.indexOf(g.season) + 1) % 4];
-  const ripe = Object.values(plots).filter((p) => p.crop && !isRipe(p, t)).map((p) => ({ c: p.crop!, at: ripeAt(p) })).sort((a, b) => a.at - b.at), ready = Object.values(plots).filter((p) => isRipe(p, t)).length;
+  const ripe = Object.values(plots).filter((p) => p.crop && !isRipe(p, t)).map((p) => ({ c: p.crop!, at: ripeAt(p, t) })).sort((a, b) => a.at - b.at), ready = Object.values(plots).filter((p) => isRipe(p, t)).length;
   const groups = ripe.reduce<{ c: typeof ripe[0]['c']; at: number; n: number }[]>((l, r) => { const e = l.find((x) => x.c === r.c && Math.abs(x.at - r.at) < 60_000); if (e) e.n++; else l.push({ ...r, n: 1 }); return l; }, []);
   const animals = useStore((s) => s.state!.animals), jobs = useStore((s) => s.state!.jobs), farmyard = [...Object.values(animals).map((a) => { const m = moodOf(a, t); return { id: a.id, icon: ANIMALS[a.kind].product as string, text: a.name, at: m.ready ? t : m.readyAt }; }), ...Object.values(jobs).map((j) => ({ id: j.id, icon: recipe(j.recipe).makes as string, text: itemName(recipe(j.recipe).makes), at: j.end as number | null }))].sort((a, b) => (a.at ?? 1e15) - (b.at ?? 1e15));
   const bonds = useStore((s) => s.state!.bonds), known = NPC_IDS.filter((n) => met(bonds[n])), day = (d: number) => { const e = gameTime(dayStart(d)); return `${e.day}. ${SEASON_NAMES[e.season]}`; };
@@ -111,7 +106,7 @@ function Calendar() {
     <>
       <h3>{SEASON_NAMES[g.season]}, Jahr {farmYear(t, since)}</h3>
       <div className="days">{Array.from({ length: DAYS_PER_SEASON }, (_, i) => { const d = first + i, near = d >= g.dayIndex && d < g.dayIndex + 4, date = dates.find((e) => e.d === d); return <div key={i} className={`${d === g.dayIndex ? 'today' : d < g.dayIndex ? 'past' : ''} ${feastDay(d) ? 'feast' : ''}`} title={date?.text ?? (near ? WEATHER_NAMES[weatherOf(d)] : undefined)}>{date ? <Icon n={date.icon} alt={date.text} /> : near ? <Icon n={weatherOf(d)} alt={WEATHER_NAMES[weatherOf(d)]} /> : null}<span>{i + 1}</span></div>; })}</div>
-      <p>Ein Tag dauert {DAY_MS / 60_000} Minuten. {SEASON_NAMES[next]} beginnt in {duration(dayStart(first + DAYS_PER_SEASON) - t).replace(/\.$/, '')}.</p>
+      <p>Die Zeit läuft nur, während du spielst. {SEASON_NAMES[next]} beginnt in {duration(dayStart(first + DAYS_PER_SEASON) - t).replace(/\.$/, '')}.</p>
       <h3>Stadtfeste</h3>
       <FeastList />
       <h3>Termine</h3>
@@ -125,7 +120,7 @@ function Calendar() {
     </>
   );
 }
-const STATS: [StatKey, string][] = [['plant', 'Pflanzen gesät'], ['water', 'Felder gegossen'], ['harvest', 'Pflanzen geerntet'], ['sell', 'Waren verkauft'], ['earned', 'Münzen verdient'], ['till', 'Felder angelegt'], ['place', 'Dekorationen aufgestellt'], ['photo', 'Fotos gemacht'], ['meet', 'Leute kennengelernt'], ['gift', 'Geschenke gemacht'], ['favor', 'Aufträge erledigt'], ['help', 'Bei Freunden gegossen'], ['animal', 'Tiere aufgenommen'], ['collect', 'Bei Tieren eingesammelt'], ['craft', 'Waren hergestellt'], ['trade', 'Handel abgeschlossen'], ['gather', 'Gesammelt und abgebaut'], ['fish', 'Fische gefangen'], ['fest', 'Festaufgaben geschafft'], ['play', 'Dinge ausprobiert'], ['furnish', 'Möbel aufgestellt']];
+const STATS: [StatKey, string][] = [['plant', 'Pflanzen gesät'], ['water', 'Felder gegossen'], ['harvest', 'Pflanzen geerntet'], ['sell', 'Waren verkauft'], ['earned', 'Münzen verdient'], ['till', 'Felder angelegt'], ['place', 'Dekorationen aufgestellt'], ['photo', 'Fotos gemacht'], ['meet', 'Leute kennengelernt'], ['gift', 'Geschenke gemacht'], ['help', 'Bei Freunden gegossen'], ['animal', 'Tiere aufgenommen'], ['collect', 'Bei Tieren eingesammelt'], ['craft', 'Waren hergestellt'], ['trade', 'Handel abgeschlossen'], ['gather', 'Gesammelt und abgebaut'], ['fish', 'Fische gefangen'], ['play', 'Dinge ausprobiert'], ['furnish', 'Möbel aufgestellt']];
 function Profile() {
   const p = useStore((s) => s.state!.player), photos = useStore((s) => s.photos), start = useRef(Date.now()), t = useNow(10_000);
   useEffect(() => { if (!get().photos) void loadPhotos(); }, []);

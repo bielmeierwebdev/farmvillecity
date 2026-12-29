@@ -1,3 +1,4 @@
+import { FOLK_CHAT } from './folk';
 import { isItem, type ItemId } from './goods';
 import type { NpcId } from './npcs';
 import type { FarmState, Player } from './state';
@@ -49,7 +50,7 @@ export const CHAPTERS: Chapter[] = [{
   ],
   chat: {
     martha: l('laugh', 'Sonntags schenke ich im Glashaus aus. Gestern war der Kuchen in vier Minuten weg. Vier!'), ben: l('smile', 'Im Glashaus ist es still. Und warm. Guter Ort.'), clara: l('laugh', 'Weißt du, was auf meiner Liste ganz oben steht? Nichts. Zum ersten Mal. Ich sitze einfach im Glashaus.'),
-    oskar: l('laugh', 'Hast du die krummen Scheiben gesehen? Wenn die Sonne durchscheint, tanzt das Licht. Das war natürlich Absicht.'), finn: l('smile', 'Ich lege die Post jetzt im Glashaus ab. Da sind sowieso alle!'), emma: l('laugh', 'Knopf hat zugenommen! Er passt nicht mehr in meine Tasche.'),
+    oskar: l('laugh', 'Hast du die krummen Scheiben gesehen? Wenn die Sonne durchscheint, tanzt das Licht. Das war natürlich Absicht.'), finn: l('smile', 'Ich lege die Post jetzt im Glashaus ab. Da sind sowieso alle!'), emma: l('laugh', 'Knopf hat zugenommen! Er passt nicht mehr in meine Tasche.'), ...FOLK_CHAT,
   },
 }];
 export interface StoryView { chapter: Chapter; step: StoryStep; index: number }

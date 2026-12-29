@@ -1,5 +1,5 @@
 import { CROPS, STAGES } from './crops';
-import type { Plot } from './state';
+import type { Life, Plot } from './state';
 import { DAY_MS, dayIndexOf, dayStart, morningOf, nextMorning, seasonOf, WAKE, weatherOf } from './time';
 
 /** Pflanzen wachsen über Nacht: Wer am Tag gegossen hat, findet sie am Morgen einen Tag weiter. `progress` zählt diese Nächte. */
@@ -19,6 +19,8 @@ export function isDead(p: Plot, now: number): boolean {
   for (let d = farmDay(p.at), end = farmDay(now); d <= end; d++) if (!seasons.includes(seasonOf(d))) return true;
   return false;
 }
+/** Am selben Farmtag gesät: Dann lässt sich die Saat noch zurückholen. */
+export const sownToday = (life: Pick<Life, 'sown'>, x: number, y: number, now: number) => life.sown.day === farmDay(now) && life.sown.at.includes(`${x},${y}`);
 export function progressAt(p: Plot, now: number): number {
   if (!p.crop) return 0;
   const goal = growDays(p); let n = p.progress;

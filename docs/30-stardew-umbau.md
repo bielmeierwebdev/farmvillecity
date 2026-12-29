@@ -12,5 +12,5 @@ Richtung Stardew Valley und Harvest Moon, mit eigenen Figuren, Texten und Grafik
 - **Neue Leute** (`folk.ts`): Quirin (Erfinder, Steinbruch), Hedda (Zimmerin, Flüsterwald), Thilda (Wirtin, Dorf), Jonte (Musiker, Muschelbucht), Ayla (Gärtnerin, Obstplantage). Jede Person hat Tagesablauf, vier Herzszenen und eigene Texte, auch als Paar.
 - **Herzszenen** starten von selbst, wenn man in die Nähe kommt (`FarmScene.lure`). Bedingungen sind Herzen, Ort, Uhrzeit, Jahreszeit und Wetter.
 - **Gespräche**: Sätze zur Jahreszeit und zum Tag vor einem Fest in `seasonlines.ts`.
-- **100 Elfen** statt acht Wichteln (`gnomes.ts`, `elves.ts`): 30 sind versteckt, 70 ziehen ein, sobald etwas geschafft ist. Das Elfenbuch im Handy zeigt zu jeder den Weg und den Stand. Die ersten acht helfen einmal am Tag. Zugaben bei 8, 25, 50, 75 und 100. Höchstens 16 laufen gleichzeitig herum.
+- **100 Elfen** statt acht Wichteln (`gnomes.ts`, `elves.ts`): 30 sind versteckt, 70 ziehen ein, sobald etwas geschafft ist. Das Elfenbuch im Handy zeigt zu jeder den Weg und den Stand. Die ersten acht helfen einmal am Tag. Zugaben bei 8, 25, 50, 75 und 100. Seit Dokument 32 läuft nur herum, wer an diesem Tag hilft.
 - Im Code heißen die Elfen weiter `gnome`, damit gespeicherte Funde gültig bleiben.

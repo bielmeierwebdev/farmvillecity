@@ -3,7 +3,7 @@ import { type FishId, PACE, type DayReport, type GameClock } from '@fl/shared';
 import type { Scene, Brush, GnomeId, SpiritId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, Paintwork, PhotoMeta, Social, Visit } from '@fl/shared';
 
 export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | 'axe' | 'pick' | /** Wände und Böden im Haus */ 'paint';
-export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | 'smithy' | 'cook' | 'tv' | 'serve' | 'exhibit' | 'trader' | 'cradle' | 'lift' | 'spirit' | 'pot' | 'chest' | 'tower' | null;
+export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | 'smithy' | 'cook' | 'tv' | 'serve' | 'exhibit' | 'trader' | 'cradle' | 'uproot' | 'elves' | 'lift' | 'spirit' | 'pot' | 'chest' | 'tower' | null;
 export type AppId = 'home' | 'map' | 'story' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'shop' | 'curios' | 'gnomes' | 'spirits';
 /** Was im Dekorationsmodus gerade am Zeiger hängt. */
 export type Deco = { kind: ObjectKind; rot: number; moveId?: string; /** Anstrich für neue Teile */ look?: Paintwork | null } | null;
@@ -21,6 +21,7 @@ interface Store {
   /** Pinsel beim Gestalten: einzeln, Linie oder Fläche */ brush: Brush; /** Gewählte Breite je Werkzeug, sonst so breit wie möglich */ breadth: Partial<Record<Tool, number>>; /** Mit einem Rahmen auswählen */ framing: boolean; /** Ausgewählte Dinge und Beete */ picked: { ids: string[]; plots: string[] } | null; /** So viele Umbauten lassen sich zurücknehmen */ undo: number;
   /** Elfe im offenen Fenster, `fresh` direkt nach dem Finden */ gnome: { id: GnomeId; fresh: boolean } | null; /** Wesen im Gespräch */ spirit: SpiritId | null;
   /** Etwas aus dem Rucksack, das man in der Hand hält */ hand: string | null; /** Tier, vor dem man steht */ beast: string | null; /** Menü für Haustier oder Kind */ kin: 'buddy' | 'horse' | 'kid' | null;
+  /** Pflanze, die ausgehackt werden soll */ uproot: { x: number; y: number } | null;
   panel: Panel; /** Stall oder Betrieb, dessen Fenster offen ist */ building: string | null; shopTab: 'seeds' | 'sell'; marketTab: 'village' | 'buy' | 'sell' | 'deals';
   /** Angebote, Tausch und Geschenke */ deals: DealsView | null; /** Offenes Tauschfenster */ barter: { id: string; name: string; kind: 'trade' | 'gift' } | null; phone: AppId | null;
   toasts: Toast[];
@@ -46,7 +47,7 @@ const saved = (() => { try { const s = JSON.parse(localStorage.getItem('fl_setti
 export const useStore = create<Store>(() => ({
   phase: 'connecting', online: false, state: null, clock: { base: 0, at: 0, paused: true },
   tool: 'hand', seed: 'wheat', deco: null, selected: null, brush: 'one', breadth: {}, framing: false, picked: null, undo: 0,
-  hand: null, beast: null, kin: null, gnome: null, spirit: null, panel: null, building: null, shopTab: 'seeds', marketTab: 'village', deals: null, barter: null, phone: null, toasts: [], photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, dancing: false, fishing: null, fight: null, fest: null, talk: null, scene: null, intro: null, visit: null, social: null, chat: [], group: null, contacts: 'folk', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
+  hand: null, beast: null, kin: null, gnome: null, spirit: null, panel: null, uproot: null, building: null, shopTab: 'seeds', marketTab: 'village', deals: null, barter: null, phone: null, toasts: [], photos: null, hover: null, area: 'farm', panned: false, bed: false, sleep: null, dancing: false, fishing: null, fight: null, fest: null, talk: null, scene: null, intro: null, visit: null, social: null, chat: [], group: null, contacts: 'folk', chatTab: 'here', threads: {}, thread: null, card: null, recovery: null,
   settings: { volume: 0.5, music: 0.4, zoom: Math.min(innerWidth, innerHeight) < 600 ? 1 : 2, grid: false, chat: false, ...saved },
 }));
 export const get = useStore.getState;

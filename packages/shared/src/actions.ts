@@ -26,7 +26,7 @@ import { fieldLimit, HOUSE_PLAN, HOUSES, houseLevel, isHouse, LAND_PLAN, landOf 
 import { festAt, FEST_GOALS, giftMarks } from './fests';
 import { TIER_REWARD, titlesOf, trophies } from './trophies';
 import { CROP_IDS, CROPS, seedId } from './crops';
-import { growDays, isDead, isRipe, isWet, progressAt, wetTill } from './growth';
+import { farmDay, growDays, isDead, isRipe, isWet, progressAt, sownToday, wetTill } from './growth';
 import { energyOf, foodOf, maxEnergy } from './day';
 import { luckOf, buffOf, COMPOST_PRICE, cropGrade, dish, DISH_IDS, hoursMs, isDish, knowsDish, MIX_IDS, MIXES, rollGrade, showDish, showOn, TRUST_MAX, type DishId } from './cook';
 import { ANIMAL_IDS, ANIMALS, CARE_MS, checkPrice, FOOD_MS, WELL_MS, HAPPY, HOMES, isHome, moodOf, PET_NAMES, settle, type Animal } from './animals';
@@ -76,6 +76,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('water'), ...xy, size: z.number().int().min(1).max(5).optional() }),
   z.object({ type: z.literal('harvest'), ...xy, area: z.boolean().optional(), size: z.number().int().min(1).max(5).optional() }),
   z.object({ type: z.literal('clear'), ...xy }),
+  /** Pflanze aushacken. `sure`: Die Saat ist dann verloren */
+  z.object({ type: z.literal('uproot'), ...xy, sure: z.boolean().optional() }),
   /** Wildwuchs wegräumen */ z.object({ type: z.literal('cut'), id, size: z.number().int().min(1).max(5).optional() }),
   /** Bäume, Findlinge und Herumliegendes hacken, überall */ z.object({ type: z.literal('chop'), id: z.string().max(60), area: z.enum(['farm', ...PUBLIC_AREAS]) }),
   /** Bei Oskar oder an der Schmiede */ z.object({ type: z.literal('upgradeTool'), tool: z.enum(TOOL_IDS) }),
@@ -294,6 +296,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(have(seedId(a.crop)) > 0, `Du hast kein Saatgut für ${def.name}.`);
       add(seedId(a.crop), -1);
       patch.plots[key(a.x, a.y)] = { ...p, crop: a.crop, progress: 0, at: now };
+      const day = farmDay(now), old = player.life.sown; player.life = { ...player.life, sown: { day, at: [...(old.day === day ? old.at.filter((k) => k !== key(a.x, a.y)) : []), key(a.x, a.y)] } };
       countStat(player, 'plant', 1, now);
       break;
     }
@@ -329,6 +332,15 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       if (isDead(p, now)) { patch.plots[key(a.x, a.y)] = { ...p, crop: null, progress: 0, at: now }; break; }
       need(!p.crop, 'Hier wächst noch etwas.');
       patch.plots[key(a.x, a.y)] = null;
+      break;
+    }
+    case 'uproot': {
+      const k = key(a.x, a.y), p = s.plots[k]; need(p?.crop, 'Hier wächst nichts.');
+      const dead = isDead(p, now), back = !dead && sownToday(player.life, a.x, a.y, now); need(!isRipe(p, now), 'Das ist reif. Ernte es lieber.');
+      need(dead || back || a.sure, 'Das wächst hier schon länger. Die Saat wäre verloren.');
+      // Verklickt: alles wie vorher, auch die Zählung
+      if (back) { const seed = seedId(p.crop!); need(holds(seed), FULL); add(seed, 1); patch.gains.push({ item: seed, qty: 1 }); player.stats = { ...player.stats, plant: Math.max(0, (player.stats.plant ?? 0) - 1) }; } else tire(2);
+      patch.plots[k] = { ...p, crop: null, progress: 0, at: now }; player.life = { ...player.life, sown: { ...player.life.sown, at: player.life.sown.at.filter((e) => e !== k) } };
       break;
     }
     case 'cut': {
@@ -491,7 +503,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(adds.every((e) => lookFits(e.kind, e.look)) && a.paint.every((e) => !a.stow.includes(e.id) && lookFits(s.objects[e.id].kind, e.look)), 'Diese Farbe passt hier nicht.');
       for (const e of a.paint) patch.objects[e.id] = { ...(patch.objects[e.id] ?? s.objects[e.id]), look: e.look && Object.keys(e.look).length ? e.look : null };
       for (const k of from) patch.plots[k] = null; for (const p of a.plots) patch.plots[key(p.tx, p.ty)] = { ...s.plots[key(p.x, p.y)], x: p.tx, y: p.ty };
-      if (a.plots.length) { const fert = { ...player.life.fert }; for (const k of from) delete fert[k]; for (const p of a.plots) { const n = player.life.fert[key(p.x, p.y)]; if (n) fert[key(p.tx, p.ty)] = n; } player.life = { ...player.life, fert }; }
+      if (a.plots.length) { const fert = { ...player.life.fert }; for (const k of from) delete fert[k]; for (const p of a.plots) { const n = player.life.fert[key(p.x, p.y)]; if (n) fert[key(p.tx, p.ty)] = n; } const moved = new Map(a.plots.map((p) => [key(p.x, p.y), key(p.tx, p.ty)])), { sown } = player.life; player.life = { ...player.life, fert, sown: { ...sown, at: sown.at.map((k) => moved.get(k) ?? k) } }; }
       break;
     }
     case 'dawn': { const p = sprout(s, now, newId); need(p, 'Heute ist schon alles gewachsen.'); player.life = p.player!.life; Object.assign(patch.objects, p.objects);

@@ -10,7 +10,7 @@ import { Btn, Icon, Window } from './bits';
 import { PlayerCard } from './Friends';
 import { FestStall } from './Goals';
 import { Glasshouse } from './Story';
-import { ElfWatch, GnomeWindow } from './Gnomes';
+import { ElfHouse, ElfWatch, GnomeWindow } from './Gnomes';
 import { SpiritTalk } from './Spirits';
 import { RoomsWindow } from './House';
 import { Hud } from './Hud';
@@ -27,6 +27,7 @@ import { Counter } from './Counter';
 import { Trader } from './Trader';
 import { Exhibit } from './Museum';
 import { Cradle } from './Family';
+import { Uproot } from './Uproot';
 import { Kitchen, Television } from './Kitchen';
 import { Settings, Shop } from './Windows';
 import { Bag, Chest } from './Bag';
@@ -95,6 +96,8 @@ function Play() {
       {panel === 'tower' && <Tower onClose={close} />}
       {panel === 'serve' && <Counter onClose={close} />}
       {panel === 'cradle' && <Cradle onClose={close} />}
+      {panel === 'elves' && <ElfHouse onClose={close} />}
+      {panel === 'uproot' && <Uproot onClose={close} />}
       {panel === 'exhibit' && <Exhibit onClose={close} />}
       {panel === 'trader' && <Trader onClose={close} />}
       {panel === 'cook' && <Kitchen onClose={close} />}

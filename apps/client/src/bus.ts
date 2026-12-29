@@ -20,6 +20,7 @@ export interface Events {
   /** Zum eigenen Paket laufen und auspacken */ parcel: void;
   npcMood: { npc: NpcId; face: Face; ms: number };
   /** Eigene Position sofort melden */ flush: void;
+  /** Pflanze nach der Rückfrage aushacken */ uproot: { x: number; y: number };
   /** Verbindung steht wieder: Gebiet neu betreten */ rejoin: void;
   join: Peer; leave: string; moves: [id: string, x: number, y: number, dir: number, anim: AnimName][];
   look: { id: string; avatar: Avatar }; peerMood: { id: string; face: Face; ms: number };

@@ -19,6 +19,8 @@ export const NEWS = {
   mate_water: { icon: 'can', text: '{mate} war vor dir wach und hat schon Felder gegossen.' },
   mate_feed: { icon: 'feed', text: '{mate} hat heute früh alle Tiere gefüttert.' },
   mate_food: { icon: 'bread', text: '{mate} hat Frühstück gemacht. Damit hältst du heute viel länger durch!' },
+  trough: { icon: 'feed', text: 'Die Futterkrippe war schon voll. Deine Tiere sind satt.' },
+  trough_low: { icon: 'feed', text: 'In der Futterkrippe war zu wenig Futter. Einige Tiere sind noch hungrig.' },
   kid: { icon: 'cradle', text: 'Clara hat geschrieben: Es geht um ein Kind, das ein Zuhause sucht. Schau in deine Post!' },
 } as const;
 export const newsText = (k: NewsKind, mate: string | null) => NEWS[k].text.replaceAll('{mate}', mate ?? 'Jemand');

@@ -10,31 +10,45 @@ const ring = (x: number, y: number, z: number, R: number, r: number) => shift(ro
 const sign = (m: Model, x: number, y: number, z: number, hw = 0.3) => { m.add(DARK, grain, box(x, y, z, hw + 0.05, 0.04, 0.22, 0.03)); m.add(WHITE, undefined, box(x, y + 0.035, z, hw, 0.03, 0.17, 0.02)); };
 const tuft = (m: Model, x: number, y: number, r: number, c: string) => { m.add(GREEN, leaves(1.4, 0.06), lumpy(ell(x, y, r * 0.7, r, r * 0.8, r * 0.8), 0.03, 8, x)); for (let k = 0; k < 4; k++) m.add(c, undefined, sph(x + Math.cos(k * 1.9) * r * 0.7, y + Math.abs(Math.sin(k * 1.9)) * r * 0.75, r * (0.8 + (k % 2) * 0.5), 0.04)); };
 
-/** Hühnerstall auf Stelzen mit Leiter und Legenest, 3 x 2. */
-export function coop(): Model {
-  const m = new Model(), f = 0.5, YEL = '#f2c879';
+/** Dachreiter, dazu bei Stufe 2 eine goldene Wetterfahne. */
+function turret(m: Model, x: number, y: number, z: number, level: number, wall: string, roof: string, k = 1) {
+  if (!level) return;
+  m.add(WHITE, undefined, box(x, y, z + 0.02, 0.27 * k, 0.27 * k, 0.05)); m.add(wall, planks(0.1), box(x, y, z + 0.17 * k, 0.21 * k, 0.21 * k, 0.2 * k));
+  m.add('#4c2c2a', undefined, box(x, y + 0.2 * k, z + 0.2 * k, 0.1 * k, 0.03, 0.11 * k), box(x + 0.2 * k, y, z + 0.2 * k, 0.03, 0.1 * k, 0.11 * k)); m.add(roof, shingles('x', 0.1, 0.16), cyl(x, y, z + 0.36 * k, z + 0.72 * k, 0.36 * k, 0.03));
+  if (level < 2) { m.add(GOLD, undefined, sph(x, y, z + 0.75 * k, 0.055)); return; }
+  const t = z + 0.72 * k; m.add(IRON, undefined, cap([x, y, t], [x, y, t + 0.36], 0.022), cap([x - 0.17, y, t + 0.14], [x + 0.17, y, t + 0.14], 0.018));
+  m.add(GOLD, undefined, ell(x, y, t + 0.42, 0.13, 0.035, 0.09), ell(x + 0.12, y, t + 0.53, 0.055, 0.035, 0.06), ell(x - 0.14, y, t + 0.5, 0.07, 0.03, 0.1)); m.add('#d9483f', undefined, sph(x + 0.13, y, t + 0.6, 0.03));
+}
+/** Futterkrippe voller Heu */
+function trough(m: Model, x: number, y: number, hw: number) {
+  for (const d of [-hw + 0.1, hw - 0.1]) m.add(DARK, grain, box(x + d, y, 0.09, 0.04, 0.13, 0.09)); m.add(WOOD, planks(0.12), cut(box(x, y, 0.26, hw, 0.17, 0.12), box(x, y, 0.34, hw - 0.06, 0.11, 0.1)));
+  m.add(STRAW, speckle(1.9, 0.05), lumpy(ell(x, y, 0.35, hw - 0.07, 0.13, 0.1), 0.03, 9)); m.add('#e8893a', undefined, ell(x - hw * 0.4, y + 0.06, 0.45, 0.07, 0.04, 0.04)); m.add('#d9483f', undefined, sph(x + hw * 0.35, y + 0.05, 0.45, 0.05));
+}
+/** Hühnerstall auf Stelzen mit Leiter und Legenest, 3 x 2. Jede Ausbaustufe hat ein neues Dach. */
+export function coop(level = 0): Model {
+  const m = new Model(), f = 0.5, YEL = '#f2c879', ROOF = ['#d4694a', '#5f8f5c', '#5a7fa8'][level];
   m.add(STRAW, speckle(1.8, 0.05), lumpy(ell(0.15, 0.55, 0.0, 1.15, 0.36, 0.05), 0.02, 9));
   for (const x of [-1.05, 0.6]) for (const y of [-0.55, 0.4]) m.add(DARK, grain, box(x, y, 0.22, 0.06, 0.06, 0.24));
   m.add(WOOD, planks(0.2), box(-0.22, -0.08, 0.46, 0.98, 0.64, 0.05)); m.add(YEL, planks(0.17), box(-0.22, -0.08, 0.86, 0.9, 0.56, 0.38));
   for (const x of [-1.1, 0.66]) m.add(WHITE, undefined, box(x, 0.47, 0.86, 0.05, 0.04, 0.38)); m.add(WHITE, undefined, box(0.68, -0.62, 0.86, 0.04, 0.05, 0.38));
   m.add(YEL, planks(0.17), cut(box(-0.22, -0.08, 1.3, 0.88, 0.54, 0.42), rot(box(-0.22, 0.75, 1.5, 2, 0.5, 1), 'x', 0.62, [-0.22, 0.47, 1.22]), rot(box(-0.22, -0.91, 1.5, 2, 0.5, 1), 'x', -0.62, [-0.22, -0.63, 1.22])));
-  gable(m, 'x', -0.08, -0.22, 1.12, 0.78, 1.08, 0.62, 0.09, '#d4694a', WHITE, 0.14);
+  gable(m, 'x', -0.08, -0.22, 1.12, 0.78, 1.08, 0.62, 0.09, ROOF, WHITE, 0.14); turret(m, -0.3, -0.08, 1.72, level, YEL, ROOF, 0.9); if (level > 1) trough(m, 0.2, 0.78, 0.38);
   // Schlupfloch mit Leiter
   m.add(WHITE, undefined, box(-0.62, f - 0.01, 0.8, 0.23, 0.04, 0.28, 0.02)); m.add('#4c2c2a', undefined, box(-0.62, f + 0.02, 0.77, 0.17, 0.035, 0.22, 0.02));
   m.add(WOOD, grain, cap([-0.62, f + 0.02, 0.5], [-0.62, f + 0.44, 0.04], 0.03), rot(box(-0.62, f + 0.24, 0.27, 0.15, 0.31, 0.02), 'x', -0.83, [-0.62, f + 0.24, 0.27])); for (let i = 0; i < 4; i++) m.add(DARK, undefined, box(-0.62, f + 0.08 + i * 0.1, 0.47 - i * 0.11, 0.15, 0.018, 0.018));
   window_(m, 'f', 0.12, f, 0.92, 0.2, 0.16, undefined, true);
   // Legenest mit Eiern
-  m.add('#c98f5c', planks(0.12), box(0.98, -0.15, 0.62, 0.26, 0.36, 0.18)); m.add('#d4694a', shingles('y', 0.12, 0.2), rot(box(0.98, -0.15, 0.86, 0.34, 0.42, 0.03), 'y', 0.28, [0.98, -0.15, 0.86]));
+  m.add('#c98f5c', planks(0.12), box(0.98, -0.15, 0.62, 0.26, 0.36, 0.18)); m.add(ROOF, shingles('y', 0.12, 0.2), rot(box(0.98, -0.15, 0.86, 0.34, 0.42, 0.03), 'y', 0.28, [0.98, -0.15, 0.86]));
   m.add('#c99a62', boards(0.07), cut(cyl(0.92, 0.55, 0, 0.2, 0.2, 0.25), cyl(0.92, 0.55, 0.12, 1, 0.21))); m.add(STRAW, speckle(1.8, 0.04), cyl(0.92, 0.55, 0.1, 0.16, 0.2)); for (const [x, y] of [[0.86, 0.52], [0.98, 0.58], [0.93, 0.48]]) m.add('#fff3e0', undefined, ell(x, y, 0.21, 0.055, 0.055, 0.07));
   m.lights.push([0.12, f, 0.92, 40]); return m;
 }
-/** Weidestall mit offener Front, Heu und Tränke, 4 x 3. */
-export function shed(): Model {
-  const m = new Model(), TEAL = '#6f9fa8', f = 0.85;
+/** Weidestall mit offener Front, Heu und Tränke, 4 x 3. Jede Ausbaustufe hat ein neues Dach. */
+export function shed(level = 0): Model {
+  const m = new Model(), TEAL = '#6f9fa8', f = 0.85, ROOF = ['#b9483c', '#8a6248', '#6d7488'][level];
   m.add(STONE, stones(0.24), box(0, -0.2, 0.06, 1.86, 1.12, 0.08, 0.02)); m.add(FLOOR, planks(0.22), box(0, -0.2, 0.13, 1.76, 1.03, 0.03));
   m.add(TEAL, planks(0.2), box(0, -1.18, 0.86, 1.74, 0.05, 0.74), box(-1.72, -0.2, 0.86, 0.05, 1.0, 0.74), box(1.72, -0.2, 0.86, 0.05, 1.0, 0.74), box(1.08, f - 0.05, 0.86, 0.64, 0.05, 0.74)); m.add('#4d3a40', undefined, box(-0.62, -0.95, 0.86, 1.05, 0.18, 0.7));
   for (const x of [-1.72, -0.62, 0.45, 1.72]) m.add(WHITE, undefined, box(x, f, 0.86, 0.06, 0.06, 0.76)); m.add(WHITE, undefined, box(0, f, 1.56, 1.78, 0.06, 0.06), box(1.78, -0.2, 1.56, 0.04, 1.05, 0.06), box(1.78, -1.16, 0.86, 0.04, 0.06, 0.74));
-  gable(m, 'x', -0.2, 0, 2.0, 1.36, 1.5, 0.92, 0.11, '#b9483c', WHITE, 0.17); m.add(TEAL, planks(0.2), cut(box(1.6, -0.2, 1.9, 0.12, 1.0, 0.4), rot(box(1.6, 1.05, 2.1, 1, 0.6, 1.2), 'x', 0.61, [1.6, 0.8, 1.56]), rot(box(1.6, -1.45, 2.1, 1, 0.6, 1.2), 'x', -0.61, [1.6, -1.2, 1.56])));
+  gable(m, 'x', -0.2, 0, 2.0, 1.36, 1.5, 0.92, 0.11, ROOF, WHITE, 0.17); turret(m, -0.1, -0.2, 2.46, level, TEAL, ROOF, 1.25); if (level > 1) trough(m, -0.62, 1.2, 0.62); m.add(TEAL, planks(0.2), cut(box(1.6, -0.2, 1.9, 0.12, 1.0, 0.4), rot(box(1.6, 1.05, 2.1, 1, 0.6, 1.2), 'x', 0.61, [1.6, 0.8, 1.56]), rot(box(1.6, -1.45, 2.1, 1, 0.6, 1.2), 'x', -0.61, [1.6, -1.2, 1.56])));
   // Stroh, Heuraufe und Gatter
   m.add(STRAW, speckle(1.9, 0.05), lumpy(ell(-0.6, 0.0, 0.16, 1.0, 0.75, 0.13), 0.04, 8), lumpy(ell(-1.2, -0.55, 0.42, 0.42, 0.3, 0.36), 0.05, 8));
   for (const x of [-1.15, -0.08]) { m.add(WOOD, grain, box(x, f + 0.02, 0.32, 0.42, 0.03, 0.04), box(x, f + 0.02, 0.62, 0.42, 0.03, 0.04), cap([x - 0.36, f + 0.03, 0.2], [x + 0.36, f + 0.03, 0.72], 0.03)); for (const d of [-0.4, 0.4]) m.add(WOOD, grain, box(x + d, f + 0.02, 0.46, 0.035, 0.035, 0.3)); }

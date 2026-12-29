@@ -7,6 +7,7 @@ import type { Paintwork } from './paint';
 import type { Pt } from './path';
 import { isFixed, isWild } from './wild';
 import { chestEmpty } from './bag';
+import { stallLevel } from './animals';
 
 /** Umbau der Farm in einem Rutsch. Gilt ganz oder gar nicht. */
 export interface Design { /** Neu aufstellen, zuerst aus dem Lager, sonst gekauft */ add: { kind: ObjectKind; x: number; y: number; rot: number; look?: Paintwork | null }[]; move: { id: string; x: number; y: number; rot: number }[]; /** Einlagern */ stow: string[]; /** Beete samt Pflanzen versetzen */ plots: { x: number; y: number; tx: number; ty: number }[]; /** Neu streichen, kostet nichts. `null` heißt Farbe ab Werk */ paint: { id: string; look: Paintwork | null }[] }
@@ -28,8 +29,8 @@ export function designFits(s: Ground, d: Design): boolean {
   // Unter Brücken und Seerosen muss das Wasser bleiben
   return ![...gone].some((id) => s.objects[id]?.kind === 'water') || Object.values(objects).every((o) => objectDef(o.kind).category !== 'wet' || occ.ground.get(key(o.x, o.y))?.kind === 'water');
 }
-/** Kann man das einlagern? Gebäude, Grenzsteine, bewohnte Ställe und laufende Betriebe bleiben stehen. */
-export const canStow = (s: FarmState, o: FarmObject) => (objectDef(o.kind).category !== 'building' || isLoose(o.kind)) && !isFixed(o.kind) && !(o.id in s.player.life.trees) && !(o.id in s.player.life.sites) && chestEmpty(s, o.id) && !Object.values(s.animals).some((a) => a.home === o.id) && !Object.values(s.jobs).some((j) => j.at === o.id);
+/** Kann man das einlagern? Gebäude, Grenzsteine, bewohnte oder ausgebaute Ställe und laufende Betriebe bleiben stehen. */
+export const canStow = (s: FarmState, o: FarmObject) => (objectDef(o.kind).category !== 'building' || isLoose(o.kind)) && !isFixed(o.kind) && !stallLevel(o) && !(o.id in s.player.life.trees) && !(o.id in s.player.life.sites) && chestEmpty(s, o.id) && !Object.values(s.animals).some((a) => a.home === o.id) && !Object.values(s.jobs).some((j) => j.at === o.id);
 
 /** Kacheln zwischen zwei Punkten, ohne Lücken über Eck, damit Zäune geschlossen bleiben. */
 export function lineCells(a: Pt, b: Pt): Pt[] {

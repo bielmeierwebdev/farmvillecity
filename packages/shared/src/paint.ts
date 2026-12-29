@@ -17,7 +17,7 @@ const HOME = [c('roof', 'Dach', 'roof', '#d4694a'), c('wall', 'Wände', 'wall', 
 const COATS: Partial<Record<ObjectKind, Coat[]>> = {
   house: HOME, house2: HOME, house3: [c('roof', 'Dach', 'roof', '#5a7fa8'), HOME[1], HOME[2], c('shutter', 'Fensterläden', 'accent', '#4f7f9c')],
   barn: [c('roof', 'Dach', 'roof', '#7a6a78'), c('wall', 'Wände', 'wall', '#b9483c', '#a63f35')], stall: [c('awning', 'Markise', 'accent', '#dd5f52')],
-  coop: [c('roof', 'Dach', 'roof', '#d4694a'), c('wall', 'Wände', 'wall', '#f2c879')], shed: [c('roof', 'Dach', 'roof', '#b9483c'), c('wall', 'Wände', 'wall', '#6f9fa8')],
+  coop: [c('roof', 'Dach', 'roof', '#d4694a', '#5f8f5c', '#5a7fa8'), c('wall', 'Wände', 'wall', '#f2c879')], shed: [c('roof', 'Dach', 'roof', '#b9483c', '#8a6248', '#6d7488'), c('wall', 'Wände', 'wall', '#6f9fa8')],
   fence: [c('wood', 'Holz', 'wood', '#d8b083', '#c49566')], gate: [c('wood', 'Holz', 'wood', '#d8b083', '#c99a68')], bench: [c('wood', 'Holz', 'wood', '#a87850')],
   swing: [c('wood', 'Holz', 'wood', '#c08a56'), c('cloth', 'Dach', 'accent', '#ef8a4e')], picnic: [c('wood', 'Holz', 'wood', '#c08a56'), c('cloth', 'Tischdecke', 'accent', '#d9544a')], flower_cart: [c('wood', 'Holz', 'wood', '#c08a56')],
 };

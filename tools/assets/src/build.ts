@@ -167,6 +167,7 @@ function extraSheet(): Part {
   };
   for (const [k, f] of Object.entries(X.SHOPFIT)) for (let r = 0; r < (objectDef(k as ObjectKind).rots ?? 1); r++) add(`${k}.${r}`, f(), r);
   for (const [k, f] of Object.entries(X.OUTSIDE)) add(k, f());
+  for (const l of [1, 2]) { add(`coop.${l}`, Y.coop(l)); add(`shed.${l}`, Y.shed(l)); }
   const turn = (name: string, m: Model) => { m.noShadow = true; for (let d = 0; d < 8; d++) sprites[`${name}.${d}`] = paint(m, render(m, { ...CREATURE, rot: heading(d) }), 0.14); };
   for (const [k, f] of Object.entries(X.CRITTERS)) for (let i = 0; i < 4; i++) turn(`${k}.${i}`, f(i));
   for (const [k, f] of Object.entries(X.PETS)) for (const i of X.PET_FRAMES) turn(`${k}.${i}`, f(i));

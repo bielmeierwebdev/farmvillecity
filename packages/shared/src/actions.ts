@@ -29,7 +29,7 @@ import { CROP_IDS, CROPS, seedId } from './crops';
 import { farmDay, growDays, isDead, isRipe, isWet, progressAt, sownToday, wetTill } from './growth';
 import { energyOf, foodOf, maxEnergy } from './day';
 import { luckOf, buffOf, COMPOST_PRICE, cropGrade, dish, DISH_IDS, hoursMs, isDish, knowsDish, MIX_IDS, MIXES, rollGrade, showDish, showOn, TRUST_MAX, type DishId } from './cook';
-import { ANIMAL_IDS, ANIMALS, CARE_MS, checkPrice, FOOD_MS, WELL_MS, HAPPY, HOMES, isHome, moodOf, PET_NAMES, settle, type Animal } from './animals';
+import { ANIMAL_IDS, ANIMALS, CARE_MS, checkPrice, FOOD_MS, WELL_MS, HAPPY, isHome, STALL_MAX, stallLevel, stallNext, stallRoom, stallSpent, moodOf, PET_NAMES, settle, type Animal } from './animals';
 import { FEED_PRICE, isItem, itemDef, stored, fillsBag, type ItemId, baseOf, graded, gradeOf, isWare, itemName } from './goods';
 import { isWork, jobsAt, QUEUE, recipe, RECIPE_IDS } from './works';
 import { mild, tidy } from './social';
@@ -110,6 +110,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
   /** Ablegen oder absetzen */ z.object({ type: z.literal('letgo'), x: z.number().int().min(0).max(200).optional(), y: z.number().int().min(0).max(200).optional() }),
   /** Tier streicheln oder auf den Arm nehmen */ z.object({ type: z.literal('pet'), home: id, animal: id }), z.object({ type: z.literal('carry'), home: id, animal: id }),
   // `home` und `at` sind Gebäude auf der eigenen Farm. Ohne `animal` gilt es für alle Tiere darin.
+  /** Stall ausbauen */ z.object({ type: z.literal('extend'), home: id }),
   z.object({ type: z.literal('buyAnimal'), home: id, kind: z.enum(ANIMAL_IDS) }),
   z.object({ type: z.literal('feed'), home: id, animal: id.optional() }),
   z.object({ type: z.literal('brush'), home: id, animal: id.optional() }),
@@ -499,7 +500,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
         n.set(e.kind, c + 1); const nid = newId(); if (news) site(nid); news = false; patch.objects[nid] = { id: nid, ...e };
       }
       for (const e of a.stow) { const o = s.objects[e]; need(canStow(s, o), `${objectDef(o.kind).name} lässt sich gerade nicht einlagern.`); patch.objects[e] = null; add(boxKey(o.kind), 1); }
-      for (const e of moves) patch.objects[e.id] = { ...s.objects[e.id], ...e, ...(s.objects[e.id].kind === 'observatory' ? { rot: player.life.tower.done } : {}) };
+      for (const e of moves) patch.objects[e.id] = { ...s.objects[e.id], ...e, ...(s.objects[e.id].kind === 'observatory' ? { rot: player.life.tower.done } : isHome(s.objects[e.id].kind) ? { rot: s.objects[e.id].rot } : {}) };
       need(adds.every((e) => lookFits(e.kind, e.look)) && a.paint.every((e) => !a.stow.includes(e.id) && lookFits(s.objects[e.id].kind, e.look)), 'Diese Farbe passt hier nicht.');
       for (const e of a.paint) patch.objects[e.id] = { ...(patch.objects[e.id] ?? s.objects[e.id]), look: e.look && Object.keys(e.look).length ? e.look : null };
       for (const k of from) patch.plots[k] = null; for (const p of a.plots) patch.plots[key(p.tx, p.ty)] = { ...s.plots[key(p.x, p.y)], x: p.tx, y: p.ty };
@@ -523,6 +524,10 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
         const e = choreOf({ plots, animals: s.animals }, now, today); Object.assign(patch.plots, e.plots); Object.assign(patch.animals, e.animals); n.news.push(e.what); if (e.what === 'mate_food') player.life = { ...player.life, buff: { kind: 'strong', until: now + DAY_MS / 2 } };
         if (kidReady(player, today) && !kidReady(player, today - 1)) n.news.push('kid');
       }
+      // Futterkrippe: versorgt am Morgen alle im fertig ausgebauten Stall, solange Futter da ist
+      let fed = 0, empty = false;
+      for (const e of Object.values(s.animals)) { const o = s.objects[e.home], q = patch.animals[e.id] ?? e, cost = ANIMALS[e.kind].feed; if (!o || stallLevel(o) < STALL_MAX || !moodOf(q, now).hungry) continue; if (have('feed') < cost) { empty = true; continue; } add('feed', -cost); fed++; patch.animals[e.id] = { ...settle(q, now), food: FOOD_MS }; }
+      if (fed) countStat(player, 'feed', fed, now); if (empty) n.news.push('trough_low'); else if (fed) n.news.push('trough');
       player.life = { ...player.life, news: { day: today, what: n.news } };
       const fert = Object.fromEntries(Object.entries(player.life.fert).filter(([k]) => s.plots[k] && patch.plots[k] !== null));
       player.life = { ...player.life, trees, sites, fert }; countStat(player, 'night', 1, now); break; }
@@ -578,7 +583,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(o, 'Das steht hier nicht mehr.');
       need(o.kind !== 'marker', 'Der Grenzstein bleibt, wo er ist.'); need(!isWild(o.kind), WILD); need(!isGround(o.kind), LAND);
       need(canPlace(s, o.kind, a.x, a.y, a.rot, o.id), 'Hier ist kein Platz.');
-      patch.objects[o.id] = { ...o, x: a.x, y: a.y, rot: o.kind === 'observatory' ? player.life.tower.done : a.rot % (objectDef(o.kind).rots ?? 1) };
+      patch.objects[o.id] = { ...o, x: a.x, y: a.y, rot: o.kind === 'observatory' ? player.life.tower.done : isHome(o.kind) ? o.rot : a.rot % (objectDef(o.kind).rots ?? 1) };
       break;
     }
     case 'remove': {
@@ -588,7 +593,7 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       need(def.category !== 'building', 'Gebäude kannst du verschieben, aber nicht abreißen.');
       need(!Object.values(s.animals).some((e) => e.home === o.id), 'Hier wohnen noch Tiere.');
       need(!jobsAt(s.jobs, o.id).length, 'Hier wird noch gearbeitet. Hol zuerst alles ab.'); need(chestEmpty(s, o.id), 'Räum die Truhe zuerst leer.');
-      player.coins += Math.floor((def.price ?? 0) / 2);
+      player.coins += Math.floor(((def.price ?? 0) + stallSpent(o)) / 2);
       player.gems += Math.floor((def.gems ?? 0) / 2);
       patch.objects[o.id] = null;
       break;
@@ -734,12 +739,17 @@ function perform(s: FarmState, a: Action, now: number, newId: () => string): Pat
       player.life = { ...player.life, held: { animal: e.id } };
       break;
     }
+    case 'extend': {
+      const o = s.objects[a.home]; need(o && isHome(o.kind), 'Dieser Stall steht nicht mehr.'); built(o.id); const c = stallNext(o); need(c, 'Größer geht es nicht.');
+      need(player.coins >= c.coins, 'Dafür reichen deine Münzen nicht.'); pay('wood', c.wood); pay('stone', c.stone); player.coins -= c.coins; patch.objects[o.id] = { ...o, rot: stallLevel(o) + 1 };
+      break;
+    }
     case 'buyAnimal': {
       const o = s.objects[a.home], def = ANIMALS[a.kind], all = Object.values(s.animals);
       need(o && isHome(o.kind), 'Dieser Stall steht nicht mehr.'); built(o.id);
       need(o.kind === def.home, `${def.name} braucht einen anderen Stall.`);
       
-      need(all.filter((e) => e.home === o.id).length < HOMES[o.kind], 'Hier ist kein Platz mehr.');
+      need(all.filter((e) => e.home === o.id).length < stallRoom(o), stallNext(o) ? 'Hier ist kein Platz mehr. Bau den Stall aus, dann passen mehr Tiere hinein.' : 'Hier ist kein Platz mehr.');
       need(player.coins >= def.price, 'Dafür reichen deine Münzen nicht.');
       player.coins -= def.price;
       const nid = newId(), used = new Set(all.map((e) => e.name)), names = PET_NAMES.filter((n) => !used.has(n)), pool = names.length ? names : PET_NAMES;

@@ -16,10 +16,23 @@ export const ANIMALS: Record<AnimalKind, AnimalDef> = {
   cow: { name: 'Kuh', home: 'shed', price: 380, minutes: 44, product: 'milk', qty: 1, feed: 5, text: 'Die Ruhe in Person.' },
   pig: { name: 'Schwein', home: 'shed', price: 480, minutes: 88, product: 'truffle', qty: 1, feed: 5, text: 'Schnüffelt nach Trüffeln.' },
 };
-/** Ställe und wie viele Tiere hineinpassen. */
-export const HOMES = { coop: 4, shed: 5 } as const;
+/** Ställe: Plätze je Ausbaustufe und was der Ausbau dorthin kostet. Die Stufe steht in `rot`, weil sich Ställe nicht drehen lassen. */
+export interface StallCost { coins: number; wood: number; stone: number }
+export const HOMES: Record<'coop' | 'shed', { room: number[]; costs: StallCost[] }> = {
+  coop: { room: [4, 8, 12], costs: [{ coins: 600, wood: 40, stone: 20 }, { coins: 2000, wood: 80, stone: 40 }] },
+  shed: { room: [5, 8, 12], costs: [{ coins: 1200, wood: 60, stone: 30 }, { coins: 4000, wood: 120, stone: 60 }] },
+};
+export const STALL_MAX = 2;
 export type HomeKind = keyof typeof HOMES;
 export const isHome = (k: ObjectKind): k is HomeKind => k in HOMES;
+export const stallLevel = (o: Pick<FarmObject, 'kind' | 'rot'>) => (isHome(o.kind) ? Math.max(0, Math.min(STALL_MAX, o.rot)) : 0);
+export const stallRoom = (o: Pick<FarmObject, 'kind' | 'rot'>) => (isHome(o.kind) ? HOMES[o.kind].room[stallLevel(o)] : 0);
+/** Name des Bildes, je Stufe mit einem anderen Dach. */
+export const stallFrame = (o: Pick<FarmObject, 'kind' | 'rot'>) => (stallLevel(o) ? `${o.kind}.${stallLevel(o)}` : o.kind);
+/** Der nächste Ausbau, oder null, wenn alles fertig ist. */
+export const stallNext = (o: Pick<FarmObject, 'kind' | 'rot'>): StallCost | null => (isHome(o.kind) ? HOMES[o.kind].costs[stallLevel(o)] ?? null : null);
+/** So viele Münzen stecken im Ausbau. */
+export const stallSpent = (o: Pick<FarmObject, 'kind' | 'rot'>) => (isHome(o.kind) ? HOMES[o.kind].costs.slice(0, stallLevel(o)).reduce((n, c) => n + c.coins, 0) : 0);
 
 /** So lange reichen eine Mahlzeit und einmal Striegeln. */
 export const FOOD_MS = DAY_MS * 1.25, CARE_MS = DAY_MS * 1.5;

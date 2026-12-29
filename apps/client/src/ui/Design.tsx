@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HANDMADE, itemName, type ItemId, coatsOf, fenceRun, paintName, PAINTS, type FarmObject, type Paintwork, boxKey, canStow, isLoose, isWild, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
+import { stallSpent, stallLevel, stallFrame, HANDMADE, itemName, type ItemId, coatsOf, fenceRun, paintName, PAINTS, type FarmObject, type Paintwork, boxKey, canStow, isLoose, isWild, isGround, MAX_DESIGN, festAt, FESTS, footprint, isPath, NO_DESIGN, objectDef, OBJECT_KINDS, type Brush, type ObjectKind } from '@fl/shared';
 import { sfx } from '../game/sfx';
 import { design, forget, undo } from '../net/design';
 import { act } from '../net/session';
@@ -57,8 +57,8 @@ export function DecoBar() {
   }
   if (sel && dye === sel.id) return <Dye key={sel.id} o={sel} close={() => { setDye(null); set({ selected: null }); }} />;
   if (sel) {
-    const d = objectDef(sel.kind), r = refund(sel.kind), turns = d.rots ?? 1, fixed = d.category === 'building' && !isLoose(sel.kind), buyable = d.category !== 'building' && !d.max && (!d.made || stock(sel.kind) > 0);
-    return <div className="tray panel info design"><WorldSprite frame={frameFor(sel.kind)} size={48} kind={sel.kind} look={sel.look} /><b>{d.name}</b>{coatsOf(sel.kind).length > 0 && <Btn onClick={() => { sfx('click'); setDye(sel.id); }}><Icon n="paint" />Streichen</Btn>}<Btn onClick={() => set({ deco: { kind: sel.kind, rot: sel.rot, moveId: sel.id, look: sel.look } })}><Icon n="move" />Verschieben</Btn>
+    const d = objectDef(sel.kind), r0 = refund(sel.kind), r = { ...r0, n: r0.n + Math.floor(stallSpent(sel) / 2) }, turns = d.rots ?? 1, fixed = d.category === 'building' && !isLoose(sel.kind), buyable = d.category !== 'building' && !d.max && (!d.made || stock(sel.kind) > 0);
+    return <div className="tray panel info design"><WorldSprite frame={stallLevel(sel) ? stallFrame(sel) : frameFor(sel.kind)} size={48} kind={sel.kind} look={sel.look} /><b>{d.name}</b>{coatsOf(sel.kind).length > 0 && <Btn onClick={() => { sfx('click'); setDye(sel.id); }}><Icon n="paint" />Streichen</Btn>}<Btn onClick={() => set({ deco: { kind: sel.kind, rot: sel.rot, moveId: sel.id, look: sel.look } })}><Icon n="move" />Verschieben</Btn>
       {turns > 1 && <Btn onClick={() => void design({ move: [{ id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % turns }] })}><Icon n="turn" />Drehen</Btn>}{buyable && <Btn onClick={() => pick(sel.kind, sel.look)}>Mehr davon</Btn>}
       {!fixed && (canStow(st, sel) ? <><Btn onClick={async () => { if (await design({ stow: [sel.id] })) set({ selected: null }); }}><Icon n="chest" />Einlagern</Btn>{!d.marks && d.category !== 'building' && <Btn color="red" onClick={async () => { if (await act({ type: 'remove', id: sel.id })) { forget(sel.id); sfx('coin'); set({ selected: null }); } }}>Verkaufen: {r.n} <Icon n={r.icon} /></Btn>}</> : <small>Zum Einlagern muss es leer sein.</small>)}<Btn onClick={() => set({ selected: null })}>Zurück</Btn></div>;
   }

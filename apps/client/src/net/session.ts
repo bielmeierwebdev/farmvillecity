@@ -94,8 +94,8 @@ export function connect() {
   socket.on('disconnect', () => set({ online: false, sleep: null }));
   socket.on('world:clock', (c) => setClock(c));
   socket.on('day:new', ({ patch, report }) => {
-    apply(patch); set((s) => ({ sleep: { since: s.sleep?.since ?? Date.now(), report }, panel: null, phone: null, talk: null }));
-    if (report.faint) emit('travel', { to: 'house' });
+    const bed = get().bed; apply(patch); set((s) => ({ sleep: { since: s.sleep?.since ?? Date.now(), report }, panel: null, phone: null, talk: null }));
+    if (report.faint || !bed) emit('travel', { to: 'house' });
   });
   socket.on('session:replaced', () => { set({ phase: 'replaced' }); socket.disconnect(); });
   // ---------- Mitspieler ----------
@@ -145,7 +145,7 @@ export function connect() {
 }
 // ---------- Schlafen ----------
 /** Bis zum Morgen schlafen. */
-export async function fallAsleep() { emit('flush'); set({ sleep: { since: Date.now(), report: null } }); if (!(await done('world:sleep'))) set({ sleep: null }); }
+export async function fallAsleep() { emit('flush'); set({ panel: null, sleep: { since: Date.now(), report: null } }); if (!(await done('world:sleep'))) set({ sleep: null }); }
 /** Hält die Zeit auf der Farm an oder lässt sie weiterlaufen. */
 export function pauseTime(on: boolean) { if (get().clock.paused !== on) set({ clock: { base: now(), at: Date.now(), paused: on } }); if (socket?.connected) socket.emit('world:pause', on); }
 // ---------- Gebiete ----------

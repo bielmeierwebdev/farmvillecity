@@ -5,7 +5,7 @@ import { sfx } from '../game/sfx';
 import { atHome, inMyHouse, outdoors, set, setTool, toast, useStore, type Tool } from '../store';
 import { AvatarView, Btn, Icon, useNow } from './bits';
 import { AtSea, InMine } from './Boat';
-import { Bed } from './Sleep';
+import { Bed, ToBed } from './Sleep';
 import { FeastBar } from './Feast';
 import { GuideBar, useGuide } from './Guide';
 import { Chat } from './Chat';
@@ -24,7 +24,7 @@ import { MiniMap } from './MiniMap';
 
 export function Hud() {
   const farm = useStore(atHome), out = useStore(outdoors), house = useStore(inMyHouse), pit = useStore((s) => s.area === 'mine');
-  return <div className="hud"><PlayerCard /><Clock /><BuffBadge /><SideMenu /><Visiting /><AtSea /><InMine /><FeastBar /><GuideBar /><Fishing /><Fight /><InHand /><BeastMenu /><KinMenu /><Saddle /><Energy /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={pit ? OUTSIDE.filter((t) => t[0] === 'hand' || t[0] === 'pick') : OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
+  return <div className="hud"><PlayerCard /><Clock /><ToBed /><BuffBadge /><SideMenu /><Visiting /><AtSea /><InMine /><FeastBar /><GuideBar /><Fishing /><Fight /><InHand /><BeastMenu /><KinMenu /><Saddle /><Energy /><Bed /><Chat />{farm && <ToolArea list={TOOLS} />}{out && <ToolArea list={pit ? OUTSIDE.filter((t) => t[0] === 'hand' || t[0] === 'pick') : OUTSIDE} />}{house && <HouseArea />}<div className="corner"><ToMe /><Feelings /><div className="minimap panel"><MiniMap scale={1} /></div><PhoneButton /></div></div>;
 }
 /** Hinweis während eines Farmbesuchs, mit Rückweg. */
 function Visiting() {

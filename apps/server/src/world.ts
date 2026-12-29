@@ -1,4 +1,4 @@
-import { CART, ROAM, crittersOf, type Gait, gaitOf, type InnerArea, type PlaceId, PLACES, INNER, feastAt, feastFinds, parcelSpot, potOf, mineOcc, mineObjects, spiritDef, spiritSpot, type MineLife, indoors, mateOf, sceneDef, weddingScene, chopAt, gnomeDef, gnomeSpot, arrival, key, objectDef, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP, type Action, type Animal, type Bite, type Job, type Area, type Avatar, type Body, type ChatLine, type Entered, type FarmObject, type Move, type NpcId, type Occupancy, type Patch, type Peer, type Plot, type Whereabouts, type PublicArea, type SharedArea, type Home } from '@fl/shared';
+import { CART, ROAM, crittersOf, type Gait, gaitOf, type InnerArea, type PlaceId, PLACES, INNER, feastAt, feastFinds, parcelSpot, potOf, mineOcc, mineObjects, spiritDef, spiritSpot, type MineLife, indoors, mateOf, sceneDef, weddingScene, chopAt, gnomeDef, gnomeSpot, arrival, doorOf, footprint, homeMask, houseOcc, playOf, freeNear, isBlocked, mild, npcAt, occupancy, RuleError, step, GATHER, MAPS, OCCS, VILLAGE_CAP, type Action, type Animal, type Bite, type Job, type Area, type Avatar, type Body, type ChatLine, type Entered, type FarmObject, type Move, type NpcId, type Occupancy, type Patch, type Peer, type Plot, type Whereabouts, type PublicArea, type SharedArea, type Home } from '@fl/shared';
 
 export interface Farm { id: string; name: string; objects: Record<string, FarmObject>; plots: Record<string, Plot>; animals: Record<string, Animal>; jobs: Record<string, Job> }
 /** Innenraum eines Hauses mit Möbeln, Zimmern und Tapeten */ export interface House { id: string; name: string; objects: Record<string, FarmObject>; home: Home }
@@ -25,7 +25,6 @@ export class World {
 
   where(id: string): Whereabouts | null { const w = this.people.get(id); if (!w) return null; const { area, farm, house } = w.room; return area === 'farm' || area === 'house' ? ((farm ?? house)!.id === id ? 'home' : 'visit') : area; }
   /** Liegt diese Person in einem Bett? */
-  inBed(id: string): boolean { const w = this.people.get(id), o = w?.body.anim === 'sit' && w.room.occ.get(key(Math.floor(w.body.x), Math.floor(w.body.y))); return !!o && objectDef(o.kind).use === 'sleep'; }
   get(id: string): Who { const w = this.people.get(id); if (!w) throw new RuleError('Du bist nicht angemeldet.'); return w; }
   peer(w: Who): Peer { const { x, y, dir, anim } = w.body; return { id: w.id, name: w.name, avatar: w.avatar, x, y, dir, anim }; }
 

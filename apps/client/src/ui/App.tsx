@@ -20,7 +20,7 @@ import { Phone } from './Phone';
 import { FeastPot, ParcelNews } from './Feast';
 import { SceneView } from './Scene';
 import { Talk } from './Talk';
-import { Night } from './Sleep';
+import { Bedtime, Night } from './Sleep';
 import { Tower } from './Tower';
 import { Smithy } from './Smithy';
 import { Counter } from './Counter';
@@ -96,6 +96,7 @@ function Play() {
       {panel === 'tower' && <Tower onClose={close} />}
       {panel === 'serve' && <Counter onClose={close} />}
       {panel === 'cradle' && <Cradle onClose={close} />}
+      {panel === 'bedtime' && <Bedtime onClose={close} />}
       {panel === 'elves' && <ElfHouse onClose={close} />}
       {panel === 'uproot' && <Uproot onClose={close} />}
       {panel === 'exhibit' && <Exhibit onClose={close} />}

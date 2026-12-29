@@ -3,7 +3,7 @@ import { type FishId, PACE, type DayReport, type GameClock } from '@fl/shared';
 import type { Scene, Brush, GnomeId, SpiritId, GroupHome, Area, ChatLine, CropId, DealsView, FarmState, FestState, Message, NpcId, ObjectKind, Paintwork, PhotoMeta, Social, Visit } from '@fl/shared';
 
 export type Tool = 'hand' | 'hoe' | 'seeds' | 'can' | 'sickle' | 'basket' | 'deco' | 'axe' | 'pick' | /** Wände und Böden im Haus */ 'paint';
-export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | 'smithy' | 'cook' | 'tv' | 'serve' | 'exhibit' | 'trader' | 'cradle' | 'uproot' | 'elves' | 'lift' | 'spirit' | 'pot' | 'chest' | 'tower' | null;
+export type Panel = 'shop' | 'storage' | 'settings' | 'wardrobe' | 'stable' | 'work' | 'fest' | 'boat' | 'rooms' | 'story' | 'gnome' | 'smithy' | 'cook' | 'tv' | 'serve' | 'exhibit' | 'trader' | 'cradle' | 'uproot' | 'elves' | 'bedtime' | 'lift' | 'spirit' | 'pot' | 'chest' | 'tower' | null;
 export type AppId = 'home' | 'map' | 'story' | 'calendar' | 'profile' | 'camera' | 'album' | 'contacts' | 'messages' | 'market' | 'trophies' | 'fest' | 'estate' | 'shop' | 'curios' | 'gnomes' | 'spirits';
 /** Was im Dekorationsmodus gerade am Zeiger hängt. */
 export type Deco = { kind: ObjectKind; rot: number; moveId?: string; /** Anstrich für neue Teile */ look?: Paintwork | null } | null;

@@ -52,12 +52,16 @@ describe('Eigene Uhr', () => {
   });
 });
 describe('Schlafen', () => {
-  it('geht jederzeit, aber nur im Bett, und bringt nur einen selbst zum Morgen', async () => {
-    const a = await person('Dora'), b = await person('Emil'); expect(await ask(a.c, 'world:sleep')).toMatchObject({ ok: false, error: expect.stringContaining('Bett') });
+  it('geht jederzeit und bringt nur einen selbst zum Morgen', async () => {
+    const a = await person('Dora'), b = await person('Emil');
     await d.db.update(players).set({ life: { ...(await game.load(a.id)).player.life, bin: { egg: 3 }, energy: 10 } }).where(eq(players.id, a.id));
     await a.lie(); const next = morning(a.c), other = (await clockOf(b.c)).now; ok(await ask(a.c, 'world:sleep')); const { patch, report } = await next;
     expect(report).toMatchObject({ day: 1, faint: false, total: 48 }); expect(patch.player!.life).toMatchObject({ bin: {}, energy: 270 });
     expect(gameTime((await clockOf(a.c)).now)).toMatchObject({ day: 2, hour: 6 }); expect(Math.abs((await clockOf(b.c)).now - other)).toBeLessThan(DAY_MS / 24); expect(await game.clock(a.id)).toBe(morningOf(1));
+  });
+  it('geht auch ohne Bett, mitten am Tag und draußen', async () => {
+    const a = await person('Hanna'); ok(await ask(a.c, 'world:enter', { to: 'village' })); const next = morning(a.c); ok(await ask(a.c, 'world:sleep')); const { patch, report } = await next;
+    expect(report).toMatchObject({ day: 1, faint: false, lost: 0 }); expect(patch.player).toMatchObject({ coins: 150 }); expect(gameTime((await clockOf(a.c)).now)).toMatchObject({ day: 2, hour: 6 }); ok(await ask(a.c, 'world:enter', { to: 'house' }));
   });
   it('um zwei Uhr nachts fällt man um', async () => {
     const a = await person('Frida'), next = morning(a.c), left = dayStart(1) + (2 / 24) * DAY_MS - (await clockOf(a.c)).now; t += left / PACE + 500;

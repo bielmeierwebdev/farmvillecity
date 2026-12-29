@@ -215,7 +215,7 @@ export function startServer(game: Game, o: { port: number; clock?: () => number;
     s.on('world:mood', (m) => { const id = s.data.playerId, w = id && world.people.get(id); if (!w || !moods()) return; const r = MoodSchema.safeParse(m); if (r.success) s.to(w.room.key).emit('world:mood', { id, ...r.data }); });
 
     s.on('world:sleep', (ack) => answer(ack, async () => {
-      const id = me(); if (!world.inBed(id)) throw new RuleError('Leg dich dafür zuerst in ein Bett.');
+      const id = me(); // Schlafen geht jederzeit und überall, der Client bringt einen dabei nach Hause
       await night(id, false); return null;
     }));
     /** Offene Fenster und Gespräche halten die Zeit an, ein verdecktes Fenster auch. */

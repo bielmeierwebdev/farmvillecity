@@ -3,13 +3,27 @@ import { NPCS, mateOf, newsText, type NewsKind, NEWS, gameTime, itemName, SEASON
 import { fallAsleep } from '../net/session';
 import { sfx } from '../game/sfx';
 import { now, set, useStore } from '../store';
-import { Btn, Icon } from './bits';
+import { Btn, Icon, Window } from './bits';
 import { num } from './format';
 
 /** Im Bett: Den Tag beenden kann man jederzeit. */
 export function Bed() {
   const bed = useStore((s) => s.bed && s.tool === 'hand' && !s.sleep);
   return bed && <button type="button" className="fishing panel" onClick={() => { sfx('snore'); void fallAsleep(); }}><Icon n="moon" s={48} /><span><b>Tag beenden</b><small>Schlafen bis morgen früh um {WAKE} Uhr</small></span></button>;
+}
+
+/** Mondknopf neben der Uhr: von überall aus schlafen gehen. */
+export function ToBed() {
+  const hide = useStore((s) => s.bed || !!s.sleep || !!s.fight || s.dancing);
+  return !hide && <button type="button" className="tobed slot" title="Schlafen gehen" aria-label="Schlafen gehen" onClick={() => { sfx('click'); set({ panel: 'bedtime' }); }}><Icon n="moon" s={48} /></button>;
+}
+/** Rückfrage, damit niemand den Tag aus Versehen beendet. */
+export function Bedtime({ onClose }: { onClose: () => void }) {
+  const g = gameTime(now()), two = (n: number) => String(n).padStart(2, '0');
+  return <Window title="Schlafen gehen?" icon="moon" onClose={onClose}>
+    <p>Es ist {two(g.hour)}:{two(g.minute - (g.minute % 10))} Uhr. Du gehst nach Hause ins Bett und schläfst bis morgen früh um {WAKE} Uhr. Der Rest des Tages ist dann vorbei.</p>
+    <div className="row end"><Btn onClick={onClose}>Noch wach bleiben</Btn><Btn color="green" onClick={() => { sfx('snore'); void fallAsleep(); }}>Schlafen gehen</Btn></div>
+  </Window>;
 }
 
 const NONE: NewsKind[] = [];

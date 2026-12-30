@@ -1,5 +1,5 @@
 import { animalById, ELVES, floorOf, furnKind, HOUSES, isHome, isLaid, isPath, item as goods, LOOKS, monsterById, NPCS, PROPS, RESIDENTS, zoneOf, furnOfPlaced, furnSize, type Furn, type Placed, type Room, type Season, type Tool } from '@fc/content';
-import { canLay, dateOf, elfHere, gateOpen, homeFurn, homeKey, homeSpots, wakeSpot, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
+import { canLay, dateOf, doorstep, elfHere, gateOpen, homeFurn, homeKey, homeSpots, wakeSpot, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
 import Phaser from 'phaser';
 import { act, isBusy, onEvents } from '../state/act';
 import { clock, DAY_END } from '../state/clock';
@@ -202,7 +202,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     if (!q.p.isDown) { if (this.stroke === q) this.stroke = null; if (!q.moved) this.click(q.p); }
   }
   private click(p: Phaser.Input.Pointer) {
-    if (this.paused()) return; const w = this.cameras.main.getWorldPoint(p.x, p.y), x = Math.floor(w.x / U), y = Math.floor(w.y / U), near = Math.max(Math.abs(x - this.px), Math.abs(y - this.py)) < 1.6;
+    if (this.paused()) return; const w = this.cameras.main.getWorldPoint(p.x, p.y), [x, y] = this.place.kind === 'welt' ? doorstep(this.s, Math.floor(w.x / U), Math.floor(w.y / U)) : [Math.floor(w.x / U), Math.floor(w.y / U)], near = Math.max(Math.abs(x - this.px), Math.abs(y - this.py)) < 1.6;
     if (near) { if (this.seat && !this.place.blocked(this.s, x, y) && !this.npcAt(x, y) && y < this.place.h) { this.rise([x, y]); return; } this.face(x, y); void this.act(x, y, true); return; }
     const from: Cell = [Math.round(this.px), Math.round(this.py)], solid = this.place.blocked(this.s, x, y) || !!this.npcAt(x, y), path = findPath((a, b) => this.place.blocked(this.s, a, b), from, [x, y], 9000); if (!path) return; if (solid) path.pop(); this.route = path; this.aim = { x, y };
   }

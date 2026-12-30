@@ -38,7 +38,15 @@ export function decorAt(s: SaveState, x: number, y: number): string {
 }
 export const berriesOn = (d: string, season: Season) => (d === 'i' && (season === 'sommer' || season === 'herbst')) || (d === 'h' && season === 'herbst');
 export const landLocked = (s: SaveState, x: number, y: number) => (Object.keys(LAND_RECT) as (keyof typeof LAND_RECT)[]).find((id) => !s.farm.land.includes(id) && inside(LAND_RECT[id], x, y));
-const propHere = (s: SaveState, x: number, y: number) => PROPS.some((p) => (!p.after || done(s, p.after)) && p.solid && y === p.y && x >= p.x - Math.floor(p.solid / 2) && x < p.x - Math.floor(p.solid / 2) + p.solid);
+/** Der Mineneingang ist drei Reihen hoch gemalt. Fels ist die ganze Front, hinein geht es durch die vier Felder in der Mitte. */
+const front = (p: { use?: string; x: number; y: number }, x: number, y: number, half: number) => p.use === 'mine' && y <= p.y && y > p.y - 3 && x >= p.x - half && x < p.x + half;
+const MINE = PROPS.find((p) => p.use === 'mine')!;
+const stands = (s: SaveState, p: (typeof PROPS)[number]) => (!p.after || done(s, p.after)) && !(p.before && done(s, p.before));
+/** Was man an dieser Stelle benutzen kann: Brunnen, Stände, Briefkasten, Mineneingang */
+export const propAt = (s: SaveState, x: number, y: number) => PROPS.find((p) => { if (!p.use || !stands(s, p)) return false; const n = p.solid || 1, a = p.x - Math.floor(n / 2); return front(p, x, y, 2) || (y === p.y && x >= a && x < a + n); });
+/** Türen sind höher als eine Kachel. Ein Klick auf den oberen Teil meint das Feld, vor dem man stehen kann. */
+export function doorstep(s: SaveState, x: number, y: number): [number, number] { if (front(MINE, x, y, 2)) return [x, MINE.y]; const h = HOUSES.find((q) => x === q.x + q.door && y === q.y + q.h - 2 && houseStands(s, q)); return h ? [x, y + 1] : [x, y]; }
+const propHere = (s: SaveState, x: number, y: number) => front(MINE, x, y, 3) || PROPS.some((p) => (!p.after || done(s, p.after)) && p.solid && y === p.y && x >= p.x - Math.floor(p.solid / 2) && x < p.x - Math.floor(p.solid / 2) + p.solid);
 
 /** Darf man hier graben, pflanzen und aufstellen? */
 export function farmable(s: SaveState, x: number, y: number) { return onFarm(x, y) && !landLocked(s, x, y) && !houseAt(x, y) && !propHere(s, x, y) && decorAt(s, x, y) === ' ' && !HOUSES.some((h) => x === h.x + h.door && y === h.y + h.h); }

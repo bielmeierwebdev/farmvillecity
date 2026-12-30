@@ -1,5 +1,5 @@
-import { cropById, GATES, HOUSES, isPath, PROPS, roomById, TOOL_AREA, workshopById, type Tool } from '@fc/content';
-import { berriesOn, canMow, canTill, dateOf, DECOR_INFO, decorAt, done, elfFound, forageOf, gateAt, gone, houseStands, isRipe, isWater, key, liorAwake, mineLayout, placeable, seasonOf, thingReady, tileKey, waterKind, type SaveState, type Spot } from '@fc/rules';
+import { cropById, GATES, HOUSES, isPath, roomById, TOOL_AREA, workshopById, type Tool } from '@fc/content';
+import { berriesOn, canMow, canTill, dateOf, DECOR_INFO, decorAt, elfFound, forageOf, gateAt, gone, houseStands, isRipe, isWater, key, liorAwake, mineLayout, propAt, placeable, seasonOf, thingReady, tileKey, waterKind, type SaveState, type Spot } from '@fc/rules';
 import { act } from '../state/act';
 import { clock } from '../state/clock';
 import { useGame } from '../state/store';
@@ -58,7 +58,7 @@ export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
   const thing = s.farm.things[key(x, y)];
   if (thing?.k === 'gartentor') { const { hand } = useUi.getState(); if ('tool' in hand && (hand.tool === 'axt' || hand.tool === 'spitzhacke')) return false; if (thing.n && st.touches(x, y)) return false; if (await act('swingGate', { x, y })) sfx('tuer'); return true; }
   if (thing) { if (thing.k === 'truhe') { openPanel({ id: 'truhe', x, y }); return true; } if (workshopById.has(thing.k)) { openPanel({ id: 'werkstatt', x, y }); return true; } if (thingReady(s, key(x, y))) { await act('collect', { x, y }); return true; } }
-  const prop = PROPS.find((p) => { const n = p.solid ?? 1, l = p.x - Math.floor(n / 2); return p.use && (!p.after || done(s, p.after)) && !(p.before && done(s, p.before)) && y === p.y && x >= l && x < l + n; });
+  const prop = propAt(s, x, y);
   if (prop?.use === 'mine') { if (!s.world.flags.includes('felssturz')) { say('Der Eingang ist verschüttet.'); return true; } openPanel({ id: 'aufzug' }); return true; }
   if (prop?.use === 'sockel') { if (!s.world.flags.includes('lior')) await act('wakeLior'); else say(liorAwake(s, clock.minute) ? 'Der Sockel ist leer. Lior ist unterwegs.' : 'Lior schläft als Stein. Bei Dämmerung wacht er auf.'); return true; }
   if (prop?.use === 'brunnen') { await fill(st, x, y); return true; }

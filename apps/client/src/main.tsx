@@ -1,8 +1,8 @@
-import '@fontsource/jersey-10/400.css';
-import './styles/ui.css';
+import '@fontsource/jersey-15';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { connect } from './net/session';
+import './styles.css';
+import './game.css';
 import { App } from './ui/App';
 
-connect();
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

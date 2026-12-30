@@ -1,0 +1,16 @@
+{
+  "name": "Rosalie Brandt",
+  "datei": "rosalie-mimik.png",
+  "groesse": [
+    96,
+    96
+  ],
+  "ausdruecke": [
+    "freude",
+    "ruhig",
+    "traurig",
+    "veraergert",
+    "ueberrascht",
+    "verlegen"
+  ]
+}

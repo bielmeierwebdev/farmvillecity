@@ -1,0 +1,128 @@
+{
+  "name": "Tarek Aydın",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "tarek-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "tarek-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "tarek-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#3d1526",
+      "#74302f",
+      "#9c4e36",
+      "#bd6f47",
+      "#d68f5e",
+      "#ecb583"
+    ],
+    "haar": [
+      "#170f24",
+      "#2a1b35",
+      "#413048",
+      "#5f4a5f",
+      "#8a7180",
+      "#b39a9f"
+    ],
+    "tuch": [
+      "#14384a",
+      "#1f6468",
+      "#35978a",
+      "#66c4a4",
+      "#a6e6c3"
+    ],
+    "kittel": [
+      "#5d4a6b",
+      "#a396ae",
+      "#d5cbd0",
+      "#f1eadf",
+      "#fffaf0"
+    ],
+    "hemd": [
+      "#26283a",
+      "#3f4a3f",
+      "#5f6f4a",
+      "#83945a",
+      "#a9b877"
+    ],
+    "hose": [
+      "#2b1a2e",
+      "#4a3238",
+      "#6b4d45",
+      "#8c6a56",
+      "#ac8a6c"
+    ],
+    "schuh": [
+      "#2f1525",
+      "#5a2b2c",
+      "#864534",
+      "#ad6642",
+      "#cf8d5a"
+    ],
+    "katze": [
+      "#6b2328",
+      "#b4532b",
+      "#e48a3a",
+      "#f7b964",
+      "#ffe3ae"
+    ],
+    "bart": [
+      "#2a1424",
+      "#4a2730",
+      "#693c38",
+      "#865043"
+    ],
+    "wange": [
+      "#c97452"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#9c6a4a",
+      "#e6c068",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c9bfd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1d0f1f",
+      "#4a2620",
+      "#85492a",
+      "#c07f43"
+    ],
+    "lippe": [
+      "#55172b",
+      "#8f3b3c",
+      "#b55c4c",
+      "#d18468"
+    ]
+  }
+}

@@ -1,58 +1,61 @@
-CREATE TABLE "inventory" (
-	"player_id" uuid NOT NULL,
-	"item" text NOT NULL,
-	"qty" integer NOT NULL,
-	CONSTRAINT "inventory_player_id_item_pk" PRIMARY KEY("player_id","item"),
-	CONSTRAINT "inventory_not_negative" CHECK ("inventory"."qty" >= 0)
-);
---> statement-breakpoint
-CREATE TABLE "objects" (
+CREATE TABLE "accounts" (
 	"id" uuid PRIMARY KEY NOT NULL,
-	"player_id" uuid NOT NULL,
-	"kind" text NOT NULL,
-	"x" integer NOT NULL,
-	"y" integer NOT NULL,
-	"rot" integer NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "photos" (
-	"id" uuid PRIMARY KEY NOT NULL,
-	"player_id" uuid NOT NULL,
-	"at" bigint NOT NULL,
-	"data" text NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "players" (
-	"id" uuid PRIMARY KEY NOT NULL,
-	"token_hash" text NOT NULL,
-	"name" text NOT NULL,
-	"avatar" jsonb NOT NULL,
-	"coins" integer NOT NULL,
-	"gems" integer NOT NULL,
-	"xp" integer NOT NULL,
-	"stats" jsonb NOT NULL,
-	"claimed" jsonb NOT NULL,
-	"daily" jsonb NOT NULL,
-	"play_seconds" integer DEFAULT 0 NOT NULL,
+	"email" text NOT NULL,
+	"password_hash" text NOT NULL,
+	"recovery_hash" text NOT NULL,
 	"created_at" bigint NOT NULL,
-	CONSTRAINT "players_token_hash_unique" UNIQUE("token_hash"),
-	CONSTRAINT "players_not_negative" CHECK ("players"."coins" >= 0 and "players"."gems" >= 0 and "players"."xp" >= 0)
+	CONSTRAINT "accounts_email_unique" UNIQUE("email")
 );
 --> statement-breakpoint
-CREATE TABLE "plots" (
-	"player_id" uuid NOT NULL,
-	"x" integer NOT NULL,
-	"y" integer NOT NULL,
-	"crop" text,
-	"progress" double precision NOT NULL,
-	"at" bigint NOT NULL,
-	"wet_until" bigint NOT NULL,
-	CONSTRAINT "plots_player_id_x_y_pk" PRIMARY KEY("player_id","x","y")
+CREATE TABLE "save_backups" (
+	"account_id" uuid NOT NULL,
+	"day_index" integer NOT NULL,
+	"state" jsonb NOT NULL,
+	"made_at" bigint NOT NULL,
+	CONSTRAINT "save_backups_account_id_day_index_pk" PRIMARY KEY("account_id","day_index")
 );
 --> statement-breakpoint
-ALTER TABLE "inventory" ADD CONSTRAINT "inventory_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "objects" ADD CONSTRAINT "objects_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "photos" ADD CONSTRAINT "photos_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "plots" ADD CONSTRAINT "plots_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "objects_player" ON "objects" USING btree ("player_id");--> statement-breakpoint
-CREATE INDEX "photos_player" ON "photos" USING btree ("player_id");
+CREATE TABLE "save_clock" (
+	"account_id" uuid PRIMARY KEY NOT NULL,
+	"day_index" integer NOT NULL,
+	"weather" text NOT NULL,
+	"tomorrow" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "save_profile" (
+	"account_id" uuid PRIMARY KEY NOT NULL,
+	"player_name" text NOT NULL,
+	"farm_name" text NOT NULL,
+	"birth_season" text NOT NULL,
+	"birth_day" integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "save_wallet" (
+	"account_id" uuid PRIMARY KEY NOT NULL,
+	"coins" integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "saves" (
+	"account_id" uuid PRIMARY KEY NOT NULL,
+	"version" integer NOT NULL,
+	"revision" integer NOT NULL,
+	"last_command_id" uuid,
+	"last_events" jsonb,
+	"created_at" bigint NOT NULL,
+	"updated_at" bigint NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "sessions" (
+	"token_hash" text PRIMARY KEY NOT NULL,
+	"account_id" uuid NOT NULL,
+	"created_at" bigint NOT NULL,
+	"seen_at" bigint NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "save_backups" ADD CONSTRAINT "save_backups_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "save_clock" ADD CONSTRAINT "save_clock_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "save_profile" ADD CONSTRAINT "save_profile_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "save_wallet" ADD CONSTRAINT "save_wallet_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "saves" ADD CONSTRAINT "saves_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "sessions_account" ON "sessions" USING btree ("account_id");

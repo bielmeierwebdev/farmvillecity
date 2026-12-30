@@ -1,0 +1,130 @@
+{
+  "name": "Fenn",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "fenn-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "fenn-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "fenn-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#4e1c2c",
+      "#94452f",
+      "#bd6e42",
+      "#db955b",
+      "#efb77c",
+      "#ffd8a4"
+    ],
+    "haar": [
+      "#2f1622",
+      "#54292a",
+      "#7a4430",
+      "#a0663c",
+      "#c58c50",
+      "#e6b878"
+    ],
+    "blatt": [
+      "#17302c",
+      "#2a5838",
+      "#478540",
+      "#7bb14b",
+      "#b6d566"
+    ],
+    "hemd": [
+      "#5a4048",
+      "#a58569",
+      "#d0b286",
+      "#ecd8ac",
+      "#fdf2d2"
+    ],
+    "hose": [
+      "#2c1c26",
+      "#4d3630",
+      "#73543c",
+      "#9a7850",
+      "#c09e6c"
+    ],
+    "schuh": [
+      "#4e1c2c",
+      "#94452f",
+      "#bd6e42",
+      "#db955b",
+      "#efb77c"
+    ],
+    "rinde": [
+      "#2c1a24",
+      "#5b3b34",
+      "#86604a",
+      "#b28a66"
+    ],
+    "rosa": [
+      "#8c3560",
+      "#d9679a",
+      "#f7a3bd",
+      "#ffd9de"
+    ],
+    "weissb": [
+      "#7d7398",
+      "#d5d0e2",
+      "#ffffff"
+    ],
+    "gelb": [
+      "#b0641f",
+      "#f5b83a",
+      "#ffe784"
+    ],
+    "wange": [
+      "#e58457"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1f1a1c",
+      "#4b4a22",
+      "#83803a",
+      "#c6b95a"
+    ],
+    "lippe": [
+      "#6a1d30",
+      "#ad4844",
+      "#d1735a",
+      "#ea9a76"
+    ]
+  }
+}

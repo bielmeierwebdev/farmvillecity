@@ -3,3 +3,7 @@ dist/
 .data/
 .env
 *.log
+# wird von `npm run assets` erzeugt
+apps/client/public/assets/
+.data-sicherung/
+.claude/

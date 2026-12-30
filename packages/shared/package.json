@@ -1,3 +1,0 @@
-{ "name": "@fl/shared", "version": "0.1.0", "private": true, "type": "module",
-  "exports": { ".": "./src/index.ts", "./pixel": "./src/pixel.ts" },
-  "dependencies": { "zod": "^4.6.0" } }

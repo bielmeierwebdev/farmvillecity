@@ -1,12 +1,12 @@
 # Bauplan für Render: ein Spielserver und eine Datenbank, beide kostenlos.
-# Schritte und Grenzen des Gratis-Tarifs: docs/11-render.md
+# Name und Datenbank stammen vom Vorgänger, damit Adresse und alte Farmen erhalten bleiben. Mehr in docs/08-render.md
 services:
   - type: web
     name: sonnental
     runtime: node
     region: frankfurt
     plan: free
-    # Räume und Positionen liegen im Speicher eines Prozesses, deshalb genau einer
+    # Die Bremse gegen Passwort-Raten zählt im Speicher eines Servers, deshalb genau einer
     numInstances: 1
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start

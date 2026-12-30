@@ -1,0 +1,139 @@
+{
+  "name": "Egon Grube",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "egon-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "egon-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "egon-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#43182a",
+      "#813838",
+      "#ae5f48",
+      "#ca835f",
+      "#dfa57b",
+      "#f5cba1"
+    ],
+    "haar": [
+      "#322d42",
+      "#5b566c",
+      "#858294",
+      "#adabb6",
+      "#d1cfd2",
+      "#efece6"
+    ],
+    "hut": [
+      "#24141f",
+      "#432731",
+      "#66403c",
+      "#8d6050",
+      "#b48a6c"
+    ],
+    "lampe": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "licht": [
+      "#ffb545",
+      "#ffe58c",
+      "#ffffff"
+    ],
+    "hemd": [
+      "#3b1226",
+      "#6c2030",
+      "#9a363a",
+      "#c25a4a",
+      "#e08e6c"
+    ],
+    "latz": [
+      "#1c2138",
+      "#323c5a",
+      "#4c5a7c",
+      "#6d7c9c",
+      "#97a5bc"
+    ],
+    "hose": [
+      "#1c2138",
+      "#323c5a",
+      "#4c5a7c",
+      "#6d7c9c",
+      "#97a5bc"
+    ],
+    "flicken": [
+      "#5e3a22",
+      "#a6702e",
+      "#d9a24a",
+      "#f0cd84"
+    ],
+    "schuh": [
+      "#1a1220",
+      "#33232f",
+      "#503643",
+      "#76535a",
+      "#a57d76"
+    ],
+    "leder": [
+      "#331628",
+      "#64322f",
+      "#935238",
+      "#bd7a48",
+      "#e0a566"
+    ],
+    "wange": [
+      "#c96a55"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c9bfd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1a1828",
+      "#39424e",
+      "#66747a",
+      "#a4b4b0"
+    ],
+    "lippe": [
+      "#561a2c",
+      "#8c3c3c",
+      "#b06252",
+      "#cc8a70"
+    ]
+  }
+}

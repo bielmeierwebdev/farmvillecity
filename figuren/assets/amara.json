@@ -1,0 +1,132 @@
+{
+  "name": "Amara Okoye",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "amara-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "amara-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "amara-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#210c1c",
+      "#451b29",
+      "#64302c",
+      "#844535",
+      "#a25c41",
+      "#c98659"
+    ],
+    "haar": [
+      "#120b1a",
+      "#221627",
+      "#382537",
+      "#543b4b",
+      "#7b5a66",
+      "#a68289"
+    ],
+    "tuch": [
+      "#5e1630",
+      "#a82f3f",
+      "#e5574c",
+      "#ff866a",
+      "#ffbd94"
+    ],
+    "kittel": [
+      "#5a4c70",
+      "#a29ab4",
+      "#d6d0d8",
+      "#f3eee6",
+      "#ffffff"
+    ],
+    "hemd": [
+      "#123a48",
+      "#1d6166",
+      "#33908a",
+      "#62bda3",
+      "#a5e0c4"
+    ],
+    "hose": [
+      "#1d1734",
+      "#322850",
+      "#4d3f70",
+      "#6c5b8e",
+      "#9180ae"
+    ],
+    "schuh": [
+      "#2a1326",
+      "#54272f",
+      "#7f4137",
+      "#a96345",
+      "#cd8c60"
+    ],
+    "tasche": [
+      "#331526",
+      "#66302c",
+      "#96502f",
+      "#c17b40",
+      "#e3a95e"
+    ],
+    "stethoskop": [
+      "#191a30",
+      "#33395a",
+      "#55608a"
+    ],
+    "wange": [
+      "#a94c3f"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "stern": [
+      "#e9c25c",
+      "#7fd0a0",
+      "#ff9ec0"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#160913",
+      "#3d1d1b",
+      "#78442a",
+      "#b67c44"
+    ],
+    "lippe": [
+      "#3b0f22",
+      "#7b2c38",
+      "#ab4a4c",
+      "#d17a6c"
+    ]
+  }
+}

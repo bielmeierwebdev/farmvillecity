@@ -1,0 +1,128 @@
+{
+  "name": "Valentin Roth",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "valentin-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "valentin-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "valentin-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#4a1a30",
+      "#93433f",
+      "#c07150",
+      "#dc986c",
+      "#efba8b",
+      "#ffdbb0"
+    ],
+    "haar": [
+      "#1d0f1c",
+      "#351b28",
+      "#532d33",
+      "#744440",
+      "#9a6552",
+      "#c29070"
+    ],
+    "straehne": [
+      "#4c4258",
+      "#8d8599",
+      "#bcb7c2",
+      "#e2dfe2",
+      "#ffffff"
+    ],
+    "frack": [
+      "#15101f",
+      "#272036",
+      "#3b334f",
+      "#554b6b",
+      "#776b8c"
+    ],
+    "weste": [
+      "#380a22",
+      "#64142f",
+      "#92213c",
+      "#bb3b4b",
+      "#dc6a66"
+    ],
+    "tuch": [
+      "#5e5068",
+      "#a99eae",
+      "#d9d2d4",
+      "#f6f0e8",
+      "#ffffff"
+    ],
+    "hose": [
+      "#1c1626",
+      "#312a3f",
+      "#4a4257",
+      "#676073",
+      "#8b8492"
+    ],
+    "schuh": [
+      "#140c18",
+      "#2a1a2a",
+      "#452c3c",
+      "#6b4a56",
+      "#a88a88"
+    ],
+    "opal": [
+      "#2d4a66",
+      "#5aa6a8",
+      "#b7ead6",
+      "#ffffff"
+    ],
+    "wange": [
+      "#e28a68"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c9bfd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1b1022",
+      "#4b2c4a",
+      "#7d5170",
+      "#b98a9c"
+    ],
+    "lippe": [
+      "#5f1731",
+      "#a03c46",
+      "#c8655c",
+      "#e39480"
+    ]
+  }
+}

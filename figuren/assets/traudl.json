@@ -1,0 +1,129 @@
+{
+  "name": "Traudl Roth",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "traudl-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "traudl-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "traudl-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#561f33",
+      "#a34a44",
+      "#d47e62",
+      "#eda47f",
+      "#fbcba2",
+      "#ffe8cc"
+    ],
+    "haar": [
+      "#5a3020",
+      "#97602b",
+      "#cc9340",
+      "#ecc062",
+      "#fae092",
+      "#fff5cb"
+    ],
+    "bluse": [
+      "#6b5a78",
+      "#b6a9b8",
+      "#e2dad8",
+      "#faf5ec",
+      "#ffffff"
+    ],
+    "mieder": [
+      "#162d30",
+      "#24504a",
+      "#37775f",
+      "#5fa179",
+      "#97cb98"
+    ],
+    "schuerze": [
+      "#5a0f2a",
+      "#981d35",
+      "#d2343c",
+      "#f05c4c",
+      "#ff9674"
+    ],
+    "kleid": [
+      "#162d30",
+      "#24504a",
+      "#37775f",
+      "#5fa179",
+      "#97cb98"
+    ],
+    "hose": [
+      "#6b5a78",
+      "#b6a9b8",
+      "#e2dad8",
+      "#faf5ec",
+      "#ffffff"
+    ],
+    "schuh": [
+      "#1f1426",
+      "#3b2636",
+      "#5c3d48",
+      "#83605e",
+      "#ac8a7c"
+    ],
+    "holz": [
+      "#4a2226",
+      "#8c4a30",
+      "#c07c45",
+      "#e6ad6a",
+      "#fad9a0"
+    ],
+    "wange": [
+      "#f0806c"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1b1022",
+      "#4b2c4a",
+      "#7d5170",
+      "#b98a9c"
+    ],
+    "lippe": [
+      "#74193a",
+      "#bb3646",
+      "#de6a60",
+      "#f49c86"
+    ]
+  }
+}

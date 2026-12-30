@@ -1,19 +1,20 @@
-import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GAME_TITLE } from '@fl/shared';
-import { openDb } from './db';
-import { Game } from './game';
-import { startServer } from './server';
+import { GAME_TITLE } from '@fc/content';
+import { openDb } from './db/open';
+import { buildApp } from './http/app';
 
-const root = fileURLToPath(new URL('../../../', import.meta.url)), dist = `${root}apps/client/dist`;
-// Bei Render ist die Platte nach jedem Neustart leer. Ohne Datenbank gingen alle Farmen still verloren, deshalb lieber gar nicht erst starten.
-const hosted = !!process.env.RENDER;
-if (hosted && !process.env.DATABASE_URL && !process.env.FL_DATA_DIR) throw new Error('DATABASE_URL fehlt. Bitte die Datenbank mit dem Dienst verbinden.');
-const { db, close } = await openDb({ url: process.env.DATABASE_URL, dir: process.env.FL_DATA_DIR ?? `${root}.data/pg` });
-/** Nur zum Testen: verschiebt die Serverzeit, z. B. um Pflanzen reifen zu lassen. */
-const argPort = process.argv.find((a) => a.startsWith('--port='))?.slice(7);
-const offset = Number(process.env.FL_TIME_OFFSET_MS ?? 0);
-const server = startServer(new Game(db), { port: Number(argPort ?? process.env.PORT ?? 3001), clock: () => Date.now() + offset, staticDir: fs.existsSync(dist) ? fileURLToPath(new URL('../../client/dist', import.meta.url)) : undefined, proxied: hosted });
-console.log(`${GAME_TITLE}: Server auf Port ${await server.ready}, Datenbank ${process.env.DATABASE_URL ? 'PostgreSQL' : 'eingebettet (.data/pg)'}`);
+const root = fileURLToPath(new URL('../../../', import.meta.url)), /** Render setzt diese Variable selbst */ hosted = !!process.env.RENDER, production = hosted || process.env.NODE_ENV === 'production', url = process.env.DATABASE_URL;
+// Bei vielen Hostern ist die Platte nach jedem Neustart leer. Lieber gar nicht starten als Farmen still verlieren.
+if (production && !url && !process.env.FC_DATA_DIR) throw new Error('Im Betrieb braucht es DATABASE_URL (PostgreSQL) oder FC_DATA_DIR (dauerhafter Ordner).');
+// Beim Entwickeln steht der Port im Aufruf, denn PORT gehört dort oft schon der Oberfläche.
+const fixedPort = process.argv.find((a) => a.startsWith('--port='))?.slice(7);
+const dir = process.env.FC_DATA_DIR ?? path.join(root, '.data', 'pg'), port = Number(fixedPort ?? process.env.PORT ?? 3180);
+const { db, close } = await openDb({ url, dir });
+const app = await buildApp({ db, secure: hosted || process.env.FC_SECURE === '1', trustProxy: process.env.FC_TRUST_PROXY === '1', ...(hosted && { addressHeader: 'cf-connecting-ip' }), clientDir: `${root}apps/client/dist` });
 let stopping = false;
-for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, async () => { if (stopping) return; stopping = true; await server.close(); await close(); process.exit(0); });
+const stop = async () => { if (stopping) return; stopping = true; await app.close(); await close(); process.exit(0); };
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, stop);
+try { await app.listen({ port, host: process.env.HOST ?? (production ? '0.0.0.0' : '127.0.0.1') }); }
+catch (e) { console.error(e instanceof Error ? e.message : e); await close(); process.exit(1); }
+console.log(`${GAME_TITLE}: Server auf Port ${port}, Datenbank ${url ? 'PostgreSQL' : `eingebettet (${dir})`}`);

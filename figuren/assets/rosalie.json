@@ -1,0 +1,128 @@
+{
+  "name": "Rosalie Brandt",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "rosalie-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "rosalie-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "rosalie-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#54202f",
+      "#9e4740",
+      "#cd7a59",
+      "#e59f76",
+      "#f6c598",
+      "#ffe4bf"
+    ],
+    "haar": [
+      "#2b1020",
+      "#521f27",
+      "#7c3329",
+      "#a34d32",
+      "#c87345",
+      "#e9a267"
+    ],
+    "band": [
+      "#560f2b",
+      "#941a34",
+      "#cf2f3a",
+      "#ee574a",
+      "#ff8f6e"
+    ],
+    "kleid": [
+      "#1b2f3c",
+      "#2a4f56",
+      "#3f7571",
+      "#649c89",
+      "#9bc6a6"
+    ],
+    "schuerze": [
+      "#6b3222",
+      "#b56a1e",
+      "#e59c28",
+      "#fbc845",
+      "#ffe88a"
+    ],
+    "stahl": [
+      "#2f2a45",
+      "#6f7590",
+      "#aeb8c8",
+      "#f2f6f4"
+    ],
+    "bluse": [
+      "#6b4e5a",
+      "#b59c94",
+      "#e2d0b8",
+      "#f9edd4",
+      "#ffffff"
+    ],
+    "hose": [
+      "#54202f",
+      "#9e4740",
+      "#cd7a59",
+      "#e59f76",
+      "#f6c598"
+    ],
+    "schuh": [
+      "#2f1525",
+      "#5a2b2c",
+      "#864534",
+      "#ad6642",
+      "#cf8d5a"
+    ],
+    "wange": [
+      "#ee8a74"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1f1a1c",
+      "#4b4a22",
+      "#83803a",
+      "#c6b95a"
+    ],
+    "lippe": [
+      "#74193a",
+      "#b93a4a",
+      "#dc6a62",
+      "#f29a85"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+/** Bodenkacheln, Pflanzen und Gebäude einer Jahreszeit. Aufruf mit JAHR=<jahreszeit> über build.mjs. */
+import fs from 'node:fs';
+import path from 'node:path';
+import { png } from '../../figuren/pinsel.mjs';
+import { acker, duenger, mulde, nass } from '../../landschaft/acker.mjs';
+import { ARTEN, gras, kachel, krumen, steg, T, wasser } from '../../landschaft/boden.mjs';
+import { JAHR, SCHATTEN } from '../../landschaft/farben.mjs';
+import { felssaum, felswand, FELSWAND } from '../../landschaft/fels.mjs';
+import { BESONDERE, HAEUSER, verschneit } from '../../landschaft/gebaeude.mjs';
+import { GERAETE, geraet } from '../../landschaft/geraete.mjs';
+import { HAUS, haus, hausschatten } from '../../landschaft/haus.mjs';
+import { Blatt } from '../../landschaft/leinwand.mjs';
+import { BAEUME, baum, DINGE, ding } from '../../landschaft/pflanzen.mjs';
+import { STALL, stall, stallschatten } from '../../landschaft/stall.mjs';
+import { packen } from './blaetter.mjs';
+const out = process.argv[2], zahl = (n) => [...Array(n).keys()], B = 256;
+// Boden: Blöcke zu 16 x 16 Kacheln, vier nebeneinander. Reihe m = Eckenform, Spalte p = Stelle im Muster
+const block = {}, bloecke = []; const neu = (name, f) => { block[name] = bloecke.length; bloecke.push(f()); };
+const form = (art, bild = 0) => () => { const b = new Blatt(B, B); for (let m = 1; m < 16; m++) for (const p of zahl(16)) b.blit(kachel(art, m, p % 4, p >> 2, bild), p * T, m * T); return b; };
+for (const a of ['lichtgras', 'schattengras', 'moor', 'hain', 'sand', 'berg', 'dickicht', 'erde', 'platten', 'gipfel', 'tief']) neu(a, form(a));
+const nassform = (f, meer) => () => { const w = wasser(f, meer), b = new Blatt(B, B); for (let m = 1; m < 16; m++) for (const p of zahl(16)) { const px = p % 4, py = p >> 2, X = p * T, Y = m * T; for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) if (m === 15 || ARTEN.ufer.innen(m, i, j, px * T + i, py * T + j)) { const o = ((py * T + j) * w.w + px * T + i) * 4; w.px.copy(b.px, ((Y + j) * B + X + i) * 4, o, o + 4); } if (m < 15) b.blit(kachel('ufer', m, px, py, f), X, Y); } return b; };
+for (const f of zahl(4)) neu(`fluss${f}`, nassform(f, false)); for (const f of zahl(4)) neu(`meer${f}`, nassform(f, true));
+const feld = (f) => () => { const b = new Blatt(B, B); for (const m of zahl(16)) for (const p of zahl(16)) b.blit(f(m, p % 4, p >> 2), p * T, m * T); return b; }; neu('acker', feld(acker)); neu('nass', feld(nass));
+neu('steg', () => { const b = new Blatt(B, B); for (const m of zahl(16)) for (const p of zahl(16)) b.blit(steg(p >= 8, m, p % 8), p * T, m * T); return b; });
+// Sonstiges: Reihe 0 Gras, 1 Krumen, 2 Dünger und Mulden, 4-6 Felswand, 8-10 Felssaum
+neu('sonst', () => { const b = new Blatt(B, B), g = gras(); for (const p of zahl(16)) b.blit(g.teil((p % 4) * T, (p >> 2) * T, T, T), p * T, 0); krumen().forEach((k, i) => b.blit(k, i * T, T)); duenger().forEach((k, i) => b.blit(k, i * T, 2 * T)); b.blit(mulde(false), 4 * T, 2 * T).blit(mulde(true), 5 * T, 2 * T); for (const e of zahl(4)) for (const p of zahl(4)) b.blit(felswand(p, !!(e & 1), !!(e & 2)), (e * 4 + p) * T, 4 * T); ['l', 'r', 'u'].forEach((s, j) => zahl(4).forEach((p) => b.blit(felssaum(s, p), p * T, (8 + j) * T))); b.rect(0, 11 * T, T, T, SCHATTEN, 105); return b; });
+const boden = new Blatt(B * 4, Math.ceil(bloecke.length / 4) * B); bloecke.forEach((b, i) => boden.blit(b, (i % 4) * B, Math.floor(i / 4) * B)); fs.writeFileSync(path.join(out, `boden-${JAHR}.png`), png(boden));
+const D = {}, F = {}; const rein = (id, bild, schatten, ox, oy) => { D[id] = bild; F[id] = [ox, oy]; if (schatten) { D[`${id}~s`] = schatten; F[`${id}~s`] = [ox, oy]; } };
+for (const [k, q] of Object.entries(BAEUME)) for (const v of zahl(q.n ?? 2)) { const e = baum(k, v); rein(`${k}-${v}`, e.bild, e.schatten, q.ox, q.oy); } for (const [k, q] of Object.entries(DINGE)) { const e = ding(k); rein(k, e.bild, e.schatten, q.ox, q.oy); }
+rein('haus', verschneit(haus()), hausschatten(), HAUS.ox, HAUS.oy); rein('stall', verschneit(stall()), stallschatten(), STALL.ox, STALL.oy);
+for (const [k, f] of Object.entries(HAEUSER)) for (const s of k === 'huehnerhaus' ? [0, 1, 2] : [0]) { const e = f(s); rein(k + (k === 'huehnerhaus' ? `-${s}` : ''), e.bild, e.schatten, e.ox, e.oy); }
+for (const [k, f] of Object.entries(BESONDERE)) { if (k === 'stand') { for (const [n, c] of [['rot', '#d8443c'], ['blau', '#3c88c4'], ['gelb', '#e8b030'], ['gruen', '#48a058']]) { const e = f(c); rein(`stand-${n}`, e.bild, e.schatten, e.ox, e.oy); } continue; } const e = f(false); rein(k, e.bild, e.schatten, e.ox, e.oy); if (k === 'leuchtturm') { const a = f(true); rein('leuchtturm-an', a.bild, null, a.ox, a.oy); } }
+for (const k of Object.keys(GERAETE)) for (const an of [false, true]) { const b = geraet(k, an); rein(k + (an ? '-an' : ''), b, null, b.w >> 1, b.h - 1); }
+const { blatt, plaetze } = packen(D, 1536); fs.writeFileSync(path.join(out, `dinge-${JAHR}.png`), png(blatt));
+fs.writeFileSync(path.join(out, `dinge-${JAHR}.json`), JSON.stringify({ frames: Object.fromEntries(Object.entries(plaetze).map(([k, [x, y, w, h]]) => [k, { frame: { x, y, w, h }, rotated: false, trimmed: false, sourceSize: { w, h }, spriteSourceSize: { x: 0, y: 0, w, h }, pivot: { x: F[k][0] / w, y: F[k][1] / h } }])), meta: { scale: '1', size: { w: blatt.w, h: blatt.h }, block, wand: FELSWAND.hoch } }));
+console.log(`${JAHR}: ${bloecke.length} Bodenblöcke, ${Object.keys(D).length} Bilder, Blatt ${blatt.w} x ${blatt.h}`);

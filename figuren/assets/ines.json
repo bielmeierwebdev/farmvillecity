@@ -1,0 +1,114 @@
+{
+  "name": "Ines Falk",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "ines-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "ines-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "ines-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#4b1b34",
+      "#93434a",
+      "#c06f54",
+      "#dc9770",
+      "#f0bb92",
+      "#ffdcb8"
+    ],
+    "haar": [
+      "#120f26",
+      "#1e1d3d",
+      "#303358",
+      "#4a527c",
+      "#7280a8",
+      "#a3b3cf"
+    ],
+    "top": [
+      "#3a0f28",
+      "#651a34",
+      "#932c3b",
+      "#bb4a48",
+      "#dd7762"
+    ],
+    "leder": [
+      "#2e1525",
+      "#553029",
+      "#80502f",
+      "#a8743f",
+      "#cf9d5c"
+    ],
+    "hose": [
+      "#17142a",
+      "#2a2a42",
+      "#40445c",
+      "#5c6278",
+      "#828a9b"
+    ],
+    "schuh": [
+      "#1d1224",
+      "#3a2530",
+      "#573a3a",
+      "#765346",
+      "#9a735b"
+    ],
+    "silber": [
+      "#3b3a57",
+      "#8089a3",
+      "#c3cede",
+      "#ffffff"
+    ],
+    "wange": [
+      "#e58f6e"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#9c6a4a",
+      "#e6c068",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c3bdd2",
+      "#ffffff"
+    ],
+    "auge": [
+      "#161628",
+      "#3b4660",
+      "#6f8399",
+      "#b3c6cf"
+    ],
+    "lippe": [
+      "#6d1b38",
+      "#ab4450",
+      "#cf6f66",
+      "#e89a86"
+    ]
+  }
+}

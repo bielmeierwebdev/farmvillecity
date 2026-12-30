@@ -1,0 +1,120 @@
+{
+  "name": "Henk Harmsen",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "henk-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "henk-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "henk-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#4f1b2c",
+      "#97403c",
+      "#c46a50",
+      "#de9069",
+      "#f0b486",
+      "#ffd9ae"
+    ],
+    "haar": [
+      "#545072",
+      "#8f8ea8",
+      "#bdbfce",
+      "#dfe1e6",
+      "#f6f5f1",
+      "#ffffff"
+    ],
+    "muetze": [
+      "#0f1430",
+      "#1c274f",
+      "#2c3d72",
+      "#466096",
+      "#6f8bbb"
+    ],
+    "schirm": [
+      "#100c1a",
+      "#231d2c",
+      "#3d3542",
+      "#6a606a"
+    ],
+    "pulli": [
+      "#5d4655",
+      "#a58d80",
+      "#d6c2a0",
+      "#f0e2c0",
+      "#fffae4"
+    ],
+    "hose": [
+      "#131a34",
+      "#212d50",
+      "#33446e",
+      "#4c608c",
+      "#7087ae"
+    ],
+    "schuh": [
+      "#1a1220",
+      "#33232f",
+      "#503643",
+      "#76535a",
+      "#a57d76"
+    ],
+    "pfeife": [
+      "#2b1220",
+      "#5e2a28",
+      "#944a32",
+      "#c87a48"
+    ],
+    "wange": [
+      "#e07a5e"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c9bfd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#2a1337",
+      "#1c4b66",
+      "#2f8a9e",
+      "#74cfc4"
+    ],
+    "lippe": [
+      "#5f1c30",
+      "#9c4442",
+      "#bf6a58",
+      "#da8e74"
+    ]
+  }
+}

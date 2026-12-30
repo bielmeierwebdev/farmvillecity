@@ -1,0 +1,133 @@
+{
+  "name": "Gundula Pfeiffer",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "gundula-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "gundula-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "gundula-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#571f34",
+      "#a44845",
+      "#d67c5c",
+      "#f0a279",
+      "#fcc89d",
+      "#ffe6c6"
+    ],
+    "haar": [
+      "#4a1c26",
+      "#8a3c28",
+      "#b95f2e",
+      "#dc873c",
+      "#f1b05a",
+      "#ffdc96"
+    ],
+    "blau": [
+      "#111a40",
+      "#1f3270",
+      "#33539e",
+      "#5580c4",
+      "#8bb2e2"
+    ],
+    "gelb": [
+      "#6b3a22",
+      "#c07e22",
+      "#f2b833",
+      "#ffe07a",
+      "#fff6c4"
+    ],
+    "hose": [
+      "#111a40",
+      "#1c2b5e",
+      "#2c4585",
+      "#4466a6",
+      "#7093c6"
+    ],
+    "strumpf": [
+      "#5e5068",
+      "#a99eae",
+      "#d9d2d4",
+      "#f6f0e8",
+      "#ffffff"
+    ],
+    "schuh": [
+      "#2f1525",
+      "#5a2b2c",
+      "#8f4634",
+      "#b96a42",
+      "#dc965c"
+    ],
+    "leder": [
+      "#331628",
+      "#64322f",
+      "#935238",
+      "#bd7a48",
+      "#e0a566"
+    ],
+    "papier": [
+      "#5e3a44",
+      "#b9956f",
+      "#eed9ab",
+      "#fff6da"
+    ],
+    "pflaster": [
+      "#a8715a",
+      "#e8b98e",
+      "#ffe0b8"
+    ],
+    "wange": [
+      "#f08a78"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1c1630",
+      "#4a3566",
+      "#7a5f9e",
+      "#b9a3d2"
+    ],
+    "lippe": [
+      "#7a1836",
+      "#c2404c",
+      "#e27264",
+      "#f5a288"
+    ]
+  }
+}

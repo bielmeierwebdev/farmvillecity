@@ -1,0 +1,115 @@
+{
+  "name": "Adele Winterstein",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "adele-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "adele-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "adele-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#51223a",
+      "#9a4c50",
+      "#c8806c",
+      "#e0a68a",
+      "#f3c9aa",
+      "#ffe6cc"
+    ],
+    "haar": [
+      "#2f2a40",
+      "#5d586f",
+      "#8c8898",
+      "#b6b2ba",
+      "#dad7d8",
+      "#f8f6f2"
+    ],
+    "blazer": [
+      "#430c26",
+      "#7a1730",
+      "#b0263a",
+      "#d64547",
+      "#f07a62"
+    ],
+    "bluse": [
+      "#5e5068",
+      "#a99eae",
+      "#d9d2d4",
+      "#f6f0e8",
+      "#ffffff"
+    ],
+    "rock": [
+      "#1d1a30",
+      "#312e4a",
+      "#474463",
+      "#625f7e",
+      "#837f9b"
+    ],
+    "hose": [
+      "#2a2036",
+      "#43364e",
+      "#5f4f68",
+      "#7d6b82",
+      "#9d8c9e"
+    ],
+    "schuh": [
+      "#14302c",
+      "#22543e",
+      "#34824a",
+      "#62ad58",
+      "#a5d977"
+    ],
+    "wange": [
+      "#e59a86"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c9bfd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1c1a30",
+      "#3d5062",
+      "#6f8f98",
+      "#b4d0ca"
+    ],
+    "lippe": [
+      "#6b1534",
+      "#ab3346",
+      "#cf5f5c",
+      "#e8908a"
+    ]
+  }
+}

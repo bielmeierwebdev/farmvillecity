@@ -1,0 +1,114 @@
+{
+  "name": "Eska",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "eska-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "eska-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "eska-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#5b3a66",
+      "#a87698",
+      "#cf9fb2",
+      "#ebc6cb",
+      "#fae2de",
+      "#fff6f0"
+    ],
+    "haar": [
+      "#49557f",
+      "#7f95ba",
+      "#aac3da",
+      "#cfe3ee",
+      "#ecf7fa",
+      "#ffffff"
+    ],
+    "schal": [
+      "#560f2b",
+      "#941a34",
+      "#cf2f3a",
+      "#ee574a",
+      "#ff8f6e"
+    ],
+    "mantel": [
+      "#27406e",
+      "#3f6a9c",
+      "#669cc4",
+      "#97c8de",
+      "#cdeaf0"
+    ],
+    "pelz": [
+      "#6b7299",
+      "#b4bfd6",
+      "#dfe7ef",
+      "#ffffff"
+    ],
+    "hose": [
+      "#2d3560",
+      "#47558a",
+      "#6b7eaf",
+      "#94a7cb",
+      "#c0cee2"
+    ],
+    "schuh": [
+      "#49416a",
+      "#8d8bb0",
+      "#bfc3d8",
+      "#e4e8ee",
+      "#ffffff"
+    ],
+    "wange": [
+      "#f2a0a8"
+    ],
+    "metall": [
+      "#3f5c8c",
+      "#79b4d2",
+      "#c3ecf2",
+      "#ffffff"
+    ],
+    "weiss": [
+      "#6d6a94",
+      "#cfd6e8",
+      "#ffffff"
+    ],
+    "auge": [
+      "#232a55",
+      "#3a69a8",
+      "#68b0dc",
+      "#c2f0f6"
+    ],
+    "lippe": [
+      "#7a2c52",
+      "#c05a72",
+      "#e2858c",
+      "#f7b0a8"
+    ]
+  }
+}

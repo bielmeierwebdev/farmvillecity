@@ -1,0 +1,122 @@
+{
+  "name": "Lior",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "lior-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "lior-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "lior-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#322a46",
+      "#63586f",
+      "#8c7f8f",
+      "#b0a3aa",
+      "#cdc2c3",
+      "#ebe3dc"
+    ],
+    "haar": [
+      "#2c2c48",
+      "#535878",
+      "#838ca8",
+      "#adb8ca",
+      "#d3dce4",
+      "#f8fbfa"
+    ],
+    "mantel": [
+      "#0e1030",
+      "#181f4c",
+      "#26336c",
+      "#3b4f90",
+      "#6078b4"
+    ],
+    "hemd": [
+      "#3c3a5a",
+      "#7f7f9c",
+      "#b2b4c6",
+      "#d9dbe0",
+      "#f6f6f2"
+    ],
+    "hose": [
+      "#15152c",
+      "#262843",
+      "#3c3f5c",
+      "#585c78",
+      "#7d8198"
+    ],
+    "schuh": [
+      "#120f22",
+      "#262138",
+      "#403850",
+      "#61566a",
+      "#8d8090"
+    ],
+    "holz": [
+      "#2c1628",
+      "#55302f",
+      "#7f4d36",
+      "#a87148",
+      "#cd9a62"
+    ],
+    "licht": [
+      "#a8501f",
+      "#e58a2c",
+      "#ffc54a",
+      "#ffe993",
+      "#fffbe0"
+    ],
+    "wange": [
+      "#b79aa0"
+    ],
+    "metall": [
+      "#40283c",
+      "#94683c",
+      "#dcb255",
+      "#fff0b4"
+    ],
+    "weiss": [
+      "#5f5a80",
+      "#bdbcd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#2b1420",
+      "#a3541c",
+      "#ee9a28",
+      "#ffd763"
+    ],
+    "lippe": [
+      "#4b3049",
+      "#7e5a6b",
+      "#a07d86",
+      "#c0a1a2"
+    ]
+  }
+}

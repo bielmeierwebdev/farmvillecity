@@ -1,0 +1,16 @@
+{
+  "name": "Gundula Pfeiffer",
+  "datei": "gundula-mimik.png",
+  "groesse": [
+    96,
+    96
+  ],
+  "ausdruecke": [
+    "freude",
+    "ruhig",
+    "traurig",
+    "veraergert",
+    "ueberrascht",
+    "verlegen"
+  ]
+}

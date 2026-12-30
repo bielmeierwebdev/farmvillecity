@@ -1,0 +1,234 @@
+import { animalById, ELVES, HOUSES, monsterById, NPCS, zoneOf, type Season, type Tool } from '@fc/content';
+import { dateOf, gateOpen, done, gone, houseStands, inHome, isRain, isRipe, mineLayout, stageOf, type Look, type SaveState } from '@fc/rules';
+import Phaser from 'phaser';
+import { act, isBusy, onEvents } from '../state/act';
+import { clock, DAY_END } from '../state/clock';
+import { useGame } from '../state/store';
+import { openPanel, useUi } from '../state/ui';
+import { leaveRoom, touch, useHand, enter, type Stage } from './actions';
+import { CHUNK, drawField, drawGround, hasWater, PX, type GroundSheet } from './ground';
+import { spritesIn, type Sprite } from './objects';
+import { findPath, type Cell } from './path';
+import { newFrame, standOf, type Dir, type Stand } from './people';
+import { coverOf, inGreenhouse, placeOf, roomIdOf, type Place } from './places';
+import symbols from './symbole.json';
+import { recolor, sheetKey, sheetUrl } from './tint';
+import { sfx } from './sound';
+import { guestStands } from './feast';
+import { darkness, isNight, Sky } from './weather';
+
+/** Eine Kachel misst 32 Einheiten. Landschaft hat 16 Pixel je Kachel und wird verdoppelt, Figuren haben 32. */
+export const U = 32;
+const ROW: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 3 }, STEP: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
+const WALK = 5.5, FAR = 3e6;
+interface Chunk { cx: number; cy: number; ground: Phaser.GameObjects.Image; frames: string[]; field: Phaser.GameObjects.Image | null; fieldSig: string; sig: string; items: Item[]; used: number }
+interface Item { o: Phaser.GameObjects.Image; s: Phaser.GameObjects.Image | null; b: Phaser.GameObjects.Image | null; tall: boolean; light: number; x: number; y: number }
+interface Person { body: Phaser.GameObjects.Sprite; shade: Phaser.GameObjects.Image }
+interface Beast { id: number | 'pet' | 'horse' | string; kind: string; x: number; y: number; tx: number; ty: number; wait: number; flip: boolean; row: number; o: Phaser.GameObjects.Image; foe?: number; push: number; cool: number }
+
+export class WorldScene extends Phaser.Scene implements Stage {
+  place!: Place; dir: Dir = 'down';
+  px = 131; py = 63; moving = false; busy = false;
+  private season!: Season; private chunks = new Map<string, Chunk>(); private groundSig = ''; private sheet!: GroundSheet; private tick = 0;
+  private me!: Phaser.GameObjects.Sprite; private meShade!: Phaser.GameObjects.Image; private look = ''; private people = new Map<string, Person>(); private stands = new Map<string, Stand>(); private beasts: Beast[] = []; private beastSig = ''; private elves = new Map<number, Phaser.GameObjects.Image>();
+  private inner: Phaser.GameObjects.GameObject[] = []; private innerSig = ''; private dark!: Phaser.GameObjects.Rectangle; private lamps: Phaser.GameObjects.Image[] = []; private sky!: Sky; private skyG!: Phaser.GameObjects.Graphics; private mark!: Phaser.GameObjects.Graphics;
+  private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>; private route: Cell[] = []; private aim: { x: number; y: number } | null = null; private stick: { x: number; y: number } | null = null; private lastCam = { x: 0, y: 0 }; private saved = 0; private off: (() => void)[] = []; private ready = false; private hurtUntil = 0; private step = 0;
+  /** Meldet der Oberfläche, dass alles geladen ist */
+  onReady: () => void = () => {};
+  constructor() { super('welt'); }
+  private get s(): SaveState { return useGame.getState().state!; }
+
+  // ---- Laden ----
+  preload() {
+    this.season = dateOf(this.s.clock.dayIndex).season; this.loadSeason(this.season); this.load.atlas('fest', '/assets/welt/fest.png', '/assets/welt/fest.json'); this.load.spritesheet('symbole', '/assets/welt/symbole.png', { frameWidth: 16, frameHeight: 16 });
+    for (const n of NPCS) { this.load.spritesheet(`${n.id}-laufen`, `/assets/bewohner/${n.id}-laufen.png`, { frameWidth: 48, frameHeight: 72 }); this.load.spritesheet(`${n.id}-stehen`, `/assets/bewohner/${n.id}-stehen.png`, { frameWidth: 48, frameHeight: 72 }); }
+    this.load.image('roh', sheetUrl(this.s.profile.look));
+  }
+  private loadSeason(q: Season) { if (!this.textures.exists(`dinge-${q}`)) { this.load.atlas(`dinge-${q}`, `/assets/welt/dinge-${q}.png`, `/assets/welt/dinge-${q}.json`); this.load.image(`boden-${q}`, `/assets/welt/boden-${q}.png`); this.load.json(`plan-${q}`, `/assets/welt/dinge-${q}.json`); } }
+  create() {
+    const kb = this.input.keyboard!, K = Phaser.Input.Keyboard.KeyCodes; this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D }, false) as typeof this.keys;
+    this.glow(); this.useSheet(); this.dress('roh');
+    this.meShade = this.shade(); this.me = this.add.sprite(0, 0, this.look, 8).setOrigin(0.5, 69 / 72); this.mark = this.add.graphics().setDepth(-5e5);
+    this.dark = this.add.rectangle(0, 0, 10, 10, 0, 0).setOrigin(0).setScrollFactor(0).setDepth(FAR); this.skyG = this.add.graphics().setScrollFactor(0).setDepth(FAR + 2); this.sky = new Sky(this.skyG);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.click(p)); this.scale.on('resize', () => this.fit());
+    const start = this.s.clock.minute > 0 || this.s.clock.dayIndex > 0 ? roomIdOf(this.s, 'haus') : 'welt'; this.place = placeOf(this.s, start); if (start !== 'welt') this.wake(); else { this.px = 131; this.py = 63; } if (this.s.mine.level > 0) void act('mine', { level: 0 });
+    this.fit(); this.off.push(onEvents((l) => { for (const e of l) if (e.type === 'dayStarted') void this.newDay(); else if (e.type === 'fainted') void this.go('welt', 104, 19, 'down'); else if (e.type === 'hit' && e.target !== 'du') this.struck(Number(e.target.slice(1)), e.damage, e.dead); }));
+    const drop = () => { this.off.forEach((f) => f()); this.off = []; }; this.events.once('shutdown', drop); this.events.once('destroy', drop); this.off.push(useGame.subscribe((a, b) => { if (a.state && a.state.profile.look !== b.state?.profile.look) void this.change(); }));
+    this.off.push(useUi.subscribe((a, b) => { if (a.zoom !== b.zoom) this.fit(); })); this.ready = true; this.follow(true); this.onReady();
+  }
+  private wake() { const r = this.place.room!, b = r.furn.find((f) => f.use === 'bett')!; const c = coverOf(b); this.px = c.x + c.w; this.py = b.y; this.dir = 'down'; if (this.place.blocked(this.s, this.px, this.py)) this.py++; }
+  private useSheet() { const plan = this.cache.json.get(`plan-${this.season}`) as { meta: { block: Record<string, number>; wall?: number; wand: number } }; this.sheet = { image: this.textures.get(`boden-${this.season}`).getSourceImage() as HTMLImageElement, block: plan.meta.block, wall: plan.meta.wand }; }
+  private dress(raw: string, look?: Look) { const l = look ?? this.s.profile.look, k = sheetKey(l); if (!this.textures.exists(k)) { const c = recolor(this.textures.get(raw).getSourceImage() as HTMLImageElement, l), t = this.textures.addCanvas(k, c)!; for (let r = 0; r < 4; r++) for (let i = 0; i < 10; i++) t.add(r * 10 + i, 0, i * 48, r * 72, 48, 72); } if (!look) this.look = k; }
+  private load1(run: () => void) { return new Promise<void>((ok) => { run(); if (!this.load.list.size) { ok(); return; } this.load.once('complete', () => ok()); this.load.start(); }); }
+  private async change() { const l = this.s.profile.look, raw = `roh-${l.hair}-${l.cut}`; await this.load1(() => { if (!this.textures.exists(raw)) this.load.image(raw, sheetUrl(l)); }); this.dress(raw); this.me.setTexture(this.look, 8); }
+  /** Weiche Lichtscheibe in fünf harten Stufen, damit sie zur Pixelgrafik passt */
+  private glow() { if (this.textures.exists('schein')) return; const c = this.textures.createCanvas('schein', 64, 64)!, g = c.context; for (let i = 9; i > 0; i--) { g.fillStyle = `rgba(255,${206 - i * 3},${120 - i * 4},0.05)`; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (Math.hypot(x - 31.5, y - 31.5) + ((x + y) % 2 ? 0.9 : -0.9) < i * 3.5) g.fillRect(x, y, 1, 1); } c.refresh(); const s = this.textures.createCanvas('fleck', 28, 10)!; s.context.fillStyle = 'rgba(28,16,48,0.34)'; for (let y = 0; y < 10; y++) for (let x = 0; x < 28; x++) if (((x - 13.5) / 14) ** 2 + ((y - 4.5) / 5) ** 2 < 1) s.context.fillRect(x, y, 1, 1); s.refresh(); }
+  private shade() { return this.add.image(0, 0, 'fleck').setDepth(-9e5 + 2); }
+  private fit() { const dpr = window.devicePixelRatio || 1, w = this.scale.width, h = this.scale.height, z = Math.max(1, Math.round((56 * dpr * useUi.getState().zoom) / U)); this.cameras.main.setZoom(z).setRoundPixels(true); this.dark.setScale(1); this.dark.setSize(w, h); this.follow(true); }
+  /** Bildschirmfeste Ebenen gleichen den Kamerazoom aus */
+  private pin() { const c = this.cameras.main, z = c.zoom, x = (c.width - c.width / z) / 2, y = (c.height - c.height / z) / 2; this.dark.setPosition(x, y); this.skyG.setPosition(x, y); }
+
+  // ---- Ortswechsel ----
+  async go(id: string, x: number, y: number, dir: Dir) {
+    this.busy = true; this.route = []; this.aim = null; sfx('tuer'); useUi.setState({ fade: true, riding: false }); await this.wait(220); this.clearPlace(); this.place = placeOf(this.s, id); this.px = x; this.py = y; this.dir = dir; useUi.setState({ place: id }); this.follow(true); this.update(0, 0); await this.wait(60); useUi.setState({ fade: false }); this.busy = false;
+  }
+  private wait(ms: number) { return new Promise<void>((ok) => setTimeout(ok, ms)); }
+  private clearPlace() { for (const c of this.chunks.values()) this.dropChunk(c); this.chunks.clear(); this.inner.forEach((o) => o.destroy()); this.inner = []; this.innerSig = ''; this.beasts.forEach((b) => b.o.destroy()); this.beasts = []; this.beastSig = ''; for (const p of this.people.values()) { p.body.destroy(); p.shade.destroy(); } this.people.clear(); this.stands.clear(); for (const e of this.elves.values()) e.destroy(); this.elves.clear(); this.lamps.forEach((l) => l.destroy()); this.lamps = []; }
+  private async newDay() {
+    this.busy = true; useUi.setState({ fade: true, riding: false }); await this.wait(260); const q = dateOf(this.s.clock.dayIndex).season; if (q !== this.season) { await this.load1(() => this.loadSeason(q)); this.season = q; this.useSheet(); this.groundSig = ''; }
+    this.clearPlace(); this.place = placeOf(this.s, roomIdOf(this.s, 'haus')); this.wake(); useUi.setState({ place: this.place.id }); this.follow(true); await this.wait(200); useUi.setState({ fade: false }); this.busy = false;
+  }
+
+  // ---- Abfragen für Aktionen ----
+  npcAt(x: number, y: number) { for (const w of this.stands.values()) if (Math.round(w.x) === x && (Math.round(w.y) === y || Math.round(w.y) === y + 1)) return w.id; return null; }
+  animalAt(x: number, y: number) { const b = this.beasts.find((q) => q.foe === undefined && Math.abs(q.x - x) < 0.8 && Math.abs(q.y - y) < 0.8); return b ? (b.id as number | 'pet' | 'horse') : null; }
+  foeAt(x: number, y: number) { const [dx, dy] = STEP[this.dir]; let best: Beast | null = null, d = 1.9; for (const b of this.beasts) { if (b.foe === undefined) continue; const q = Math.hypot(b.x - this.px, b.y - this.py); if (q < d && ((b.x - this.px) * dx + (b.y - this.py) * dy > -0.3 || (Math.round(b.x) === x && Math.round(b.y) === y))) { d = q; best = b; } } return best?.foe ?? null; }
+  async swing(tool: Tool, x: number, y: number, n = 1) {
+    const f = symbols.ids[`${tool}-${this.s.player.tools[tool]}` as keyof typeof symbols.ids] ?? 0, side = this.dir === 'left' ? -1 : 1; if (Math.abs(x - this.px) + Math.abs(y - this.py) < 3) this.face(x, y);
+    for (let i = 0; i < n; i++) { const [dx, dy] = STEP[this.dir], o = this.add.image((this.px + 0.5 + dx * 0.5) * U, (this.py + 0.35 + dy * 0.45) * U, 'symbole', f).setOrigin(0.15, 0.85).setScale(2 * side, 2).setAngle(-70 * side).setDepth(this.me.depth + (dy < 0 ? -1 : 1)); await new Promise<void>((ok) => this.tweens.add({ targets: o, angle: (tool === 'giesskanne' ? 20 : 60) * side, duration: tool === 'giesskanne' ? 240 : 170, ease: 'Quad.easeIn', onComplete: () => { o.destroy(); ok(); } })); sfx(tool); this.spark(x, y, tool); if (i + 1 < n) await this.wait(50); }
+  }
+  private spark(x: number, y: number, tool: Tool) { const c = { giesskanne: [0x8cd4f4, 0x4c9ed6], hacke: [0x9c5c34, 0x6c3c24], spitzhacke: [0xc8c4d4, 0x8c8898], axt: [0xd8a05c, 0x9c6434], sense: [0x84d048, 0x44a83c], angel: [0xffffff, 0xa8d8f0], schwert: [0xffffff, 0xf0e8a0] }[tool]; for (let i = 0; i < 6; i++) { const o = this.add.rectangle((x + 0.5) * U, (y + 0.6) * U, 4, 4, c[i % 2]).setDepth(FAR - 1), a = Math.random() * 6.3; this.tweens.add({ targets: o, x: o.x + Math.cos(a) * 22, y: o.y - 8 + Math.sin(a) * 14, alpha: 0, duration: 320, onComplete: () => o.destroy() }); } }
+  private struck(i: number, damage: number, dead: boolean) { const b = this.beasts.find((q) => q.foe === i); if (!b) return; const t = this.add.text(b.o.x, b.o.y - 40, String(damage), { fontFamily: "'Jersey 15'", fontSize: '26px', color: '#fff4b0', stroke: '#3a1f33', strokeThickness: 5 }).setOrigin(0.5).setDepth(FAR - 1); this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 700, onComplete: () => t.destroy() }); const a = Math.atan2(b.y - this.py, b.x - this.px); b.push = 180; b.tx = Math.cos(a); b.ty = Math.sin(a); b.o.setTintFill(0xffffff); this.time.delayedCall(90, () => b.o.active && b.o.clearTint()); if (dead) { this.beasts = this.beasts.filter((q) => q !== b); this.tweens.add({ targets: b.o, alpha: 0, scaleY: 0.4, duration: 260, onComplete: () => b.o.destroy() }); } }
+
+  // ---- Eingabe ----
+  private face(x: number, y: number) { const dx = x - this.px, dy = y - this.py; if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) return; this.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; }
+  /** Kachel, auf die sich eine Aktion bezieht */
+  target(): Cell { const [a, b] = STEP[this.dir]; return [Math.round(this.px) + a, Math.round(this.py) + b]; }
+  joystick(v: { x: number; y: number } | null) { this.stick = v; if (v) this.route = []; }
+  private click(p: Phaser.Input.Pointer) {
+    if (this.paused()) return; const w = this.cameras.main.getWorldPoint(p.x, p.y), x = Math.floor(w.x / U), y = Math.floor(w.y / U), near = Math.max(Math.abs(x - this.px), Math.abs(y - this.py)) < 1.6;
+    if (near) { this.face(x, y); void this.act(x, y, true); return; }
+    const from: Cell = [Math.round(this.px), Math.round(this.py)], solid = this.place.blocked(this.s, x, y) || !!this.npcAt(x, y), path = findPath((a, b) => this.place.blocked(this.s, a, b), from, [x, y], 9000); if (!path) return; if (solid) path.pop(); this.route = path; this.aim = { x, y };
+  }
+  /** Leertaste oder Tippen: erst anfassen, sonst Werkzeug oder Gegenstand benutzen */
+  async act(x?: number, y?: number, tool = true) {
+    if (this.busy || this.paused() || isBusy()) return; const [a, b] = x === undefined ? this.target() : [x, y!]; this.busy = true;
+    try { if (await touch(this, a, b)) return; if (x === undefined && (await touch(this, Math.round(this.px), Math.round(this.py)))) return; if (tool) await useHand(this, a, b); } finally { this.busy = false; }
+  }
+  paused() { return !!useUi.getState().panel || useUi.getState().fade || document.hidden; }
+
+  // ---- Ablauf ----
+  override update(_t: number, dt: number) {
+    if (!this.ready || !useGame.getState().state) return; dt = Math.min(dt, 50); this.step += dt; newFrame(); const s = this.s, stop = this.paused();
+    if (!stop) { clock.tick(dt); if ((this.saved += dt) > 30_000) { this.saved = 0; if (!isBusy()) void act('wait'); } if (clock.minute >= DAY_END && !isBusy() && !this.busy) { this.busy = true; void act('sleep', { collapsed: true }).finally(() => { this.busy = false; }); } if (!this.busy) this.walk(dt / 1000); } else this.moving = false;
+    const outside = this.place.kind === 'welt', night = isNight(clock.minute, this.season); if (outside) this.stream(s, night); else this.drawInner(s); this.folk(s); this.animals(s, dt, stop); if (outside) this.showElves(s); this.draw(); this.follow(false); this.shine(night || (this.place.kind === 'mine' && !!zoneOf(this.place.level!).dark));
+    const cam = this.cameras.main, d = this.place.kind === 'mine' ? { color: 0x100c24, alpha: zoneOf(this.place.level!).dark ? 0.62 : 0.24 } : outside ? darkness(clock.minute, this.season, isRain(s.clock.weather)) : { color: 0x141c50, alpha: night ? 0.16 : 0 }; this.dark.setFillStyle(d.color, d.alpha); this.pin();
+    const dx = (cam.scrollX - this.lastCam.x), dy = (cam.scrollY - this.lastCam.y); this.lastCam = { x: cam.scrollX, y: cam.scrollY }; this.sky.draw(cam.width / cam.zoom, cam.height / cam.zoom, 2, dt, s.clock.weather, this.season, outside, Math.abs(dx) > 200 ? 0 : dx, Math.abs(dy) > 200 ? 0 : dy);
+  }
+  private walk(dt: number) {
+    const k = this.keys; let vx = (k.right.isDown || k.d.isDown ? 1 : 0) - (k.left.isDown || k.a.isDown ? 1 : 0), vy = (k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0); if (vx || vy) { this.route = []; this.aim = null; } if (this.stick) { vx = this.stick.x; vy = this.stick.y; }
+    if (!vx && !vy && this.route.length) { const [x, y] = this.route[0]!, dx = x - this.px, dy = y - this.py, d = Math.hypot(dx, dy); if (d < 0.09) { this.route.shift(); if (!this.route.length && this.aim) this.arrive(); return; } vx = dx / d; vy = dy / d; if (d < WALK * dt) { this.px = x; this.py = y; return; } } else if (!this.route.length && this.aim) this.arrive();
+    const n = Math.hypot(vx, vy); this.moving = n > 0.15; if (!this.moving) return; const v = (WALK * (useUi.getState().riding ? 1.6 : 1) * dt) / Math.max(1, n); vx *= v; vy *= v;
+    if (Math.abs(vx) > Math.abs(vy) * 1.05) this.dir = vx > 0 ? 'right' : 'left'; else if (Math.abs(vy) > Math.abs(vx) * 1.05) this.dir = vy > 0 ? 'down' : 'up';
+    const a = this.px, b = this.py; if (!this.hit(this.px + vx, this.py)) this.px += vx; else if (!vy) this.nudge(0, Math.abs(vx)); if (!this.hit(this.px, this.py + vy)) this.py += vy; else if (!vx) this.nudge(1, Math.abs(vy)); if (a === this.px && b === this.py) { this.moving = false; if (this.route.length) { this.route = []; this.aim = null; } }
+    this.door();
+  }
+  /** Stößt man mit der Schulter an eine Ecke, rutscht die Figur daran vorbei */
+  private nudge(axis: 0 | 1, v: number) { const [dx, dy] = STEP[this.dir], c = axis ? this.px : this.py, m = Math.round(c), x = Math.round(this.px) + dx, y = Math.round(this.py) + dy; if (this.place.blocked(this.s, x, y)) return; const d = m - c; if (Math.abs(d) < 0.02) return; const t = Math.sign(d) * Math.min(Math.abs(d), v); if (axis) { if (!this.hit(this.px + t, this.py)) this.px += t; } else if (!this.hit(this.px, this.py + t)) this.py += t; }
+  private hit(x: number, y: number) { for (const [a, b] of [[-0.3, -0.18], [0.3, -0.18], [-0.3, 0.34], [0.3, 0.34]] as const) { const X = Math.floor(x + 0.5 + a), Y = Math.floor(y + 0.5 + b); if (this.place.blocked(this.s, X, Y) && !(this.place.blocked(this.s, Math.round(this.px), Math.round(this.py)) && X === Math.round(this.px) && Y === Math.round(this.py))) return true; } return false; }
+  private door() {
+    if (this.busy) return; const x = Math.round(this.px), y = Math.round(this.py);
+    if (this.place.kind === 'raum') { if (y >= this.place.h && x === this.place.room!.door) { this.busy = true; void leaveRoom(this); } return; }
+    if (this.place.kind !== 'welt' || this.dir !== 'up' || this.py > y + 0.02) return; void this.tryDoor(x, y);
+  }
+  private async tryDoor(x: number, y: number) { const h = HOUSES.find((q) => q.x + q.door === x && q.y + q.h === y); if (!h || this.busy || h.id === 'silo' || this.place.kind !== 'welt') return; if (!houseStands(this.s, h)) return; this.busy = true; try { await enter(this, h.id); } finally { this.busy = false; } }
+  private arrive() { const g = this.aim!; this.aim = null; if (Math.max(Math.abs(g.x - this.px), Math.abs(g.y - this.py)) > 1.6 || (Math.round(this.px) === g.x && Math.round(this.py) === g.y && !this.place.blocked(this.s, g.x, g.y))) { if (Math.round(this.px) === g.x && Math.round(this.py) === g.y) void this.act(g.x, g.y, false); return; } this.face(g.x, g.y); void this.act(g.x, g.y, false); }
+  private follow(hard: boolean) {
+    const c = this.cameras.main, W = this.place.w * U, H = this.place.h * U, vw = c.width / c.zoom, vh = c.height / c.zoom, top = this.place.kind === 'raum' ? -3 * U : 0, tx = (this.px + 0.5) * U, ty = (this.py + 0.2) * U; const fx = W <= vw ? W / 2 : Phaser.Math.Clamp(tx, vw / 2, W - vw / 2), fy = H - top <= vh ? (H + top) / 2 : Phaser.Math.Clamp(ty, top + vh / 2, H + (top ? U : 0) - vh / 2);
+    const m = c.midPoint, k = hard ? 1 : 0.16, x = c.scrollX + c.width / 2, y = c.scrollY + c.height / 2; void m; const nx = Math.abs(fx - x) < 0.6 ? fx : x + (fx - x) * k, ny = Math.abs(fy - y) < 0.6 ? fy : y + (fy - y) * k; c.centerOn(nx, ny);
+  }
+  private draw() {
+    const X = (this.px + 0.5) * U, Y = (this.py + 0.5) * U + 10, row = ROW[this.dir], blink = this.step % 3600 < 130, ride = useUi.getState().riding; this.me.setPosition(Math.round(X), Math.round(Y) - (ride ? 26 : 0)).setDepth(Y + (ride ? 1 : 0)).setFrame(row * 10 + (this.moving && !ride ? Math.floor(this.step / 90) % 8 : blink ? 9 : 8)).setAlpha(this.step < this.hurtUntil && Math.floor(this.step / 90) % 2 ? 0.4 : 1); this.meShade.setPosition(Math.round(X), Math.round(Y) - 2);
+    this.mark.clear(); if (!this.paused() && !this.busy) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); }
+  }
+
+  // ---- Außenkarte ----
+  private dropChunk(c: Chunk) { c.ground.destroy(); c.field?.destroy(); for (const k of c.frames) this.textures.remove(k); if (this.textures.exists(`feld-${c.cx}-${c.cy}`)) this.textures.remove(`feld-${c.cx}-${c.cy}`); c.items.forEach((i) => this.dropItem(i)); }
+  private dropItem(i: Item) { i.o.destroy(); i.s?.destroy(); i.b?.destroy(); }
+  private stream(s: SaveState, night: boolean) {
+    const sig = `${this.season}|${done(s, 'markt')}|${gateOpen(s, 'bruecke')}`; if (sig !== this.groundSig) { this.groundSig = sig; for (const c of this.chunks.values()) this.dropChunk(c); this.chunks.clear(); }
+    const c = this.cameras.main, S = CHUNK * U, x0 = Math.max(0, Math.floor((c.worldView.x - 64) / S)), x1 = Math.min(15, Math.floor((c.worldView.right + 64) / S)), y0 = Math.max(0, Math.floor((c.worldView.y - 32) / S)), y1 = Math.min(11, Math.floor((c.worldView.bottom + 200) / S)); this.tick++; let made = 0; const f = Math.floor(this.step / 260) % 4;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const id = `${x},${y}`; let k = this.chunks.get(id); if (!k) { if (made++ > 5) continue; k = this.makeChunk(s, x, y); this.chunks.set(id, k); } k.used = this.tick; k.ground.setVisible(true);
+      if (k.frames.length > 0 && hasWater(x, y)) { if (k.frames.length < 4 && made === 0) { made++; k.frames.push(this.paint(s, x, y, k.frames.length)); } if (k.frames.length === 4) k.ground.setTexture(k.frames[f]!); }
+      this.dressChunk(s, k, night);
+    }
+    if (this.chunks.size > 26) for (const [id, k] of [...this.chunks].sort((a, b) => a[1].used - b[1].used).slice(0, this.chunks.size - 26)) if (k.used < this.tick) { this.dropChunk(k); this.chunks.delete(id); }
+    const mx = (this.px + 0.5) * U, my = (this.py + 0.5) * U; for (const k of this.chunks.values()) for (const i of k.items) if (i.tall) { const b = i.o, cover = b.y > my + 14 && Math.abs(b.x - mx) < b.displayWidth * 0.42 && b.y - b.displayHeight * 0.92 < my - 8; b.setAlpha(cover ? 0.5 : 1); }
+  }
+  private paint(s: SaveState, x: number, y: number, frame: number) { const k = `boden-${x}-${y}-${frame}`; if (this.textures.exists(k)) this.textures.remove(k); const t = this.textures.createCanvas(k, PX, PX)!; drawGround(t.context, this.sheet, s, x, y, frame); t.refresh(); return k; }
+  private makeChunk(s: SaveState, cx: number, cy: number): Chunk { const k = this.paint(s, cx, cy, 0); return { cx, cy, frames: [k], ground: this.add.image(cx * CHUNK * U, cy * CHUNK * U, k).setOrigin(0).setScale(2).setDepth(-1e6), field: null, fieldSig: '', sig: '', items: [], used: this.tick }; }
+  private seen = new WeakMap<object, number>(); private nr = 0;
+  private ref(o: object) { let n = this.seen.get(o); if (!n) this.seen.set(o, (n = ++this.nr)); return n; }
+  private dressChunk(s: SaveState, k: Chunk, night: boolean) {
+    const quick = `${this.ref(s.world)}|${this.ref(s.farm)}|${s.clock.dayIndex}|${night}|${s.mail.filter((m) => !m.read).length > 0}|${Math.floor(clock.minute / 10)}`; if (k.sig === quick) return; k.sig = quick;
+    const X = k.cx * CHUNK, Y = k.cy * CHUNK, field = Object.entries(s.farm.tiles).filter(([q]) => { if (q.startsWith('g:')) return false; const [x, y] = q.split(',').map(Number) as [number, number]; return x >= X - 1 && y >= Y - 1 && x <= X + CHUNK && y <= Y + CHUNK; }), fs = field.map(([q, t]) => `${q}${t.w ? 'w' : ''}${t.f ?? ''}${t.crop?.id ?? ''}${t.crop?.age === 0}`).join(';');
+    if (fs !== k.fieldSig) { k.fieldSig = fs; const id = `feld-${k.cx}-${k.cy}`; if (!this.textures.exists(id)) this.textures.createCanvas(id, PX, PX); const t = this.textures.get(id) as Phaser.Textures.CanvasTexture; drawField(t.context, this.sheet, s, X, Y, CHUNK, CHUNK); t.refresh(); k.field ??= this.add.image(X * U, Y * U, id).setOrigin(0).setScale(2).setDepth(-9e5); }
+    const list = spritesIn(s, k.cx, k.cy, night), text = JSON.stringify(list), was = (k as Chunk & { text?: string }).text; if (text === was) return; (k as Chunk & { text?: string }).text = text; k.items.forEach((i) => this.dropItem(i)); k.items = list.map((q) => this.item(q));
+  }
+  private item(q: Sprite): Item {
+    const key = q.sheet === 'dinge' ? `dinge-${this.season}` : q.sheet, frame = q.sheet === 'symbole' ? symbols.ids[q.frame as keyof typeof symbols.ids] ?? 0 : q.frame, x = q.x * 2, y = q.y * 2, o = this.add.image(x, y, key, frame).setScale(2).setDepth((q.z ?? q.y) * 2); if (q.sheet === 'symbole') o.setOrigin(0.5, 0.9);
+    const has = q.shadow && q.sheet !== 'symbole' && this.textures.get(key).has(`${q.frame}~s`), s = has ? this.add.image(x, y, key, `${q.frame}~s`).setScale(2).setDepth(-8e5) : null, b = q.bubble ? this.add.image(x, y - o.displayHeight - 4, 'symbole', (symbols.ids as Record<string, number>)[q.bubble] ?? 0).setScale(1.5).setDepth(FAR - 3) : null;
+    if (b) this.tweens.add({ targets: b, y: b.y - 6, duration: 520, yoyo: true, repeat: -1 }); return { o, s, b, tall: !!q.tall, light: q.light ?? 0, x, y };
+  }
+  private shine(on: boolean) { const at: [number, number, number][] = on ? [...this.chunks.values()].flatMap((c) => c.items.filter((i) => i.light).map((i): [number, number, number] => [i.x, i.y - i.o.displayHeight * 0.7, i.light])) : []; if (on) at.push([(this.px + 0.5) * U, this.py * U, this.place.kind === 'mine' ? 130 : 60]); while (this.lamps.length < at.length) this.lamps.push(this.add.image(0, 0, 'schein').setBlendMode(Phaser.BlendModes.ADD).setDepth(FAR + 1)); this.lamps.forEach((l, i) => { const p = at[i]; l.setVisible(!!p); if (p) l.setPosition(Math.round(p[0]), Math.round(p[1])).setScale(p[2] / 16); }); }
+
+  // ---- Innenräume und Mine ----
+  private drawInner(s: SaveState) {
+    const p = this.place, sig = p.kind === 'mine' ? `${p.id}|${s.mine.gone.length}|${s.world.flags.length}` : `${p.id}|${p.id === 'gewaechshaus' ? this.ref(s.farm) : ''}`; if (sig === this.innerSig) return; this.innerSig = sig; this.inner.forEach((o) => o.destroy()); this.inner = [];
+    const put = (frame: string, x: number, y: number, z: number, sheet = 'fest') => { const o = this.add.image(x, y, sheet, frame).setScale(2).setDepth(z); this.inner.push(o); return o; }, paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D, tex: (frame: string, sx: number, sy: number, w: number, h: number, x: number, y: number) => void) => void, x: number, y: number) => { if (this.textures.exists('innen')) this.textures.remove('innen'); const t = this.textures.createCanvas('innen', w, h)!, src = this.textures.get('fest').getSourceImage() as HTMLImageElement; draw(t.context, (f, sx, sy, a, b, dx, dy) => { const q = this.textures.getFrame('fest', f)!; t.context.drawImage(src, q.cutX + sx, q.cutY + sy, a, b, dx, dy, a, b); }); t.refresh(); this.inner.push(this.add.image(x, y, 'innen').setOrigin(0).setScale(2).setDepth(-1e6)); };
+    if (p.kind === 'raum') {
+      const r = p.room!; paint(r.w * 16, (r.h + 4) * 16, (g, tex) => { for (let x = 0; x < r.w; x++) tex(`w-${r.wall}`, (x % 4) * 16, 0, 16, 48, x * 16, 0); for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) tex(`b-${r.floor}`, (x % 4) * 16, (y % 4) * 16, 16, 16, x * 16, (y + 3) * 16); g.fillStyle = 'rgba(40,20,48,0.22)'; g.fillRect(0, 48, r.w * 16, 4); tex('b-beet', 0, 0, 16, 16, r.door * 16, (r.h + 3) * 16); g.fillStyle = 'rgba(255,240,180,0.45)'; g.fillRect(r.door * 16, (r.h + 3) * 16, 16, 16); }, 0, -3 * U);
+      for (const f of r.furn) { const c = coverOf(f), wall = f.y < 0; put(`m-${f.art}`, (c.x + c.w / 2) * U, (f.y + 1) * U - (wall ? 22 : 4), f.art === 'teppich' ? -5e5 + 1 : wall ? -5e5 : (f.y + 1) * U - 4); }
+      if (p.id === 'gewaechshaus') { const id = 'beet-innen'; if (this.textures.exists(id)) this.textures.remove(id); const t = this.textures.createCanvas(id, 160, 64)!; for (let y = 0; y < 4; y++) for (let x = 0; x < 10; x++) { const q = this.textures.getFrame('fest', 'b-beet')!; t.context.drawImage(this.textures.get('fest').getSourceImage() as HTMLImageElement, q.cutX + (x % 4) * 16, q.cutY + y * 16, 16, 16, x * 16, y * 16, 16, 16); } this.inner.push(this.add.image(2 * U, 3 * U, id).setOrigin(0).setScale(2).setDepth(-9e5)); const f = 'feld-innen'; if (this.textures.exists(f)) this.textures.remove(f); const u = this.textures.createCanvas(f, 160, 64)!; drawField(u.context, this.sheet, s, 2, 3, 10, 4, true); u.refresh(); t.refresh(); this.inner.push(this.add.image(2 * U, 3 * U, f).setOrigin(0).setScale(2).setDepth(-8e5)); for (const [k, q] of Object.entries(s.farm.tiles)) if (k.startsWith('g:') && q.crop && inGreenhouse(p, ...(k.slice(2).split(',').map(Number) as [number, number]))) { const [x, y] = k.slice(2).split(',').map(Number) as [number, number]; put(`p-${q.crop.id}-${stageOf(q)}`, (x + 0.5) * U, y * U + 28, y * U + 28); void isRipe; } }
+      return;
+    }
+    const l = mineLayout(p.seed!, p.level!), z = zoneOf(p.level!), pond = new Set(l.pond.map((q) => q.join()));
+    paint(l.w * 16, l.h * 16, (g, tex) => { g.fillStyle = '#120c18'; g.fillRect(0, 0, l.w * 16, l.h * 16); for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) { if (!l.open[y]![x]) continue; tex(`b-${z.id}`, (x % 4) * 16, (y % 4) * 16, 16, 16, x * 16, y * 16); if (pond.has(`${x},${y}`)) { g.fillStyle = '#2c70ae'; g.fillRect(x * 16, y * 16, 16, 16); g.fillStyle = '#8cd4f4'; g.fillRect(x * 16 + ((x * 5) % 9), y * 16 + ((y * 7) % 11), 5, 1); } if (!l.open[y - 1]?.[x]) { tex(`w-${z.id}`, (x % 4) * 16, 16, 16, 32, x * 16, y * 16 - 32); g.fillStyle = 'rgba(16,8,24,0.35)'; g.fillRect(x * 16, y * 16, 16, 3); } } }, 0, 0);
+    put('leiter', (l.start[0] + 0.5) * U, (l.start[1] + 1) * U - 4, (l.start[1] + 1) * U - 6); for (const r of l.rocks) if (!gone(s, `r${r.i}`, p.level)) put(`e-${z.id}-${r.ore}-${r.v}`, (r.x + 0.5) * U, (r.y + 1) * U - 5, (r.y + 1) * U - 5);
+    if (l.chest) put(s.world.flags.includes(`kiste${p.level}`) ? 'truhe-an' : 'truhe', (l.chest[0] + 0.5) * U, (l.chest[1] + 1) * U - 5, (l.chest[1] + 1) * U - 5, `dinge-${this.season}`); const h = s.mine.gone.find((k) => k.startsWith(`${p.level}:s`)); if (h) { const [x, y] = h.split(':s')[1]!.split(',').map(Number) as [number, number]; put('schacht', (x + 0.5) * U, (y + 1) * U - 4, -5e5 + 1); }
+    for (const e of ELVES) if (e.level === p.level) put(`elfe-${e.id % 9}-0`, (e.x + 0.5) * U, (e.y + 1) * U - 5, (e.y + 1) * U - 5);
+  }
+  private showElves(s: SaveState) { for (const e of ELVES) { if (e.level) continue; const near = Math.hypot(e.x - this.px, e.y - this.py) < 4.5 && s.world.elves[e.id] !== s.clock.dayIndex; let o = this.elves.get(e.id); if (near && !o) { o = this.add.image((e.x + 0.5) * U, (e.y + 1) * U - 6, 'fest', `elfe-${e.id % 9}-0`).setScale(2).setDepth((e.y + 1) * U - 6).setAlpha(0); this.elves.set(e.id, o); this.tweens.add({ targets: o, alpha: 1, duration: 400 }); } else if (!near && o) { o.destroy(); this.elves.delete(e.id); } if (near && o) o.setFrame(`elfe-${e.id % 9}-${Math.floor(this.step / 400) % 2}`); } }
+
+  // ---- Bewohner und Tiere ----
+  private folk(s: SaveState) {
+    this.stands.clear(); if (this.place.kind === 'mine') return; const v = this.cameras.main.worldView;
+    this.visitors(s);
+    for (const n of NPCS) {
+      const w = standOf(s, n.id, clock.minute), show = !!w && w.place === this.place.id; if (show) this.stands.set(n.id, w); let p = this.people.get(n.id); const X = show ? (w.x + 0.5) * U : 0, Y = show ? (w.y + 0.5) * U + 10 : 0;
+      if (!show || !v.contains(X, Y) && !(X > v.x - 60 && X < v.right + 60 && Y > v.y - 20 && Y < v.bottom + 90)) { if (p) { p.body.destroy(); p.shade.destroy(); this.people.delete(n.id); } continue; }
+      if (!p) { p = { body: this.add.sprite(0, 0, `${n.id}-stehen`, 0).setOrigin(0.5, 69 / 72), shade: this.shade() }; this.people.set(n.id, p); } const d = Math.hypot(w.x - this.px, w.y - this.py), dx = this.px - w.x, dy = this.py - w.y, dir: Dir = !w.moving && d < 2.4 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : w.dir;
+      p.body.setPosition(Math.round(X), Math.round(Y)).setDepth(Y); p.shade.setPosition(Math.round(X), Math.round(Y) - 2); if (w.moving && !this.paused()) p.body.setTexture(`${n.id}-laufen`, ROW[dir] * 8 + (Math.floor(this.step / 90) % 8)); else p.body.setTexture(`${n.id}-stehen`, ROW[dir] * 2 + ((this.step + X * 37) % 3900 < 140 ? 1 : 0));
+    }
+  }
+  private company = new Map<string, Person>(); private asked = new Set<string>();
+  private visitors(s: SaveState) {
+    const list = this.place.kind === 'welt' ? guestStands(s) : []; for (const [id, p] of this.company) if (!list.some((g) => g.id === id)) { p.body.destroy(); p.shade.destroy(); this.company.delete(id); }
+    for (const g of list) {
+      const k = sheetKey(g.look), raw = `roh-${g.look.hair}-${g.look.cut}`; if (!this.textures.exists(k)) { if (this.textures.exists(raw)) this.dress(raw, g.look); else if (!this.asked.has(raw)) { this.asked.add(raw); void this.load1(() => this.load.image(raw, sheetUrl(g.look))); } continue; }
+      const X = (g.x + 0.5) * U, Y = (g.y + 0.5) * U + 10; let p = this.company.get(g.id); if (!p) { p = { body: this.add.sprite(X, Y, k, 8).setOrigin(0.5, 69 / 72).setDepth(Y), shade: this.shade() }; p.shade.setPosition(X, Y - 2); this.company.set(g.id, p); }
+      const dx = this.px - g.x, dy = this.py - g.y, near = Math.hypot(dx, dy) < 2.6, dir: Dir = !near ? 'down' : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; p.body.setTexture(k, ROW[dir] * 10 + ((this.step + X * 31) % 3700 < 140 ? 9 : 8));
+    }
+  }
+  guestAt(x: number, y: number) { return this.place.kind === 'welt' ? guestStands(this.s).find((g) => g.x === x && Math.abs(g.y - y) < 1) ?? null : null; }
+  private animals(s: SaveState, dt: number, stop: boolean) {
+    const p = this.place, fair = !isRain(s.clock.weather) && this.season !== 'winter' && clock.minute > 90 && clock.minute < 720, list: { id: Beast['id']; kind: string; x: number; y: number; foe?: number }[] = [];
+    if (p.kind === 'mine') mineLayout(p.seed!, p.level!).foes.forEach((f) => { if (!gone(s, `m${f.i}`, p.level)) list.push({ id: `m${f.i}`, kind: f.id, x: f.x, y: f.y, foe: f.i }); });
+    else if (p.id === 'stall' || p.id === 'huehnerhaus') { if (!fair) inHome(s, p.id).forEach((a, i) => list.push({ id: a.id, kind: a.kind, x: 1.5 + ((i * 2.3) % (p.w - 3)), y: 2.5 + ((i * 1.7) % (p.h - 4)) })); }
+    else if (p.id === 'pferdestall') { if (s.animals.horse && !useUi.getState().riding) list.push({ id: 'horse', kind: 'pferd', x: 4, y: 3 }); }
+    else if (p.kind === 'welt') { if (fair) s.animals.list.forEach((a, i) => { const st = animalById.get(a.kind)!.home === 'stall'; list.push({ id: a.id, kind: a.kind, x: (st ? 143 : 113) + ((i * 2.3) % 7), y: 65 + ((i * 1.9) % 5) }); }); if (s.animals.pet) list.push({ id: 'pet', kind: s.animals.pet.kind, x: 134, y: 65 }); if (s.animals.horse && useUi.getState().riding) list.push({ id: 'horse', kind: 'pferd', x: this.px, y: this.py }); else if (s.animals.horse && s.farm.buildings.pferdestall) list.push({ id: 'horse', kind: 'pferd', x: 138, y: 73 }); }
+    const sig = `${p.id}|${list.map((l) => l.id).join()}|${useUi.getState().riding}`; if (sig !== this.beastSig) { this.beastSig = sig; const old = new Map(this.beasts.map((b) => [b.id, b])); this.beasts = list.map((l) => { const b = old.get(l.id); if (b) { old.delete(l.id); return b; } return { ...l, tx: l.x, ty: l.y, wait: Math.random() * 3000, flip: false, row: 0, push: 0, cool: 0, o: this.add.image(0, 0, 'fest', `t-${l.kind}-0-0`).setScale(2) }; }); for (const b of old.values()) b.o.destroy(); }
+    for (const b of this.beasts) { if (b.id === 'horse' && useUi.getState().riding) { b.x = this.px; b.y = this.py; b.row = this.dir === 'down' ? 0 : this.dir === 'up' ? 1 : 2; b.flip = this.dir === 'left'; this.pose(b, this.moving); continue; } if (stop) { this.pose(b, false); continue; } if (b.foe !== undefined) this.hunt(b, dt); else this.graze(b, dt); }
+  }
+  private pose(b: Beast, go: boolean) { const y = (b.y + 0.5) * U + 10; b.o.setFrame(`t-${b.kind}-${b.row}-${go ? Math.floor(this.step / 150) % 4 : 0}`).setFlipX(b.flip).setPosition(Math.round((b.x + 0.5) * U), Math.round(y)).setDepth(y); }
+  private head(b: Beast, dx: number, dy: number) { if (Math.abs(dx) > Math.abs(dy)) { b.row = 2; b.flip = dx < 0; } else b.row = dy > 0 ? 0 : 1; }
+  private graze(b: Beast, dt: number) { const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy); if (d < 0.08) { this.pose(b, false); if ((b.wait -= dt) > 0) return; b.wait = 1500 + Math.random() * 5000; const x = Math.round(b.x + (Math.random() - 0.5) * 5), y = Math.round(b.y + (Math.random() - 0.5) * 4); const ok = (q: number, r: number) => !this.place.blocked(this.s, q, r) && !(this.place.kind === 'raum' && r >= this.place.h); if (ok(x, y) && ok(x, Math.round(b.y)) && !(this.place.kind === 'welt' && this.s.farm.tiles[`${x},${y}`])) { b.tx = x; b.ty = y; } return; } const v = Math.min(d, (dt / 1000) * 1.4); const nx = b.x + (dx / d) * v, ny = b.y + (dy / d) * v; if (this.place.blocked(this.s, Math.round(nx), Math.round(ny))) { b.tx = b.x; b.ty = b.y; return; } b.x = nx; b.y = ny; this.head(b, dx, dy); this.pose(b, true); }
+  private hunt(b: Beast, dt: number) {
+    const m = monsterById.get(b.kind)!, fly = m.move === 'flattert', open = (x: number, y: number) => fly ? mineLayout(this.place.seed!, this.place.level!).open[Math.round(y)]?.[Math.round(x)] : !this.place.blocked(this.s, Math.round(x), Math.round(y)), t = dt / 1000;
+    if (b.push > 0) { b.push -= dt; const x = b.x + b.tx * t * 6, y = b.y + b.ty * t * 6; if (open(x, y)) { b.x = x; b.y = y; } this.pose(b, true); return; }
+    const dx = this.px - b.x, dy = this.py - b.y, d = Math.hypot(dx, dy); let v = 0; b.cool -= dt; if (d < 7 && d > 0.5) { const beat = m.move === 'huepft' ? (this.step % 900 < 420 ? 1.9 : 0) : m.move === 'flattert' ? 1 + Math.sin(this.step / 180) * 0.4 : m.move === 'taucht' ? (this.step % 2600 < 1500 ? 1 : 0.2) : 1; v = m.speed * beat * t; const x = b.x + (dx / d) * v, y = b.y + (dy / d) * v; if (open(x, b.y)) b.x = x; if (open(b.x, y)) b.y = y; this.head(b, dx, dy); } this.pose(b, v > 0 || fly); b.o.setAlpha(m.move === 'taucht' && this.step % 2600 >= 1500 ? 0.35 : 1);
+    if (d < 0.75 && b.cool <= 0 && this.step > this.hurtUntil && !isBusy()) { b.cool = 1100; this.hurtUntil = this.step + 1000; const a = Math.atan2(dy, dx), x = this.px + Math.cos(a) * 0.6, y = this.py + Math.sin(a) * 0.6; if (!this.hit(x, y)) { this.px = x; this.py = y; } this.cameras.main.shake(120, 0.004); void act('hurt', { i: b.foe! }); }
+  }
+}
+export const openMorning = openPanel;

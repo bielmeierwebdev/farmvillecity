@@ -1,0 +1,162 @@
+{
+  "kachel": 32,
+  "muster": 4,
+  "ecken": {
+    "1": "links oben",
+    "2": "rechts oben",
+    "4": "links unten",
+    "8": "rechts unten"
+  },
+  "lagen": [
+    "gras",
+    "wiese",
+    "bueschel",
+    "erdweg",
+    "pflaster",
+    "wasser",
+    "ufer",
+    "kiesel",
+    "streu",
+    "acker",
+    "nass",
+    "duenger",
+    "schatten",
+    "dinge"
+  ],
+  "arten": {
+    "wiese": {
+      "bilder": 1
+    },
+    "erdweg": {
+      "bilder": 1
+    },
+    "pflaster": {
+      "bilder": 1
+    },
+    "ufer": {
+      "bilder": 4
+    }
+  },
+  "wasser": {
+    "bilder": 4,
+    "ms": 260
+  },
+  "bauernhaus": {
+    "datei": "bauernhaus-1.png",
+    "schatten": "bauernhaus-1-schatten.png",
+    "groesse": [
+      288,
+      240
+    ],
+    "fusspunkt": [
+      132,
+      200
+    ],
+    "fuss": {
+      "x": -112,
+      "y": -64,
+      "w": 224,
+      "h": 80
+    },
+    "tuer": {
+      "x": -36,
+      "y": 24
+    }
+  },
+  "acker": {
+    "nachbarn": {
+      "1": "oben",
+      "2": "rechts",
+      "4": "unten",
+      "8": "links"
+    }
+  },
+  "zaun": {
+    "w": 32,
+    "h": 56,
+    "ueber": 24,
+    "fuss": 45,
+    "schattenbreite": 48,
+    "arten": 4
+  },
+  "tor": {
+    "w": 64,
+    "h": 104,
+    "ueber": 72,
+    "fuss": 93,
+    "schattenbreite": 80,
+    "bilder": [
+      "zu",
+      "offen"
+    ]
+  },
+  "stall": {
+    "datei": "stall-1.png",
+    "schatten": "stall-1-schatten.png",
+    "groesse": [
+      264,
+      256
+    ],
+    "fusspunkt": [
+      116,
+      236
+    ],
+    "fuss": {
+      "x": -96,
+      "y": -64,
+      "w": 192,
+      "h": 64
+    },
+    "tor": {
+      "x": 0,
+      "w": 56,
+      "h": 72
+    }
+  },
+  "baeume": {
+    "eiche": {
+      "groesse": [
+        176,
+        184
+      ],
+      "fusspunkt": [
+        82,
+        168
+      ],
+      "wuchsformen": 2
+    },
+    "birke": {
+      "groesse": [
+        112,
+        176
+      ],
+      "fusspunkt": [
+        48,
+        162
+      ],
+      "wuchsformen": 2
+    },
+    "fichte": {
+      "groesse": [
+        128,
+        192
+      ],
+      "fusspunkt": [
+        56,
+        176
+      ],
+      "wuchsformen": 2
+    },
+    "apfel": {
+      "groesse": [
+        144,
+        144
+      ],
+      "fusspunkt": [
+        66,
+        130
+      ],
+      "wuchsformen": 2
+    }
+  }
+}

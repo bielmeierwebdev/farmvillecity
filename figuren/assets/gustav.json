@@ -1,0 +1,131 @@
+{
+  "name": "Gustav Brandt",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "gustav-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "gustav-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "gustav-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#4e1c2c",
+      "#94452f",
+      "#c07650",
+      "#dc9b6c",
+      "#efbe8e",
+      "#ffdeb4"
+    ],
+    "haar": [
+      "#2f1a28",
+      "#574039",
+      "#7d6354",
+      "#a08a78",
+      "#c5b3a0",
+      "#e9dccb"
+    ],
+    "kappe": [
+      "#6a5a74",
+      "#b3a6b6",
+      "#ddd5d8",
+      "#f8f4ec",
+      "#ffffff"
+    ],
+    "hemd": [
+      "#2c3c60",
+      "#5a7ba2",
+      "#8bacc8",
+      "#b9d2de",
+      "#e4f0ee"
+    ],
+    "schuerze": [
+      "#665468",
+      "#b2a29e",
+      "#ddd0bc",
+      "#f6ecd8",
+      "#ffffff"
+    ],
+    "hose": [
+      "#2a1c28",
+      "#483338",
+      "#6b4e48",
+      "#8e6c5c",
+      "#b28f78"
+    ],
+    "schuh": [
+      "#1c1220",
+      "#382430",
+      "#573a40",
+      "#7e585a",
+      "#a98378"
+    ],
+    "brot": [
+      "#6b2f1e",
+      "#b3662a",
+      "#dd9640",
+      "#f5c26c",
+      "#ffe6a6"
+    ],
+    "mehl": [
+      "#d9cfd0",
+      "#ffffff"
+    ],
+    "bart": [
+      "#7a4c40",
+      "#a5745a",
+      "#c49272"
+    ],
+    "wange": [
+      "#dd8560"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c9bfd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#1d0f1f",
+      "#4a2a20",
+      "#7d4f2c",
+      "#b98648"
+    ],
+    "lippe": [
+      "#5c1a2c",
+      "#97443f",
+      "#bb6a55",
+      "#d78f72"
+    ]
+  }
+}

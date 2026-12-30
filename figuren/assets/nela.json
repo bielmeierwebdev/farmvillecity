@@ -1,0 +1,113 @@
+{
+  "name": "Nela Okoye",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "nela-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "nela-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "nela-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#250e1d",
+      "#4f202b",
+      "#743a31",
+      "#985640",
+      "#b9714e",
+      "#e0a06a"
+    ],
+    "haar": [
+      "#140b1a",
+      "#26182a",
+      "#402b3b",
+      "#614753",
+      "#8a6a72",
+      "#b3949a"
+    ],
+    "latz": [
+      "#6a1a46",
+      "#b23470",
+      "#ea5f98",
+      "#ff93ba",
+      "#ffc9da"
+    ],
+    "shirt": [
+      "#7a4a26",
+      "#cf9330",
+      "#f7ca4c",
+      "#ffe88c",
+      "#fffbd8"
+    ],
+    "hose": [
+      "#6a1a46",
+      "#b23470",
+      "#ea5f98",
+      "#ff93ba",
+      "#ffc9da"
+    ],
+    "schuh": [
+      "#2a1650",
+      "#4d2d86",
+      "#7a51bd",
+      "#a884dc",
+      "#d8c2f4"
+    ],
+    "bluete": [
+      "#8d7fa6",
+      "#d9d4e6",
+      "#ffffff"
+    ],
+    "wange": [
+      "#d06a58"
+    ],
+    "metall": [
+      "#6b3a22",
+      "#c07e22",
+      "#f2b833",
+      "#ffe07a"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#160913",
+      "#3d1d1b",
+      "#7c482c",
+      "#bd8248"
+    ],
+    "lippe": [
+      "#4a1328",
+      "#8f3743",
+      "#c5605a",
+      "#e8937f"
+    ]
+  }
+}

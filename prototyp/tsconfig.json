@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"ESNext","moduleResolution":"bundler","paths":{"@fl/shared":["./shared/index.ts"],"@fl/shared/pixel":["./shared/pixel.ts"]}}}

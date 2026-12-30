@@ -1,21 +1,28 @@
 {
-  "name": "farmville-life",
+  "name": "farmville-city",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "apps/*", "tools/*"],
-  "engines": { "node": "22.x" },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "dev": "concurrently -k -n server,client -c green,yellow \"npm run dev -w @fl/server\" \"npm run dev -w @fl/client\"",
-    "assets": "npm run build -w @fl/assets",
-    "db:generate": "npm run db:generate -w @fl/server",
+    "dev": "npm run assets && concurrently -k -n server,client -c green,yellow \"npm run dev -w @fc/server\" \"npm run dev -w @fc/client\"",
+    "assets": "npm run build -w @fc/assets",
+    "db:generate": "npm run db:generate -w @fc/server --",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "npm run typecheck && npm run build -w @fl/client && npm run build -w @fl/server",
-    "start": "npm run start -w @fl/server"
+    "build": "npm run assets && npm run typecheck && npm run build -w @fc/client && npm run build -w @fc/server",
+    "start": "npm run start -w @fc/server"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "concurrently": "^9.0.0",
+    "pngjs": "^7.0.0",
     "tsx": "^4.20.0",
     "typescript": "~5.9.3",
     "vitest": "^5.1.0"

@@ -1,0 +1,126 @@
+{
+  "name": "Kofi Okoye",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "kofi-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "kofi-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "kofi-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#250e1d",
+      "#4d1f2a",
+      "#6f362f",
+      "#91503a",
+      "#b06a48",
+      "#d79661"
+    ],
+    "haar": [
+      "#120b1a",
+      "#22172a",
+      "#38283b",
+      "#57424f",
+      "#7d626b"
+    ],
+    "shirt": [
+      "#6b2220",
+      "#b8481f",
+      "#ee7a28",
+      "#ffa648",
+      "#ffd488"
+    ],
+    "rucksack": [
+      "#15302c",
+      "#27523f",
+      "#3f7a4e",
+      "#69a55f",
+      "#a3cf80"
+    ],
+    "leder": [
+      "#331628",
+      "#64322f",
+      "#935238",
+      "#bd7a48",
+      "#e0a566"
+    ],
+    "hose": [
+      "#2a2036",
+      "#4a3d4e",
+      "#6d5e63",
+      "#938277",
+      "#b9a790"
+    ],
+    "strumpf": [
+      "#5e5068",
+      "#a99eae",
+      "#d9d2d4",
+      "#f6f0e8",
+      "#ffffff"
+    ],
+    "schuh": [
+      "#1a2348",
+      "#2c4480",
+      "#4a74b8",
+      "#83abdc",
+      "#c5dff2"
+    ],
+    "glas": [
+      "#4d86a8",
+      "#8cc6dc",
+      "#d3f1f4"
+    ],
+    "wange": [
+      "#bf5f48"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#160913",
+      "#3d1d1b",
+      "#78442a",
+      "#b67c44"
+    ],
+    "lippe": [
+      "#431124",
+      "#85323b",
+      "#b75650",
+      "#dc8874"
+    ]
+  }
+}

@@ -1,0 +1,542 @@
+{
+  "kachel": 16,
+  "muster": 4,
+  "vergroesserung": 4,
+  "ecken": {
+    "1": "links oben",
+    "2": "rechts oben",
+    "4": "links unten",
+    "8": "rechts unten"
+  },
+  "nachbarn": {
+    "1": "oben",
+    "2": "rechts",
+    "4": "unten",
+    "8": "links"
+  },
+  "lagen": [
+    "gras",
+    "lichtgras",
+    "schattengras",
+    "erde",
+    "platten",
+    "wasser",
+    "ufer",
+    "tief",
+    "felsschatten",
+    "fels",
+    "krumen",
+    "acker",
+    "nass",
+    "duenger",
+    "mulde",
+    "schatten",
+    "dinge"
+  ],
+  "wasser": {
+    "bilder": 4,
+    "ms": 260
+  },
+  "felswand": {
+    "w": 16,
+    "h": 48,
+    "hoch": 40,
+    "spalten": "Stelle im Muster",
+    "reihen": [
+      "mitte",
+      "endet links",
+      "endet rechts",
+      "endet beidseitig"
+    ]
+  },
+  "felssaum": {
+    "reihen": [
+      "links",
+      "rechts",
+      "unten"
+    ]
+  },
+  "treppe": {
+    "w": 32,
+    "h": 48
+  },
+  "zaun": {
+    "w": 16,
+    "h": 28,
+    "ueber": 12,
+    "fuss": 24,
+    "schattenbreite": 24,
+    "arten": 4
+  },
+  "tor": {
+    "w": 32,
+    "h": 56,
+    "ueber": 40,
+    "fuss": 52,
+    "schattenbreite": 40,
+    "bilder": [
+      "zu",
+      "offen"
+    ]
+  },
+  "bauernhaus": {
+    "datei": "bauernhaus-1.png",
+    "schatten": "bauernhaus-1-schatten.png",
+    "groesse": [
+      136,
+      120
+    ],
+    "fusspunkt": [
+      60,
+      100
+    ],
+    "fuss": {
+      "x": -48,
+      "y": -48,
+      "w": 96,
+      "h": 48
+    },
+    "tuer": {
+      "x": -15,
+      "y": 10,
+      "h": 35
+    }
+  },
+  "stall": {
+    "datei": "stall-1.png",
+    "schatten": "stall-1-schatten.png",
+    "groesse": [
+      136,
+      124
+    ],
+    "fusspunkt": [
+      58,
+      114
+    ],
+    "fuss": {
+      "x": -48,
+      "y": -48,
+      "w": 96,
+      "h": 48
+    },
+    "tuer": {
+      "x": 0,
+      "w": 28,
+      "h": 36
+    }
+  },
+  "baeume": {
+    "eiche": {
+      "groesse": [
+        64,
+        104
+      ],
+      "fusspunkt": [
+        31,
+        94
+      ],
+      "wuchsformen": 2
+    },
+    "birke": {
+      "groesse": [
+        56,
+        108
+      ],
+      "fusspunkt": [
+        27,
+        98
+      ],
+      "wuchsformen": 2
+    },
+    "fichte": {
+      "groesse": [
+        64,
+        108
+      ],
+      "fusspunkt": [
+        31,
+        98
+      ],
+      "wuchsformen": 2
+    },
+    "apfel": {
+      "groesse": [
+        64,
+        88
+      ],
+      "fusspunkt": [
+        31,
+        78
+      ],
+      "wuchsformen": 2
+    },
+    "kirsche": {
+      "groesse": [
+        84,
+        92
+      ],
+      "fusspunkt": [
+        41,
+        82
+      ],
+      "wuchsformen": 2
+    },
+    "obst": {
+      "groesse": [
+        64,
+        84
+      ],
+      "fusspunkt": [
+        31,
+        74
+      ],
+      "wuchsformen": 2
+    },
+    "palme": {
+      "groesse": [
+        72,
+        88
+      ],
+      "fusspunkt": [
+        35,
+        80
+      ],
+      "wuchsformen": 2
+    },
+    "jung": {
+      "groesse": [
+        32,
+        48
+      ],
+      "fusspunkt": [
+        15,
+        42
+      ],
+      "wuchsformen": 2
+    }
+  },
+  "dinge": {
+    "busch": {
+      "groesse": [
+        42,
+        34
+      ],
+      "fusspunkt": [
+        20,
+        28
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "beerenbusch": {
+      "groesse": [
+        42,
+        34
+      ],
+      "fusspunkt": [
+        20,
+        28
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "hasel": {
+      "groesse": [
+        42,
+        34
+      ],
+      "fusspunkt": [
+        20,
+        28
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "kraut": {
+      "groesse": [
+        16,
+        14
+      ],
+      "fusspunkt": [
+        7,
+        11
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "stein": {
+      "groesse": [
+        16,
+        14
+      ],
+      "fusspunkt": [
+        7,
+        10
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "findling": {
+      "groesse": [
+        32,
+        28
+      ],
+      "fusspunkt": [
+        15,
+        22
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "stumpf": {
+      "groesse": [
+        24,
+        22
+      ],
+      "fusspunkt": [
+        11,
+        17
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "loewenzahn": {
+      "groesse": [
+        22,
+        24
+      ],
+      "fusspunkt": [
+        10,
+        18
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "brennnessel": {
+      "groesse": [
+        22,
+        24
+      ],
+      "fusspunkt": [
+        10,
+        18
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "klee": {
+      "groesse": [
+        22,
+        24
+      ],
+      "fusspunkt": [
+        10,
+        18
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "ast": {
+      "groesse": [
+        18,
+        18
+      ],
+      "fusspunkt": [
+        8,
+        13
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "zweig": {
+      "groesse": [
+        18,
+        18
+      ],
+      "fusspunkt": [
+        8,
+        13
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "geroell": {
+      "groesse": [
+        18,
+        18
+      ],
+      "fusspunkt": [
+        8,
+        13
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "stamm": {
+      "groesse": [
+        38,
+        28
+      ],
+      "fusspunkt": [
+        18,
+        21
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "hochgras": {
+      "groesse": [
+        34,
+        34
+      ],
+      "fusspunkt": [
+        16,
+        27
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "hochgras2": {
+      "groesse": [
+        34,
+        34
+      ],
+      "fusspunkt": [
+        16,
+        27
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "hochgras3": {
+      "groesse": [
+        34,
+        34
+      ],
+      "fusspunkt": [
+        16,
+        27
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "seerose": {
+      "groesse": [
+        18,
+        14
+      ],
+      "fusspunkt": [
+        8,
+        8
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "seebluete": {
+      "groesse": [
+        18,
+        16
+      ],
+      "fusspunkt": [
+        8,
+        10
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "margerite": {
+      "groesse": [
+        18,
+        14
+      ],
+      "fusspunkt": [
+        8,
+        8
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "butterblume": {
+      "groesse": [
+        18,
+        14
+      ],
+      "fusspunkt": [
+        8,
+        8
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "nelke": {
+      "groesse": [
+        18,
+        14
+      ],
+      "fusspunkt": [
+        8,
+        8
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "setzling": {
+      "groesse": [
+        16,
+        14
+      ],
+      "fusspunkt": [
+        7,
+        11
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    }
+  }
+}

@@ -5,99 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1798289267428,
+      "when": 1798587303177,
       "tag": "0000_start",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1798293737537,
-      "tag": "0001_round_susan_delgado",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1798295128655,
-      "tag": "0002_multiplayer",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1798295130105,
-      "tag": "0003_sessions_only",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1798296497620,
-      "tag": "0004_economy",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1798298488098,
-      "tag": "0005_longterm",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1798300366968,
-      "tag": "0006_groups",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1798318634845,
-      "tag": "0007_house",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1798324145404,
-      "tag": "0008_sleep",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1798373822921,
-      "tag": "0009_village",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1798482371000,
-      "tag": "0010_ground",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1798484233525,
-      "tag": "0011_paint",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1798488348880,
-      "tag": "0012_sprinkler",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1798544665376,
-      "tag": "0013_clock",
+      "when": 1798596827994,
+      "tag": "0001_spiel",
       "breakpoints": true
     }
   ]

@@ -1,0 +1,34 @@
+/** Kleiner Pixelzeichner: weiche Formen, gerichtetes Licht, farbige Konturen. */
+const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), gam = (c) => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)));
+function lch(h) { const [R, G, B] = [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16))), l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B), a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, b = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s; return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(a, b), Math.atan2(b, a)]; }
+function rgb(L, C, h) { const a = C * Math.cos(h), b = C * Math.sin(h), l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; return [gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)]; }
+const cache = new Map();
+/** Sieben Stufen, Schatten kühl und satt, Lichter warm. Stufe 4 ist die Grundfarbe. */
+export function ramp(hex) { let r = cache.get(hex); if (r) return r; const [L, C, h] = lch(hex), to = (t, k) => { let d = t - h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return h + d * k; };
+  r = [rgb(L * 0.36, C * 0.7 + 0.015, to(-0.5, 0.3)), rgb(L * 0.55, C * 0.95 + 0.012, to(-0.4, 0.22)), rgb(L * 0.72, C * 1.05 + 0.006, to(-0.3, 0.14)), rgb(L * 0.87, C * 1.04, to(-0.2, 0.07)), rgb(L, C, h), rgb(L + (1 - L) * 0.3, C * 0.92, to(1.7, 0.1)), rgb(L + (1 - L) * 0.58, C * 0.7, to(1.7, 0.16))]; cache.set(hex, r); return r; }
+export class Pic {
+  constructor(w, h, k = 1, ox = 0, oy = 0) { Object.assign(this, { w, h, k, ox, oy, n: 0, mat: Array(w * h).fill(''), lvl: new Int8Array(w * h), part: new Int16Array(w * h), cast: new Uint8Array(w * h) }); }
+  /** Weiche Punkte sind Lenkpunkte, Punkte mit drittem Wert sind Ecken. */
+  path(P, open = false) { const o = [], n = P.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; for (let i = 0; i < n; i++) { const p = P[i], a = P[(i + n - 1) % n], b = P[(i + 1) % n]; if (p[2] || (open && (i === 0 || i === n - 1))) { o.push([p[0], p[1]]); continue; } const s = a[2] || (open && i === 1) ? a : mid(a, p), e = b[2] || (open && i === n - 2) ? b : mid(p, b); for (let t = 0; t <= 1.001; t += 0.1) o.push([(1 - t) ** 2 * s[0] + 2 * t * (1 - t) * p[0] + t * t * e[0], (1 - t) ** 2 * s[1] + 2 * t * (1 - t) * p[1] + t * t * e[1]]); }
+    return o.map(([x, y]) => [x * this.k + this.ox, y * this.k + this.oy]); }
+  fill(mat, test, o = {}) { const { w, h } = this, m = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (test(x + 0.5, y + 0.5) && (!o.clip || [o.clip].flat().includes(this.mat[y * w + x]))) m[y * w + x] = 1;
+    const at = (x, y) => { x = Math.round(x); y = Math.round(y); return y >= h ? 1 : x >= 0 && y >= 0 && x < w && m[y * w + x]; }, d = (o.d ?? 5) * Math.max(this.k, 0.42), id = ++this.n;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!m[i]) continue; let l = o.l ?? 4; if (!o.flat) { if (!at(x + d * 0.9, y + d)) l--; if (!at(x + d * 0.4, y + d * 0.5)) l--; if (at(x - d * 0.45, y - d * 0.45) && !at(x - d, y - d)) l++; }
+      this.mat[i] = mat; this.lvl[i] = Math.max(1, Math.min(6, l)); this.part[i] = o.same ? this.part[i] : id; this.cast[i] = o.cast ? 1 : 0; } return this; }
+  shape(mat, P, o) { const q = this.path(P); return this.fill(mat, (x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > y !== q[j][1] > y && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; }, o); }
+  ell(mat, cx, cy, rx, ry, o) { const { k, ox, oy } = this; return this.fill(mat, (x, y) => (((x - ox) / k - cx) / rx) ** 2 + (((y - oy) / k - cy) / (ry ?? rx)) ** 2 < 1, o); }
+  /** Mehrere Kreise als eine lockige Masse */
+  puff(mat, C, o) { const { k, ox, oy } = this; this.fill(mat, (x, y) => C.some(([a, b, r]) => ((x - ox) / k - a) ** 2 + ((y - oy) / k - b) ** 2 < r * r), o); if (k > 0.8) for (const [a, b, r] of C) this.line(mat, 5, [[a - r * 0.55, b - r * 0.1], [a - r * 0.45, b - r * 0.6], [a + r * 0.1, b - r * 0.6]], 1, { clip: mat }).line(mat, 2, [[a - r * 0.1, b + r * 0.75], [a + r * 0.6, b + r * 0.6], [a + r * 0.75, b - r * 0.1]], 1, { clip: mat }); return this; }
+  /** Einzelner Punkt in Zeichenkoordinaten */
+  dot(x, y, mat, l, clip) { return this.put(Math.round(x * this.k + this.ox), Math.round(y * this.k + this.oy), mat, l, clip); }
+  put(x, y, mat, l, clip) { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= this.w || y >= this.h) return this; const i = y * this.w + x; if (!this.mat[i] || (clip && ![clip].flat().includes(this.mat[i]))) return this; if (mat) this.mat[i] = mat; this.lvl[i] = l; return this; }
+  /** Feine Linie. In der kleinen Figur nur mit `keep`. */
+  line(mat, l, P, w = 1, o = {}) { if (this.k < 0.8 && !o.keep) return this; const q = this.path(P, true); for (let i = 0; i + 1 < q.length; i++) { const [a, b] = q[i], [c, d] = q[i + 1], n = Math.ceil(Math.hypot(c - a, d - b) * 3) + 1; for (let t = 0; t <= n; t++) { const X = a + ((c - a) * t) / n, Y = b + ((d - b) * t) / n; for (let u = 0; u < w; u++) for (let v = 0; v < w; v++) this.put(X + u - (w - 1) / 2, Y + v - (w - 1) / 2, mat, l, o.clip); } } return this; }
+  stamp(x, y, rows, key) { x = Math.round(x * this.k + this.ox); y = Math.round(y * this.k + this.oy); rows.forEach((r, j) => [...r].forEach((c, i) => { const e = key[c]; if (e) this.put(x + i, y + j, e[0], e[1]); })); return this; }
+  out(col) { const { w, h, mat, part, lvl, cast } = this, px = new Uint8Array(w * h * 4), L = Int8Array.from(lvl);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!mat[i]) continue; const nb = [x && i - 1, x < w - 1 && i + 1, y && i - w, y < h - 1 && i + w].filter((q) => q !== false && q !== 0);
+      if (mat[i] === 'skin' && !cast[i]) for (let q = 1; q <= Math.max(1, Math.round(3 * this.k)); q++) if (y - q >= 0 && cast[i - q * w]) { L[i] = Math.max(2, Math.min(L[i], 3)); break; }
+      for (const q of nb) if (mat[q] && part[q] > part[i]) L[i] = Math.min(L[i], mat[q] === mat[i] ? 2 : 1); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let m = mat[i], l = L[i]; if (!m) { const q = [y < h - 1 && i + w, x && i - 1, x < w - 1 && i + 1, y && i - w].find((q) => q !== false && mat[q]); if (q === undefined) continue; m = mat[q]; l = 0; } px.set([...ramp(col[m] ?? '#ff00ff')[l], 255], i * 4); }
+    return px; }
+}

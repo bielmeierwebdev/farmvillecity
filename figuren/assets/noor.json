@@ -1,0 +1,121 @@
+{
+  "name": "Noor Behrens",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "noor-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "noor-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "noor-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#2a0f20",
+      "#4f2029",
+      "#71372f",
+      "#94503a",
+      "#b46d4b",
+      "#d6946a"
+    ],
+    "haar": [
+      "#140c1c",
+      "#241629",
+      "#3a2538",
+      "#573b4b",
+      "#7d5a63",
+      "#a98680"
+    ],
+    "pulli": [
+      "#4d1f25",
+      "#8c4a20",
+      "#c17d22",
+      "#e3a834",
+      "#f7d365"
+    ],
+    "mantel": [
+      "#24102f",
+      "#44204d",
+      "#693468",
+      "#8f5083",
+      "#b978a0"
+    ],
+    "hose": [
+      "#1b1230",
+      "#2d2247",
+      "#443760",
+      "#61507b",
+      "#85749a"
+    ],
+    "schuh": [
+      "#300f25",
+      "#5c1c2f",
+      "#8a323a",
+      "#b1544a",
+      "#d27f64"
+    ],
+    "buch": [
+      "#122c40",
+      "#1c5561",
+      "#2f8480",
+      "#62b39a",
+      "#a9dcbb"
+    ],
+    "papier": [
+      "#5e3a44",
+      "#b9956f",
+      "#eed9ab",
+      "#fff6da"
+    ],
+    "wange": [
+      "#a85a48"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#a8743a",
+      "#e9c25c",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#c9bfd0",
+      "#ffffff"
+    ],
+    "auge": [
+      "#170b16",
+      "#3f1f1c",
+      "#7a4526",
+      "#b97b3e"
+    ],
+    "lippe": [
+      "#3f1024",
+      "#7c2a37",
+      "#a84a4b",
+      "#cc766a"
+    ]
+  }
+}

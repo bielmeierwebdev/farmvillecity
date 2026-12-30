@@ -1,3 +1,1 @@
-{ "name": "@fl/assets", "version": "0.1.0", "private": true, "type": "module",
-  "scripts": { "build": "concurrently \"tsx src/build.ts world\" \"tsx src/build.ts ui\" \"tsx src/build.ts avatar:0/3\" \"tsx src/build.ts avatar:1/3\" \"tsx src/build.ts avatar:2/3\"" },
-  "dependencies": { "@fl/shared": "*", "pngjs": "^7.0.0" }, "devDependencies": { "@types/pngjs": "^6.0.5" } }
+{ "name": "@fc/assets", "version": "0.1.0", "private": true, "type": "module", "scripts": { "build": "node build.mjs" } }

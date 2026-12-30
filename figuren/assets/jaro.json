@@ -1,0 +1,114 @@
+{
+  "name": "Jaro Lindner",
+  "rahmen": [
+    48,
+    72
+  ],
+  "fuss": [
+    24,
+    69
+  ],
+  "reihen": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "laufen": {
+    "datei": "jaro-laufen.png",
+    "bilder": 8,
+    "ms": 90
+  },
+  "stehen": {
+    "datei": "jaro-stehen.png",
+    "bilder": [
+      "offen",
+      "blinzeln"
+    ]
+  },
+  "portraet": {
+    "datei": "jaro-portraet.png",
+    "groesse": [
+      96,
+      96
+    ]
+  },
+  "palette": {
+    "haut": [
+      "#5f2138",
+      "#ad4c49",
+      "#dd8260",
+      "#f6aa80",
+      "#ffcda2",
+      "#ffe7c8"
+    ],
+    "haar": [
+      "#4f1730",
+      "#8e2c2c",
+      "#c44d29",
+      "#e8762e",
+      "#f8a34a",
+      "#ffd17f"
+    ],
+    "hemd": [
+      "#5a4356",
+      "#a68a80",
+      "#d8c3a2",
+      "#f3e6c5",
+      "#fffae6"
+    ],
+    "hose": [
+      "#14302f",
+      "#21504a",
+      "#36774f",
+      "#5f9c52",
+      "#95c163"
+    ],
+    "schuh": [
+      "#2f1525",
+      "#5a2b2c",
+      "#864534",
+      "#ad6642",
+      "#cf8d5a"
+    ],
+    "socke": [
+      "#4b2140",
+      "#8a3b4a",
+      "#c4604c",
+      "#e98f62",
+      "#ffc08a"
+    ],
+    "stift": [
+      "#6b2a2a",
+      "#c97a20",
+      "#f5c53a",
+      "#fff0a0"
+    ],
+    "wange": [
+      "#f79a7c"
+    ],
+    "metall": [
+      "#4b2a3c",
+      "#9c6a4a",
+      "#e6c068",
+      "#fff3bd"
+    ],
+    "weiss": [
+      "#6d5a80",
+      "#cfc6da",
+      "#ffffff"
+    ],
+    "auge": [
+      "#18202a",
+      "#28543f",
+      "#4f8f4e",
+      "#9bcf6b"
+    ],
+    "lippe": [
+      "#7a1f3c",
+      "#c04a4f",
+      "#e67a68",
+      "#f7a68a"
+    ]
+  }
+}

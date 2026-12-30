@@ -1,0 +1,16 @@
+{
+  "name": "Traudl Roth",
+  "datei": "traudl-mimik.png",
+  "groesse": [
+    96,
+    96
+  ],
+  "ausdruecke": [
+    "freude",
+    "ruhig",
+    "traurig",
+    "veraergert",
+    "ueberrascht",
+    "verlegen"
+  ]
+}

@@ -337,10 +337,10 @@ f|Adele hat elf Jahre lang jede Woche eine Anzeige geschaltet: „Ärztin gesuch
 u|Das ist … ein Knopf.
 |Eine lange, wissenschaftliche Pause.
 r|Dann ist es der erste Knopf, der sich drei Wochen lang als Käfer getarnt hat. Das schreibe ich auf.`),
-  s('kofi', 8, 'Farmvillensis', `|Kofi hat sein bestes Hemd an. Unter der Lupe sitzt ein kleiner grüner Käfer mit einem hellen Streifen.
+  s('kofi', 8, 'Sonnentalensis', `|Kofi hat sein bestes Hemd an. Unter der Lupe sitzt ein kleiner grüner Käfer mit einem hellen Streifen.
 r|Er steht in keinem Buch. Noor hat dreimal gesucht. Wenn man etwas entdeckt, darf man den Namen aussuchen.
 g|Ich wollte ihn nach unserer alten Stadt nennen. Weil ich sie so vermisse. Das weiß aber keiner.
-|Er schreibt langsam, mit Zunge zwischen den Zähnen: Carabus farmvillensis.
+|Er schreibt langsam, mit Zunge zwischen den Zähnen: Carabus sonnentalensis.
 f|Er wohnt ja hier. Ich auch.`),
   s('nela', 4, 'Der leere Stuhl', `|Teekränzchen auf dem Marktplatz. Fünf Stühle, vier Kuscheltiere und einer, auf dem nichts sitzt.
 f|Das ist Murmel. Er nimmt zwei Stück Zucker.

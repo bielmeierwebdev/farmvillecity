@@ -19,7 +19,7 @@ Jede Figur gibt es in vier Richtungen, laufend und mit sechs Ausdrücken. Berufs
 
 ## Die gemeinsame Geschichte: die Nacht der Flut
 
-Auf dem Ortsschild am Eingang steht „Farmville City“, aber das Wort **City** ist durchgestrichen. Vor 20 Jahren riss eine Flut die Haselbrücke weg, der Hafen versandete, viele zogen fort, und der Ort verlor sein Stadtrecht. Über diese Nacht spricht niemand gern. Fast jeder kennt nur ein Stück davon und hält sich selbst für schuldig.
+Auf dem Ortsschild am Eingang steht „Stadt Sonnental“, aber das Wort **Stadt** ist durchgestrichen. Vor 20 Jahren riss eine Flut die Haselbrücke weg, der Hafen versandete, viele zogen fort, und der Ort verlor sein Stadtrecht. Über diese Nacht spricht niemand gern. Fast jeder kennt nur ein Stück davon und hält sich selbst für schuldig.
 
 Was wirklich geschah, setzt sich aus neun Bruchstücken zusammen, die man über Freundschaften erfährt:
 
@@ -33,7 +33,7 @@ Was wirklich geschah, setzt sich aus neun Bruchstücken zusammen, die man über 
 8. Die Elfen zogen den Jungen auf. (Fenn)
 9. In der Dorfchronik fehlt genau diese Seite. (Noor)
 
-Niemand war schuld, alle haben etwas gerettet. Wird der Leuchtturm wieder entzündet, kommen die Geschichten zusammen: Lior bekommt den Tag zurück, Rosalie und Gustav ihren Sohn, und der Ort sein Wort „City“.
+Niemand war schuld, alle haben etwas gerettet. Wird der Leuchtturm wieder entzündet, kommen die Geschichten zusammen: Lior bekommt den Tag zurück, Rosalie und Gustav ihren Sohn, und der Ort sein Wort „Stadt“.
 
 ## Regeln
 

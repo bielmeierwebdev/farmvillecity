@@ -1,4 +1,6 @@
-# Farmville City: Analyse und Entwicklungsplan
+# Sonnental: Analyse und Entwicklungsplan
+
+Seit dem 30.12.2026 heißt das Spiel „Sonnental“. Der Plan entstand unter dem Arbeitstitel „Farmville City“.
 
 Stand: 29.12.2026. Grundlage ist das bestehende Projekt „FarmVille Life“ (Commit `28ba8ab` plus 13 geänderte oder neue Dateien, die noch nicht committet sind). Am alten Projekt wurde nichts verändert.
 
@@ -66,7 +68,7 @@ Es entfallen Chat, Gruppen, Marktplatz, Tauschhandel und das Handy als Menü. Al
 
 ### Die eigene Idee: aus dem Dorf wird eine Stadt
 
-Das Tal ist halb verlassen. Mit deiner Farm, deinen Materialien und deinen Freundschaften kehrt das Leben zurück: Die Brücke wird repariert, der Hafen öffnet, der Marktplatz füllt sich, neue Leute ziehen ein. So erklärt sich der Name **Farmville City**, und die Welt selbst zeigt den Fortschritt. Das unterscheidet das Spiel von beiden Vorbildern.
+Das Tal ist halb verlassen. Mit deiner Farm, deinen Materialien und deinen Freundschaften kehrt das Leben zurück: Die Brücke wird repariert, der Hafen öffnet, der Marktplatz füllt sich, neue Leute ziehen ein. So wird aus dem Dorf wieder die **Stadt Sonnental**, und die Welt selbst zeigt den Fortschritt. Das unterscheidet das Spiel von beiden Vorbildern.
 
 Weitere Vorschläge:
 
@@ -200,7 +202,7 @@ In Phase 6 entsteht zuerst ein schmaler, vollständiger Durchstich: aufstehen, s
 |---|---|
 | Der Umfang wächst schneller als die Qualität | erst Durchstich, dann Inhalte in Wellen |
 | Figuren wirken austauschbar | eigene Kopf- und Kleidungsteile je Bewohner, Sichtprüfung vor dem Einbau |
-| Der Name „Farmville“ | „FarmVille“ ist eine Marke von Zynga. Vor einer Veröffentlichung den Namen ändern oder rechtlich prüfen lassen. Er steht deshalb nur an einer Stelle im Code |
+| Der Name „Farmville“ | „FarmVille“ ist eine Marke von Zynga. Erledigt am 30.12.2026: Das Spiel heißt jetzt „Sonnental“ |
 | Öffentliches Angebot mit Konten | Impressum, Datenschutzerklärung und E-Mail-Versand vor dem Start |
 | Gratis-Hosting | Laut Hosting-Notiz im alten Projekt läuft Renders Gratis-Datenbank nach 30 Tagen ab. Für echte Spielstände braucht es einen bezahlten Tarif |
 

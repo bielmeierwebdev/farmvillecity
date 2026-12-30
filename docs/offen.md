@@ -34,7 +34,7 @@ Einführung, Geräusche, Jungtiere und Wildtiere sind seit dem 30.12.2026 eingeb
 ## Vor einer Veröffentlichung nötig
 
 - E-Mail-Adressen bestätigen. Bisher prüft das Spiel nur die Schreibweise. Dafür braucht es einen Versanddienst.
-- Name prüfen oder ändern, siehe Risiken im [Plan](01-analyse-und-plan.md). Er steht nur in `packages/content/src/title.ts`.
+- Der neue Name „Sonnental“ (seit 30.12.2026) ist rechtlich nicht geprüft, zum Beispiel beim Markenamt. Er steht in `packages/content/src/title.ts`, dazu als Ortsname in einigen Texten und auf dem Ortsschild (`landschaft/geraete.mjs`).
 - Impressum, Datenschutzerklärung und ein Weg, die eigenen Daten herunterzuladen.
 
 ## Später zu beachten

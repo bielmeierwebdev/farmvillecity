@@ -1,2 +1,2 @@
-/** Der Name des Spiels. Er steht nur hier, weil „FarmVille“ eine Marke von Zynga ist und er sich vor einer Veröffentlichung noch ändern kann. */
-export const GAME_TITLE = 'Farmville City';
+/** Der Name des Spiels und des Ortes. Bis zum 30.12.2026 hieß es „Farmville City“; „FarmVille“ ist aber eine Marke von Zynga. */
+export const GAME_TITLE = 'Sonnental';

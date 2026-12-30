@@ -135,7 +135,7 @@ Jenseits der Brücke, anfangs nur Ruinen und Wiesen. **Hier wächst die Stadt.**
 - **Aktivität:** Leuchtturm wiederherstellen, seltene Meeresfische, Palmen, tropische Pflanzen das ganze Jahr.
 - **Geheimnis:** Liors Tagebuch, letzter Eintrag am Abend der Flut.
 
-## Aus Farmville wird wieder Farmville City
+## Aus Sonnental wird wieder die Stadt Sonnental
 
 Acht Stadtprojekte, die das Bild der Welt dauerhaft verändern. Man bringt Materialien ins Rathaus, Jaro baut, und danach ist etwas anders.
 
@@ -148,7 +148,7 @@ Acht Stadtprojekte, die das Bild der Welt dauerhaft verändern. Man bringt Mater
 | 5 | Theater | Vorhang, Plakate, Musik | Aufführungen, Kostüme |
 | 6 | Straßenlaternen | der ganze Ort leuchtet abends | mehr Leben am Abend |
 | 7 | Leuchtturm | Lichtstrahl über dem Tal | Ende der Flutgeschichte |
-| 8 | Stadtrecht | das Wort „City“ wird neu gemalt | großes Fest mit allen Bewohnern und Freunden |
+| 8 | Stadtrecht | das Wort „Stadt“ wird neu gemalt | großes Fest mit allen Bewohnern und Freunden |
 
 Zwei Bauplätze und das leere Haus bleiben für spätere Erweiterungen frei.
 

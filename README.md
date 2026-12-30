@@ -1,4 +1,4 @@
-# Farmville City
+# Sonnental
 
 Farm-Rollenspiel für den Browser in HD-Pixelart. Man bewirtschaftet einen Hof, freundet sich mit 20 Bewohnern an und baut ein halb verlassenes Dorf wieder zur Stadt auf.
 

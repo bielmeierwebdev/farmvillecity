@@ -2,16 +2,19 @@ import { FRUIT_TREES, HOUSES, LOOKS, PROPS, workshopById } from '@fc/content';
 import { berriesOn, blocked, dateOf, decorAt, done, forageOf, gateOpen, hash, houseStands, isRipe, key, liorAwake, stageOf, thingReady, treeStage, workshopReady, type SaveState } from '@fc/rules';
 import { feastSprites, guests } from './feast';
 import { CHUNK, turf } from './ground';
+import { clock } from '../state/clock';
 
 /** Kleines Bild, das an einem Sprite hängt: Blüten im Baum, Speisen auf der Tafel. x und y wie dort */
 export interface Deco { sheet: 'fest' | 'symbole'; frame: string; x: number; y: number }
 /** Ein stehendes Bild auf der Karte. x und y sind der Fußpunkt in Grafikpixeln (16 je Kachel). */
-export interface Sprite { sheet: 'dinge' | 'fest' | 'symbole'; frame: string; x: number; y: number; /** Tiefe in Pixeln, sonst y */ z?: number; shadow?: boolean; /** Kachel, die das Bild verdecken kann: wird durchsichtig, wenn die Figur dahinter steht */ tall?: boolean; light?: number; bubble?: string | undefined; deco?: Deco[] }
+export interface Sprite { sheet: 'dinge' | 'fest' | 'symbole'; frame: string; x: number; y: number; /** Tiefe in Pixeln, sonst y */ z?: number; shadow?: boolean; /** Kachel, die das Bild verdecken kann: wird durchsichtig, wenn die Figur dahinter steht */ tall?: boolean; light?: number; /** Fenster sind erleuchtet */ lit?: boolean; bubble?: string | undefined; deco?: Deco[] }
 const TREE: Record<string, string> = { e: 'eiche', b: 'birke', n: 'fichte', k: 'kirsche', p: 'palme' };
 const SMALL: Record<string, string> = { u: 'busch', s: 'stein', S: 'findling', l: 'stumpf', L: 'stamm', a: 'ast', z: 'zweig' };
 const FLOWERS = ['margerite', 'butterblume', 'nelke', 'klee', 'loewenzahn', 'margerite'], WEEDS = ['kraut', 'loewenzahn', 'brennnessel'], GRASSES = ['hochgras', 'hochgras2', 'hochgras3'];
 const at = (frame: string, x: number, y: number, o: Partial<Sprite> = {}): Sprite => ({ sheet: 'dinge', frame, x: x * 16 + 8, y: y * 16 + 13, shadow: true, ...o });
 
+/** In den Häusern gehen die Lichter zwischen 23 und 1 Uhr nacheinander aus. Auf dem eigenen Hof bleibt Licht an. */
+const awake = (id: string) => id === 'haus' || id === 'leuchtturm' || clock.minute < 1020 + (([...id].reduce((n, c) => n * 7 + c.charCodeAt(0), 0) % 12) * 10);
 /** Alles, was im Kartenstück (cx, cy) steht, in Zeichenreihenfolge egal: Die Tiefe entscheidet. */
 export function spritesIn(s: SaveState, cx: number, cy: number, night: boolean): Sprite[] {
   const out: Sprite[] = [], X = cx * CHUNK, Y = cy * CHUNK, { season } = dateOf(s.clock.dayIndex), inside = (x: number, y: number) => x >= X && y >= Y && x < X + CHUNK && y < Y + CHUNK, winter = season === 'winter';
@@ -22,7 +25,7 @@ export function spritesIn(s: SaveState, cx: number, cy: number, night: boolean):
     else if (SMALL[d]) out.push(at(SMALL[d]!, x, y)); else if (d === 'c') out.push(at(WEEDS[Math.floor(v * 3)]!, x, y)); else if (d === 'G') out.push(at(GRASSES[Math.floor(v * 3)]!, x, y, { shadow: false }));
     else if (!winter && d === 'q') out.push(at('klee', x, y, { shadow: false })); else if (!winter && FLOWERS[Number(d) - 1]) out.push(at(FLOWERS[Number(d) - 1]!, x, y, { shadow: false }));
   }
-  for (const h of HOUSES) { if (!inside(h.x, h.y) || !houseStands(s, h)) continue; const art = h.id === 'huehnerhaus' ? `huehnerhaus-${Math.min(2, (s.farm.buildings.huehnerhaus ?? 1) - 1)}` : h.id === 'leuchtturm' && (done(s, 'leuchtturm') && night) ? 'leuchtturm-an' : h.art; out.push({ sheet: 'dinge', frame: art, x: (h.x + h.w / 2) * 16, y: (h.y + h.h) * 16, shadow: true, tall: true, z: (h.y + h.h) * 16 - 2 }); }
+  for (const h of HOUSES) { if (!inside(h.x, h.y) || !houseStands(s, h)) continue; const art = h.id === 'huehnerhaus' ? `huehnerhaus-${Math.min(2, (s.farm.buildings.huehnerhaus ?? 1) - 1)}` : h.id === 'leuchtturm' && (done(s, 'leuchtturm') && night) ? 'leuchtturm-an' : h.art; out.push({ sheet: 'dinge', frame: art, ...(night && awake(h.id) ? { lit: true } : {}), x: (h.x + h.w / 2) * 16, y: (h.y + h.h) * 16, shadow: true, tall: true, z: (h.y + h.h) * 16 - 2 }); }
   /** Eine Blüte je Freund, der gerade spielt, in der Farbe seines Oberteils. Von der Mitte der Krone spiralförmig nach außen. */
   const blossoms = (x: number, y: number): Deco[] => guests.list.filter((g) => g.active).slice(0, 30).map((g, i, all) => { const d = Math.sqrt((i + 0.6) / Math.max(12, all.length)), a = i * 2.4 + 0.5; return { sheet: 'fest', frame: `bluete-${Math.max(0, (LOOKS.top as readonly string[]).indexOf(g.look.top))}`, x: Math.round(x + Math.cos(a) * d * 23), y: Math.round(y - 45 + Math.sin(a) * d * 18) }; });
   for (const p of PROPS) {

@@ -10,7 +10,7 @@ import { closePanel, openPanel, toast, useUi } from '../state/ui';
 import { api } from '../net/api';
 import { guests, setFriends } from '../game/feast';
 import { ambience, climateFor, music, pieceFor, sfx, silence, wakeSound } from '../game/sound';
-import { isNight } from '../game/weather';
+import { isNight } from '../game/light';
 import { stage } from '../game/stage';
 import { Hud } from './Hud';
 import { Panels } from './Panels';

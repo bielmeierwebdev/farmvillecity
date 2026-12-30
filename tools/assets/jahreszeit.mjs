@@ -4,7 +4,7 @@ import path from 'node:path';
 import { png } from '../../figuren/pinsel.mjs';
 import { acker, duenger, mulde, nass } from '../../landschaft/acker.mjs';
 import { ARTEN, gras, kachel, krumen, steg, T, wasser } from '../../landschaft/boden.mjs';
-import { JAHR, SCHATTEN } from '../../landschaft/farben.mjs';
+import { GLAS, JAHR, SCHATTEN } from '../../landschaft/farben.mjs';
 import { felssaum, felswand, FELSWAND } from '../../landschaft/fels.mjs';
 import { BESONDERE, HAEUSER, verschneit } from '../../landschaft/gebaeude.mjs';
 import { GERAETE, geraet } from '../../landschaft/geraete.mjs';
@@ -34,6 +34,15 @@ for (const [k, f] of Object.entries(BESONDERE)) { if (k === 'stand') { for (cons
 for (const k of Object.keys(GERAETE)) for (const an of [false, true]) { const b = geraet(k, an); rein(k + (an ? '-an' : ''), b, null, b.w >> 1, b.h - 1); }
 // Windbilder: leicht und stark gebogen. Der Schatten bleibt, wo er ist.
 for (const id of Object.keys(D)) if (WINDIG.test(id)) for (const n of [1, 2]) { D[`${id}~w${n}`] = geweht(D[id], F[id][1], n); F[`${id}~w${n}`] = F[id]; }
+// Erleuchtete Fenster: Jede Scheibe wird zum warmen Leuchtbild. licht = Mitte und halbe Breite je Fenster, vom Fußpunkt aus.
+const licht = {}, SCHEIBE = new Set(GLAS), WARM = ['#d8842c', '#fff2bc', '#ffe08a', '#ffc85c'];
+for (const id of ['haus', 'stall', 'leuchtturm-an', 'theater', ...Object.keys(HAEUSER).flatMap((k) => (k === 'leeres' ? [] : k === 'huehnerhaus' ? [0, 1, 2].map((s) => `${k}-${s}`) : [k]))]) {
+  const b = D[id], glas = (x, y) => b.voll(x, y) && SCHEIBE.has(`#${b.px.subarray((y * b.w + x) * 4, (y * b.w + x) * 4 + 3).toString('hex')}`), G = [];
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (glas(x, y)) { const nah = G.filter((g) => x >= g[0] - 4 && x <= g[2] + 4 && y >= g[1] - 4 && y <= g[3] + 4), g = [x, y, x, y, 1]; for (const n of nah) { g[0] = Math.min(g[0], n[0]); g[1] = Math.min(g[1], n[1]); g[2] = Math.max(g[2], n[2]); g[3] = Math.max(g[3], n[3]); g[4] += n[4]; G.splice(G.indexOf(n), 1); } G.push(g); }
+  const F1 = G.filter((g) => g[4] > 8); if (!F1.length) continue; const x0 = Math.min(...F1.map((g) => g[0])), y0 = Math.min(...F1.map((g) => g[1])), x1 = Math.max(...F1.map((g) => g[2])), y1 = Math.max(...F1.map((g) => g[3])), f = new Blatt(x1 - x0 + 1, y1 - y0 + 1);
+  for (const [a, o, c, u] of F1) for (let y = o; y <= u; y++) for (let x = a; x <= c; x++) if (glas(x, y)) { const t = (y - o) / Math.max(1, u - o); f.set(x - x0, y - y0, WARM[y === o ? 0 : t < 0.35 ? 1 : t < 0.7 ? 2 : 3]); }
+  D[`${id}~f`] = f; F[`${id}~f`] = [F[id][0] - x0, F[id][1] - y0]; licht[id] = F1.map(([a, o, c, u]) => [Math.round((a + c) / 2 - F[id][0]), Math.round((o + u) / 2 - F[id][1]), Math.round((c - a) / 2)]);
+}
 const { blatt, plaetze } = packen(D, 2048); fs.writeFileSync(path.join(out, `dinge-${JAHR}.png`), png(blatt));
-fs.writeFileSync(path.join(out, `dinge-${JAHR}.json`), JSON.stringify({ frames: Object.fromEntries(Object.entries(plaetze).map(([k, [x, y, w, h]]) => [k, { frame: { x, y, w, h }, rotated: false, trimmed: false, sourceSize: { w, h }, spriteSourceSize: { x: 0, y: 0, w, h }, pivot: { x: F[k][0] / w, y: F[k][1] / h } }])), meta: { scale: '1', size: { w: blatt.w, h: blatt.h }, block, wand: FELSWAND.hoch } }));
+fs.writeFileSync(path.join(out, `dinge-${JAHR}.json`), JSON.stringify({ frames: Object.fromEntries(Object.entries(plaetze).map(([k, [x, y, w, h]]) => [k, { frame: { x, y, w, h }, rotated: false, trimmed: false, sourceSize: { w, h }, spriteSourceSize: { x: 0, y: 0, w, h }, pivot: { x: F[k][0] / w, y: F[k][1] / h } }])), meta: { scale: '1', size: { w: blatt.w, h: blatt.h }, block, wand: FELSWAND.hoch, licht } }));
 console.log(`${JAHR}: ${bloecke.length} Bodenblöcke, ${Object.keys(D).length} Bilder, Blatt ${blatt.w} x ${blatt.h}`);

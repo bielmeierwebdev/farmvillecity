@@ -12,7 +12,9 @@
   },
   "scripts": {
     "dev": "npm run assets && concurrently -k -n server,client -c green,yellow \"npm run dev -w @fc/server\" \"npm run dev -w @fc/client\"",
-    "assets": "npm run build -w @fc/assets",
+    "karte": "tsx tools/world/einlesen.mjs",
+    "karte:vorlagen": "tsx tools/world/vorlagen.mjs",
+    "assets": "npm run karte && npm run build -w @fc/assets",
     "db:generate": "npm run db:generate -w @fc/server --",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",

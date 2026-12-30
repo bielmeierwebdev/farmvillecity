@@ -8,7 +8,7 @@ export class RuleError extends Error {}
 export function need(ok: unknown, message: string): asserts ok { if (!ok) throw new RuleError(message); }
 
 /** Was dabei passiert ist. Der Client zeigt es an, die Statistik zählt mit. */
-export type GameEvent = { type: 'dayStarted'; dayIndex: number; weather: SaveState['clock']['weather']; earned: number; sold: Stack[]; notes: string[] } | { type: 'got'; id: string; q: number; n: number } | { type: 'coins'; n: number } | { type: 'xp'; skill: Skill; n: number; level?: number } | { type: 'note'; text: string } | { type: 'achievement'; id: string } | { type: 'friend'; npc: string; n: number; mood: 'freude' | 'ruhig' | 'traurig' | 'veraergert' | 'ueberrascht' | 'verlegen' } | { type: 'bite'; hard: number } | { type: 'hit'; target: string; damage: number; dead: boolean } | { type: 'fainted' };
+export type GameEvent = { type: 'dayStarted'; dayIndex: number; weather: SaveState['clock']['weather']; earned: number; sold: Stack[]; notes: string[] } | { type: 'got'; id: string; q: number; n: number } | { type: 'coins'; n: number } | { type: 'xp'; skill: Skill; n: number; level?: number } | { type: 'note'; text: string } | { type: 'achievement'; id: string } | { type: 'friend'; npc: string; n: number; mood: 'freude' | 'ruhig' | 'traurig' | 'veraergert' | 'ueberrascht' | 'verlegen' } | { type: 'bite'; hard: number } | { type: 'hit'; target: string; damage: number; dead: boolean } | { type: 'fainted' } | { type: 'ate'; id: string };
 
 /** Arbeitskopie während eines Befehls. Systeme ändern `s` direkt, der alte Stand bleibt unberührt. */
 export interface Ctx { s: SaveState; random: Random; events: GameEvent[] }

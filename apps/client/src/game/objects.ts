@@ -1,10 +1,12 @@
-import { FRUIT_TREES, HOUSES, PROPS, workshopById } from '@fc/content';
+import { FRUIT_TREES, HOUSES, LOOKS, PROPS, workshopById } from '@fc/content';
 import { berriesOn, dateOf, decorAt, done, forageOf, gateOpen, hash, houseStands, isRipe, key, liorAwake, stageOf, thingReady, treeStage, workshopReady, type SaveState } from '@fc/rules';
-import { feastSprites } from './feast';
+import { feastSprites, guests } from './feast';
 import { CHUNK } from './ground';
 
+/** Kleines Bild, das an einem Sprite hängt: Blüten im Baum, Speisen auf der Tafel. x und y wie dort */
+export interface Deco { sheet: 'fest' | 'symbole'; frame: string; x: number; y: number }
 /** Ein stehendes Bild auf der Karte. x und y sind der Fußpunkt in Grafikpixeln (16 je Kachel). */
-export interface Sprite { sheet: 'dinge' | 'fest' | 'symbole'; frame: string; x: number; y: number; /** Tiefe in Pixeln, sonst y */ z?: number; shadow?: boolean; /** Kachel, die das Bild verdecken kann: wird durchsichtig, wenn die Figur dahinter steht */ tall?: boolean; light?: number; bubble?: string | undefined }
+export interface Sprite { sheet: 'dinge' | 'fest' | 'symbole'; frame: string; x: number; y: number; /** Tiefe in Pixeln, sonst y */ z?: number; shadow?: boolean; /** Kachel, die das Bild verdecken kann: wird durchsichtig, wenn die Figur dahinter steht */ tall?: boolean; light?: number; bubble?: string | undefined; deco?: Deco[] }
 const TREE: Record<string, string> = { e: 'eiche', b: 'birke', n: 'fichte', k: 'kirsche', p: 'palme' };
 const SMALL: Record<string, string> = { u: 'busch', s: 'stein', S: 'findling', l: 'stumpf', L: 'stamm', a: 'ast', z: 'zweig' };
 const FLOWERS = ['margerite', 'butterblume', 'nelke', 'klee', 'loewenzahn', 'margerite'], WEEDS = ['kraut', 'loewenzahn', 'brennnessel'], GRASSES = ['hochgras', 'hochgras2', 'hochgras3'];
@@ -21,8 +23,10 @@ export function spritesIn(s: SaveState, cx: number, cy: number, night: boolean):
     else if (!winter && d === 'q') out.push(at('klee', x, y, { shadow: false })); else if (!winter && FLOWERS[Number(d) - 1]) out.push(at(FLOWERS[Number(d) - 1]!, x, y, { shadow: false }));
   }
   for (const h of HOUSES) { if (!inside(h.x, h.y) || !houseStands(s, h)) continue; const art = h.id === 'huehnerhaus' ? `huehnerhaus-${Math.min(2, (s.farm.buildings.huehnerhaus ?? 1) - 1)}` : h.id === 'leuchtturm' && (done(s, 'leuchtturm') && night) ? 'leuchtturm-an' : h.art; out.push({ sheet: 'dinge', frame: art, x: (h.x + h.w / 2) * 16, y: (h.y + h.h) * 16, shadow: true, tall: true, z: (h.y + h.h) * 16 - 2 }); }
+  /** Eine Blüte je Freund, der gerade spielt, in der Farbe seines Oberteils. Von der Mitte der Krone spiralförmig nach außen. */
+  const blossoms = (x: number, y: number): Deco[] => guests.list.filter((g) => g.active).slice(0, 30).map((g, i, all) => { const d = Math.sqrt((i + 0.6) / Math.max(12, all.length)), a = i * 2.4 + 0.5; return { sheet: 'fest', frame: `bluete-${Math.max(0, (LOOKS.top as readonly string[]).indexOf(g.look.top))}`, x: Math.round(x + Math.cos(a) * d * 23), y: Math.round(y - 45 + Math.sin(a) * d * 18) }; });
   for (const p of PROPS) {
-    if (!inside(p.x, p.y) || (p.after && !done(s, p.after)) || (p.before && done(s, p.before))) continue; const n = p.solid ?? 1, x = (p.x - Math.floor(n / 2) + n / 2) * 16, lit = night && p.art === 'strassenlaterne';
+    if (!inside(p.x, p.y) || (p.after && !done(s, p.after)) || (p.before && done(s, p.before))) continue; const n = p.solid ?? 1, x = (p.x - Math.floor(n / 2) + n / 2) * 16, lit = night && p.art === 'strassenlaterne'; if (p.art === 'freundschaftsbaum') { const b = at('freundschaftsbaum-0', p.x, p.y, { tall: true }); out.push({ ...b, deco: blossoms(b.x, b.y) }); continue; }
     out.push({ sheet: 'dinge', frame: lit ? `${p.art}-an` : p.id === 'briefkasten' && s.mail.some((m) => !m.read) ? 'briefkasten-an' : p.id === 'versand' && s.bag.bin.length > 0 ? 'versandkiste-an' : p.art, x, y: p.y * 16 + 13, shadow: true, ...(lit ? { light: 92 } : {}), ...(p.art === 'mine' ? { tall: true } : {}) });
     if (p.id === 'sockel' && !(liorAwake(s, s.clock.minute) && s.world.flags.includes('lior'))) out.push({ sheet: 'fest', frame: 'steinfigur', x, y: p.y * 16 - 4, z: p.y * 16 + 14 });
   }

@@ -1,5 +1,4 @@
-import { DECOR, TERRAIN, WORLD_H, WORLD_W } from '@fc/content';
-import { cropById } from '@fc/content';
+import { cropById, DECOR, GATES, TERRAIN, WORLD_H, WORLD_W } from '@fc/content';
 import { done, gateOpen, hash, houseAt, houseStands, tileKey, type SaveState } from '@fc/rules';
 
 /**
@@ -40,7 +39,7 @@ export function drawGround(g: CanvasRenderingContext2D, sheet: GroundSheet, s: S
     if (w === 15) { const deep = mask((a, b) => sea(a, b) && b > 184, wx, wy); if (deep) put('tief', p, deep, px, py); }
   }
   // Stege und Brücken. Die Haselbrücke fehlt, bis sie gebaut ist.
-  const there = (x: number, y: number) => pier(x, y) && !(x >= 169 && x <= 179 && y >= 112 && y <= 132 && !gateOpen(s, 'bruecke'));
+  const [bx, by, bX, bY] = GATES.find((q) => q.id === 'bruecke')!.rect, there = (x: number, y: number) => pier(x, y) && !(x >= bx && x <= bX && y >= by && y <= bY && !gateOpen(s, 'bruecke'));
   for (let y = 0; y < CHUNK; y++) for (let x = 0; x < CHUNK; x++) { const wx = X0 + x, wy = Y0 + y; if (!there(wx, wy)) continue; const across = run(wx, wy, 1, 0) > run(wx, wy, 0, 1), m = (there(wx, wy - 1) ? 1 : 0) | (there(wx + 1, wy) ? 2 : 0) | (there(wx, wy + 1) ? 4 : 0) | (there(wx - 1, wy) ? 8 : 0); put('steg', (across ? 8 : 0) + ((across ? wx : wy) % 8), m, x * T, y * T); }
   // Felswände: 48 hoch, der Fuß steht auf der untersten Felskachel
   const wall = block.sonst!, sx = (wall % 4) * 256, sy = Math.floor(wall / 4) * 256;

@@ -10,6 +10,7 @@ export * from './items';
 export * from './animals';
 export * from './tools';
 export * from './mine';
+export * from './family';
 export * from './shops';
 export * from './progress';
 export * from './npcs';

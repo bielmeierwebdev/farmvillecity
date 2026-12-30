@@ -5,9 +5,9 @@ export const PFERD = [50, 48], AUSSEN = '#2b1018';
 /** dunkel → hell */
 const F = ['#6e2c1c', '#96431f', '#bf6529', '#e08c40', '#f6b868'], M = ['#38161c', '#5a2824', '#80402c'], W = ['#c8a890', '#efe0c8', '#fffaf0'], H = ['#3a2a34', '#5e4a52'], D = ['#7c1c34', '#b42c40', '#dc5450'], G = '#f8c848', L = ['#4c2018', '#7c3c20', '#a85c2c'];
 /** Weiche Kurve durch die Punkte, geschlossen */
-const kurve = (P) => { const o = [], n = P.length; for (let i = 0; i < n; i++) { const [a, b, c, d] = [-1, 0, 1, 2].map((k) => P[(i + k + n) % n]); for (let t = 0; t < 1; t += 0.125) o.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); } return o; };
+export const kurve = (P) => { const o = [], n = P.length; for (let i = 0; i < n; i++) { const [a, b, c, d] = [-1, 0, 1, 2].map((k) => P[(i + k + n) % n]); for (let t = 0; t < 1; t += 0.125) o.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); } return o; };
 /** Form mit Licht von oben links: helle Oberkante, dunkle Unterkante, ruhige Fläche dazwischen */
-function form(b, P, C, { o = 2, u = 3, rund = true } = {}) {
+export function form(b, P, C, { o = 2, u = 3, rund = true } = {}) {
   const m = new Blatt(b.w, b.h).poly(rund ? kurve(P) : P, '#000000'), v = (x, y) => m.voll(x, y), [d, n, h] = C.length > 3 ? [C[1], C[2], C[3]] : C;
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (v(x, y)) b.set(x, y, !v(x, y + u) || !v(x + 1, y + 1) ? d : !v(x, y - o) || !v(x - 1, y - 1) ? h : n);
   return m;

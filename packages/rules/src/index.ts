@@ -12,4 +12,6 @@ export { museumTakes, openProjects, receiveGift, stillNeeded } from './town';
 export { fishHere } from './fishing';
 export { gone, M_H, M_W, mineLayout, shaftAt, type Foe, type Layout, type Rock } from './mine';
 export { feastNow, feastRunning, juryTakes, partnerOf, rivals } from './feast';
+export { kidAge, kidArrived, kidHearts, kidHurdle, kidStage, spouseName, type KidStage } from './family';
+export { feastGood, tasteFeast } from './feast';
 export * from './commands';

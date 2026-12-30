@@ -1,5 +1,7 @@
-import type { CommandResult, FriendsView, SaveView, SessionView } from '@fc/protocol';
+import { FEASTS, feastPlanById, SEASONS } from '@fc/content';
+import type { CommandResult, FriendProfile, FriendsView, SaveView, SessionView } from '@fc/protocol';
 import { expect, it } from 'vitest';
+import { saveClock } from '../src/db/schema';
 import { newPlayer, sleep, testServer } from './helper';
 
 const server = testServer();
@@ -23,4 +25,13 @@ it('rechnet mehrere Befehle in einer Anfrage und meldet Regelverstöße einzeln'
   const { b } = await newPlayer(server), till = (x: number) => ({ type: 'till', at: 10, tiles: [[x, 68]], green: false });
   const r = await b.post<CommandResult>('/api/save/command', { id: crypto.randomUUID(), revision: 1, commands: [till(125), till(125), till(126)] });
   expect(r.data.failed).toEqual([{ index: 1, message: 'Hier kann man nicht hacken.' }]); expect(Object.keys(r.data.save.state.farm.tiles).sort()).toEqual(['125,68', '126,68']); expect((await b.get<SessionView>('/api/session')).data.save).toEqual(r.data.save);
+});
+it('zeigt den Steckbrief nur Befreundeten und ohne Kontodaten', async () => {
+  const { a, c, ask } = await pair(); expect((await c.get(`/api/friends/profile/${ask}`)).status).toBe(404); await c.post('/api/friends/accept', { friend: ask }); const p = await c.get<FriendProfile>(`/api/friends/profile/${ask}`);
+  expect(p.data).toMatchObject({ playerName: 'Mara', farmName: 'Haselhof', level: 1, active: true, brings: 'pastinake', birthday: { season: 'herbst', day: 11 }, married: null, kids: [], deepest: 0 }); expect(JSON.stringify(p.data)).not.toMatch(/@|coins|wallet/); expect((await c.get('/api/friends/profile/quatsch')).status).toBe(400); void a;
+});
+it('lässt die Blüte nach sieben Tagen ohne Spiel ruhen', async () => { const { c, ask } = await pair(); await c.post('/api/friends/accept', { friend: ask }); expect((await view(c)).friends[0]!.active).toBe(true); server.now += 8 * 86_400_000; expect((await view(c)).friends[0]!.active).toBe(false); server.now -= 8 * 86_400_000; });
+it('lässt auf dem Fest einmal je Freund probieren', async () => {
+  const { c, ask } = await pair(), feast = FEASTS[0]!, plan = feastPlanById.get(feast.id)!, day = SEASONS.indexOf(feast.season) * 28 + feast.day - 1, taste = (revision: number, at: number) => c.post<CommandResult>('/api/friends/taste', { id: crypto.randomUUID(), friend: ask, revision, at }); expect((await taste(1, 100)).status).toBe(404); await c.post('/api/friends/accept', { friend: ask });
+  expect((await taste(1, 100)).error?.message).toContain('abgeräumt'); await server.open.db.update(saveClock).set({ dayIndex: day }); const r = await taste(1, plan.from + 5); expect(r.status).toBe(200); expect(r.data.events).toContainEqual({ type: 'ate', id: 'pastinake' }); expect(r.data.save.state.clock.minute).toBe(plan.from + 5); expect((await taste(2, plan.from + 6)).error?.message).toContain('schon probiert');
 });

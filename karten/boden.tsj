@@ -1,0 +1,204 @@
+{
+ "type": "tileset",
+ "version": "1.10",
+ "tiledversion": "1.11.0",
+ "name": "boden",
+ "image": "boden.png",
+ "imagewidth": 128,
+ "imageheight": 48,
+ "columns": 8,
+ "tilecount": 17,
+ "tilewidth": 16,
+ "tileheight": 16,
+ "margin": 0,
+ "spacing": 0,
+ "tiles": [
+  {
+   "id": 0,
+   "type": "Dickicht",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "#"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "type": "Fels",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "^"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "Bergwiese",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "r"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "Moor",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "m"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "Waldboden",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "w"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "Zauberhain",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "z"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "Hofwiese",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "f"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "Hoferde",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "e"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "Wiese",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "g"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "Dorfwiese",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "t"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "Marktplatz",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "p"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "type": "Festwiese",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "b"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "Sand",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "s"
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "type": "Meer",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "~"
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "type": "Süßwasser",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "a"
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "type": "Weg",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "."
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "type": "Steg",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "="
+    }
+   ]
+  }
+ ]
+}

@@ -53,13 +53,13 @@ Kachel 32 × 32 Pixel, im Spiel zweifach vergrößert. Blick frontal von schräg
 
 ## Figuren
 
-Stand 30.12.2026: Alle 20 Bewohner und die Spielfigur (6 Frisuren, 3 Kleidungen) sind im groben Raster der Landschaft neu gezeichnet und im Spiel eingebaut. Quellen: `figuren/grob/`. Dazu kommen ein neu gezeichnetes Pferd mit Reitbildern (`landschaft/pferd.mjs`), die Verkaufskiste (`landschaft/kiste.mjs`) und das bewegte Titelbild (`tools/assets/titel.mjs`).
+Stand 30.12.2026: Alle 20 Bewohner und die Spielfigur (20 Frisuren, 23 Schnitte, 15 Hüte, 12 Zubehörteile) sind im groben Raster der Landschaft neu gezeichnet und im Spiel eingebaut. Quellen: `figuren/grob/`. Dazu kommen ein neu gezeichnetes Pferd mit Reitbildern (`landschaft/pferd.mjs`), die Verkaufskiste (`landschaft/kiste.mjs`) und das bewegte Titelbild (`tools/assets/titel.mjs`).
 
 | Asset | Umfang | Stand |
 |---|---|---|
 | Grundfigur mit Animationen | 4 Richtungen, 12 Bewegungen | neu, im Stil des Figurenblatts |
 | Neue Bewegungen: Axt, Spitzhacke, Waffe, Treffer, Tragen, Reiten, Essen, Tanzen, Schlafen | 4 Richtungen | neu |
-| Frisuren | Ziel 20 | neu, alte passen nicht zum Kopf |
+| Frisuren | 20 | fertig |
 | Kleidung, Hüte, Zubehör | Ziel 50 | neu, Farben und Ideen übernehmen |
 | Bewohner mit eigenen Kopf- und Kleidungsteilen | 20 | Vorderansicht als Entwurf fertig, 3 Richtungen und Bewegungen neu |
 | Gesprächsporträts mit Mimik | 20 × 6 Ausdrücke | alle 6 bei allen 20 gezeichnet, noch nicht im Spiel eingebaut |

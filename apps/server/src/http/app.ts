@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
-import { ChangePasswordSchema, ClaimGiftSchema, CommandRequestSchema, ConfirmSchema, CreateSaveSchema, FriendCodeSchema, FriendSchema, LoginSchema, RecoverSchema, RegisterSchema, RestoreSchema, SendGiftSchema, type BackupView, type CommandResult, type ErrorBody, type ErrorCode, type FriendsView, type RecoveryCodeView, type SaveView, type SessionView } from '@fc/protocol';
+import { ChangePasswordSchema, ClaimGiftSchema, CommandRequestSchema, ConfirmSchema, CreateSaveSchema, FriendCodeSchema, FriendSchema, TasteSchema, LoginSchema, RecoverSchema, RegisterSchema, RestoreSchema, SendGiftSchema, type BackupView, type CommandResult, type ErrorBody, type ErrorCode, type FriendProfile, type FriendsView, type RecoveryCodeView, type SaveView, type SessionView } from '@fc/protocol';
 import type { Random } from '@fc/rules';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { Accounts, SESSION_MS } from '../accounts/accounts';
@@ -135,6 +135,9 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
   app.post('/api/friends/remove', async (req, reply) => { const { id } = await me(req); await friends.remove(id, parse(FriendSchema, req.body).friend); return reply.status(204).send(); });
   app.post('/api/friends/gift', async (req, reply) => { const { id } = await me(req), b = parse(SendGiftSchema, req.body); await friends.send(id, b.friend, b.gift); return reply.status(204).send(); });
   app.post('/api/friends/claim', async (req): Promise<CommandResult> => { const { id } = await me(req), b = parse(ClaimGiftSchema, req.body); return friends.claim(id, b.gift, b.revision); });
+
+  app.post('/api/friends/taste', async (req): Promise<CommandResult> => { const { id } = await me(req); return friends.taste(id, parse(TasteSchema, req.body)); });
+  app.get('/api/friends/profile/:friend', async (req): Promise<FriendProfile> => { const { id } = await me(req); return friends.profile(id, parse(FriendSchema, req.params).friend); });
 
   const missing = (reply: FastifyReply) => reply.status(404).send({ error: { code: 'not_found', message: 'Das gibt es hier nicht.' } } satisfies ErrorBody);
   if (o.clientDir && fs.existsSync(o.clientDir)) {

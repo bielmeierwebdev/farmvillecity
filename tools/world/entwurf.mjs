@@ -1,4 +1,8 @@
-/** Baut aus dem freigegebenen Kartenentwurf (konzept/karte.mjs) die Spielkarte: Boden und Bewuchs als je 192 Zeilen mit 256 Zeichen. */
+/**
+ * So entstand die erste Fassung der Karte aus dem Entwurf (konzept/karte.mjs). Heute ist karten/welt.tmj die Quelle, siehe karten/LIESMICH.md.
+ * Läuft nur noch mit --von-vorn, weil es alle Änderungen aus Tiled überschreibt.
+ */
+if (!process.argv.includes("--von-vorn")) { console.error("Die Karte liegt jetzt in karten/welt.tmj. Wer sie wirklich neu auswürfeln will, startet mit --von-vorn."); process.exit(1); }
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -50,5 +54,5 @@ d[91][146] = 'S'; for (const [i, j] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) d[91 
 // Prüfung: alles erreichbar, wenn alle Sperren offen sind
 const fest = new Set([...'ebnkpSlLsuih']), begeh = (x, y) => FREI.has(at(x, y)) && !zu.has(key(x, y)) && !fest.has(d[y][x]); const ziele = [...HOUSES.filter((b) => b.id !== 'leuchtturm').map((b) => [b.id, doorOf(b)]), ...Object.entries(SPOTS).filter(([n]) => n !== 'insel')]; const D = new Set([key(START.x, START.y)]), Q = [[START.x, START.y]]; for (let i = 0; i < Q.length; i++) for (const [u, v] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const X = Q[i][0] + u, Y = Q[i][1] + v; if (inn(X, Y) && !D.has(key(X, Y)) && begeh(X, Y)) { D.add(key(X, Y)); Q.push([X, Y]); } }
 let fehler = 0; for (const [n, [x, y]] of ziele) if (!D.has(key(x, y))) { console.log(`NICHT ERREICHBAR ${n} (${x},${y}) steht auf „${at(x, y)}“`); fehler++; }
-const zeile = (r) => JSON.stringify(r.join('')); fs.writeFileSync(path.join(root, 'packages/content/src/world/terrain.ts'), `/** Erzeugt von tools/world/build.mjs, nicht von Hand ändern. Zeichenerklärung steht dort. */\nexport const TERRAIN: readonly string[] = [\n${g.map(zeile).join(',\n')},\n];\nexport const DECOR: readonly string[] = [\n${d.map(zeile).join(',\n')},\n];\n`);
+const zeile = (r) => JSON.stringify(r.join('')); fs.writeFileSync(path.join(root, 'packages/content/src/world/terrain.ts'), `/** Erzeugt von tools/world/entwurf.mjs. Danach vorlagen.mjs --karte starten, damit karten/welt.tmj dazu passt. */\nexport const TERRAIN: readonly string[] = [\n${g.map(zeile).join(',\n')},\n];\nexport const DECOR: readonly string[] = [\n${d.map(zeile).join(',\n')},\n];\n`);
 const n = {}; d.flat().forEach((c) => (n[c] = (n[c] ?? 0) + 1)); console.log('Bewuchs', JSON.stringify(n), 'Farmkacheln', g.flat().filter((c) => c === 'f' || c === 'e').length); if (fehler) process.exit(1);

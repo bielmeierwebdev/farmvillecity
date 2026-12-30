@@ -13,6 +13,7 @@ import { Blatt } from '../../landschaft/leinwand.mjs';
 import { BAEUME, baum, DINGE, ding } from '../../landschaft/pflanzen.mjs';
 import { STALL, stall, stallschatten } from '../../landschaft/stall.mjs';
 import { packen } from './blaetter.mjs';
+import { geweht, WINDIG } from '../../landschaft/wind.mjs';
 const out = process.argv[2], zahl = (n) => [...Array(n).keys()], B = 256;
 // Boden: Blöcke zu 16 x 16 Kacheln, vier nebeneinander. Reihe m = Eckenform, Spalte p = Stelle im Muster
 const block = {}, bloecke = []; const neu = (name, f) => { block[name] = bloecke.length; bloecke.push(f()); };
@@ -31,6 +32,8 @@ rein('haus', verschneit(haus()), hausschatten(), HAUS.ox, HAUS.oy); rein('stall'
 for (const [k, f] of Object.entries(HAEUSER)) for (const s of k === 'huehnerhaus' ? [0, 1, 2] : [0]) { const e = f(s); rein(k + (k === 'huehnerhaus' ? `-${s}` : ''), e.bild, e.schatten, e.ox, e.oy); }
 for (const [k, f] of Object.entries(BESONDERE)) { if (k === 'stand') { for (const [n, c] of [['rot', '#d8443c'], ['blau', '#3c88c4'], ['gelb', '#e8b030'], ['gruen', '#48a058']]) { const e = f(c); rein(`stand-${n}`, e.bild, e.schatten, e.ox, e.oy); } continue; } const e = f(false); rein(k, e.bild, e.schatten, e.ox, e.oy); if (k === 'leuchtturm') { const a = f(true); rein('leuchtturm-an', a.bild, null, a.ox, a.oy); } }
 for (const k of Object.keys(GERAETE)) for (const an of [false, true]) { const b = geraet(k, an); rein(k + (an ? '-an' : ''), b, null, b.w >> 1, b.h - 1); }
-const { blatt, plaetze } = packen(D, 1536); fs.writeFileSync(path.join(out, `dinge-${JAHR}.png`), png(blatt));
+// Windbilder: leicht und stark gebogen. Der Schatten bleibt, wo er ist.
+for (const id of Object.keys(D)) if (WINDIG.test(id)) for (const n of [1, 2]) { D[`${id}~w${n}`] = geweht(D[id], F[id][1], n); F[`${id}~w${n}`] = F[id]; }
+const { blatt, plaetze } = packen(D, 2048); fs.writeFileSync(path.join(out, `dinge-${JAHR}.png`), png(blatt));
 fs.writeFileSync(path.join(out, `dinge-${JAHR}.json`), JSON.stringify({ frames: Object.fromEntries(Object.entries(plaetze).map(([k, [x, y, w, h]]) => [k, { frame: { x, y, w, h }, rotated: false, trimmed: false, sourceSize: { w, h }, spriteSourceSize: { x: 0, y: 0, w, h }, pivot: { x: F[k][0] / w, y: F[k][1] / h } }])), meta: { scale: '1', size: { w: blatt.w, h: blatt.h }, block, wand: FELSWAND.hoch } }));
 console.log(`${JAHR}: ${bloecke.length} Bodenblöcke, ${Object.keys(D).length} Bilder, Blatt ${blatt.w} x ${blatt.h}`);

@@ -21,6 +21,7 @@ export const FriendCodeSchema = z.object({ code: z.string().trim().toUpperCase()
 export const FriendSchema = z.object({ friend: z.uuid() }).strict();
 export const SendGiftSchema = z.object({ friend: z.uuid(), gift: z.int().min(0).max(63) }).strict();
 export const ClaimGiftSchema = z.object({ gift: z.uuid(), revision: z.int().min(1) }).strict();
+export const TasteSchema = z.object({ id: z.uuid(), friend: z.uuid(), revision: z.int().min(1), at: z.int().min(0).max(1200) }).strict();
 export const RestoreSchema = z.object({ dayIndex: z.int().min(0), revision: z.int().min(1) }).strict();
 
 export type RegisterRequest = z.input<typeof RegisterSchema>;
@@ -37,7 +38,9 @@ export interface SessionView { account: { email: string } | null; save: SaveView
 export interface RecoveryCodeView { recoveryCode: string }
 /** `failed`: Befehle, die gegen eine Spielregel verstießen. Sie hatten keine Wirkung, die übrigen zählen. */
 export interface CommandResult { save: SaveView; events: GameEvent[]; failed: { index: number; message: string }[] }
-export interface FriendView { id: string; playerName: string; farmName: string; look: Look; level: number; dayIndex: number; /** heute schon beschenkt */ gifted: boolean }
+export interface FriendView { id: string; playerName: string; farmName: string; look: Look; level: number; dayIndex: number; /** heute schon beschenkt */ gifted: boolean; /** hat in den letzten sieben echten Tagen gespielt */ active: boolean; /** Mitbringsel für die Festtafel */ brings: string }
+/** Was Freunde voneinander sehen dürfen. Konto und Münzen gehören nicht dazu. */
+export interface FriendProfile extends FriendView { birthday: SaveState['profile']['birthday']; married: string | null; kids: string[]; skills: SaveState['player']['xp']; pet: string | null; animals: number; crops: number; dishes: number; fish: number; museum: number; deepest: number; achievements: number }
 export interface FriendsView { code: string; friends: FriendView[]; requests: { id: string; playerName: string; farmName: string }[]; gifts: { id: string; from: string; item: string; n: number }[] }
 export interface BackupView { dayIndex: number; coins: number; madeAt: number }
 

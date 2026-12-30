@@ -10,12 +10,12 @@
 | Farm | 42 Pflanzen, 8 Obstbäume, Dünger, Sprenger, Gewächshaus, zwei Landkäufe |
 | Tiere | 10 Arten, dazu Hund, Katze und Pferd |
 | Herstellen | 12 Werkstätten mit je 3 Stufen und 55 Rezepten, 50 Gerichte, 14 Bauanleitungen |
-| Angeln, Mine | 45 Fische mit Minispiel, 60 Ebenen in 4 Zonen, 6 Gegnerarten |
+| Angeln, Mine | 45 Fische mit Minispiel, 60 Ebenen in 4 Zonen, 12 Gegnerarten |
 | Bewohner | alle 20 mit Tagesablauf, Gesprächen, Geschenken und zusammen 70 Herzszenen, 10 davon heiratbar, dazu 24 Elfen |
 | Stadt | 8 Bauprojekte, Museum, Briefe, 40 Erfolge |
 | Feste | alle 14, mit Schmuck, Aktivität und Feststand |
 | Freunde | Anfrage per Code, täglich ein Geschenk an jeden Freund, Besuch auf Festen auch ohne online zu sein |
-| Eigene Figur | 6 Frisuren, 3 Kleidungen, freie Farben, später am Spiegel änderbar |
+| Eigene Figur | 20 Frisuren, 50 Kleidungsstücke, freie Farben, später am Kleiderschrank änderbar |
 
 ## Entschieden ohne Rückfrage, bitte ansehen
 

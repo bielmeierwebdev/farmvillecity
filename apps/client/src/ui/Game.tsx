@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS, item, SKILL_NAMES, TOOLS } from '@fc/content';
-import { dateOf, feastNow, type SaveState } from '@fc/rules';
+import { dateOf, type SaveState } from '@fc/rules';
 import Phaser from 'phaser';
 import { useEffect, useRef, useState } from 'react';
 import { WorldScene } from '../game/scene';
@@ -8,7 +8,7 @@ import { clock } from '../state/clock';
 import { useGame } from '../state/store';
 import { closePanel, openPanel, toast, useUi } from '../state/ui';
 import { api } from '../net/api';
-import { guests } from '../game/feast';
+import { guests, setFriends } from '../game/feast';
 import { music, pieceFor, sfx, silence, wakeSound } from '../game/sound';
 import { stage } from '../game/stage';
 import { Hud } from './Hud';
@@ -18,8 +18,9 @@ const ratio = () => window.devicePixelRatio || 1;
 /** Spielfläche in echten Bildpunkten: So bleibt jedes Grafikpixel gleich groß. */
 export function Game({ s }: { s: SaveState }) {
   const box = useRef<HTMLDivElement>(null), scene = useRef<WorldScene | null>(null), [ready, setReady] = useState(false), fade = useUi((u) => u.fade);
-  const day = s.clock.dayIndex, feast = !!feastNow(s);
-  useEffect(() => { if (feast && guests.day !== day) api.friends().then((v) => { guests.list = v.friends.map((f) => ({ id: f.id, name: f.playerName, farm: f.farmName, look: f.look })); guests.day = day; }).catch(() => { /* Ohne Netz feiern nur die Bewohner */ }); }, [day, feast]);
+  const day = s.clock.dayIndex;
+  // Freunde einmal je Spieltag laden: für den Freundschaftsbaum und als Gäste auf Festen
+  useEffect(() => { if (guests.day !== day) api.friends().then((v) => setFriends(v, day)).catch(() => { /* Ohne Netz bleibt der Baum, wie er war */ }); }, [day]);
   useEffect(() => {
     const el = box.current!; clock.set(s.clock.minute, true); if (s.player.hook) void act('reel', { won: false, perfect: false }); const world = new WorldScene(); world.onReady = () => setReady(true); scene.current = world; stage.scene = world;
     const game = new Phaser.Game({ type: Phaser.AUTO, parent: el, backgroundColor: '#120c18', pixelArt: true, roundPixels: true, banner: false, audio: { noAudio: true }, scale: { mode: Phaser.Scale.NONE, width: el.clientWidth * ratio(), height: el.clientHeight * ratio(), zoom: 1 / ratio() }, scene: world });

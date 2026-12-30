@@ -1,4 +1,4 @@
-import type { BackupView, ChangePasswordRequest, CommandRequest, CommandResult, ConfirmRequest, CreateSaveRequest, ErrorBody, ErrorCode, FriendsView, LoginRequest, RecoverRequest, RecoveryCodeView, RegisterRequest, RestoreRequest, SaveView, SessionView } from '@fc/protocol';
+import type { BackupView, ChangePasswordRequest, CommandRequest, CommandResult, ConfirmRequest, CreateSaveRequest, ErrorBody, ErrorCode, FriendProfile, FriendsView, LoginRequest, RecoverRequest, RecoveryCodeView, RegisterRequest, RestoreRequest, SaveView, SessionView } from '@fc/protocol';
 
 export class ApiError extends Error {
   constructor(readonly code: ErrorCode | 'offline', message: string) { super(message); }
@@ -34,6 +34,8 @@ export const api = {
   removeFriend: (friend: string) => send<void>('POST', '/friends/remove', { friend }),
   sendGift: (friend: string, gift: number) => send<void>('POST', '/friends/gift', { friend, gift }),
   claimGift: (gift: string, revision: number) => send<CommandResult>('POST', '/friends/claim', { gift, revision }),
+  tasteFriend: (b: { id: string; friend: string; revision: number; at: number }) => send<CommandResult>('POST', '/friends/taste', b),
+  friendProfile: (friend: string) => send<FriendProfile>('GET', `/friends/profile/${friend}`),
   /** Bricht die Verbindung ab, geht dieselbe Anfrage noch einmal hinaus. Der Server zählt sie dank `id` nur einmal. */
   async command(b: CommandRequest): Promise<CommandResult> {
     for (let attempt = 1; ; attempt++) {

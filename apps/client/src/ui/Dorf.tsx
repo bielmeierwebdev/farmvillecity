@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import plan from './titelplan.json';
 import { lage, WESEN, type Blick } from './titelweg';
 
-const REIHE: Record<Blick, number> = { vorn: 0, hinten: 1, links: 2, rechts: 3 }, SITZ: Record<Blick, readonly [number, number]> = { vorn: [0, 22], hinten: [0, 19], rechts: [-2, 15], links: [2, 15] };
-const REITER = 'spieler-bob-latzhose', DINGE = plan.dinge as [string, number, number, number][], BILDER = plan.bilder as unknown as Record<string, [number, number, number, number]>, TEICH = plan.teich as [number, number, number, number];
+const REIHE: Record<Blick, number> = { vorn: 0, hinten: 1, links: 2, rechts: 3 }, SITZ: Record<Blick, readonly [number, number]> = { vorn: [0, 17], hinten: [0, 17], rechts: [-2, 11], links: [2, 11] };
+const DINGE = plan.dinge as [string, number, number, number][], BILDER = plan.bilder as unknown as Record<string, [number, number, number, number]>, TEICH = plan.teich as [number, number, number, number];
 const SCHLOTE = [[93, 36], [153, 73], [650, 73]] as const;
 const laden = (url: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
 
@@ -13,8 +13,8 @@ export function Dorf() {
   useEffect(() => {
     let an = true, id = 0; const el = ref.current!, g = el.getContext('2d')!, ruhig = window.matchMedia('(prefers-reduced-motion: reduce)'); let zeichne = (_: number) => {};
     let ox = 0; const passe = () => { const k = Math.max(2, Math.ceil(innerWidth / plan.w), Math.ceil(innerHeight / plan.h)); el.width = Math.ceil(innerWidth / k); el.height = Math.ceil(innerHeight / k); el.style.width = `${el.width * k}px`; el.style.height = `${el.height * k}px`; ox = Math.floor((plan.w - el.width) / 2); zeichne(performance.now()); };
-    const namen = [...new Set(WESEN.filter((w) => w.art === 'mensch').map((w) => w.id)), REITER];
-    void Promise.all([laden('/assets/titel/boden.png'), laden('/assets/titel/teich.png'), laden('/assets/titel/dinge.png'), ...namen.map((n) => laden(`/assets/figuren/${n}.png`))]).then(([boden, teich, dinge, ...figuren]) => {
+    const namen = [...new Set(WESEN.filter((w) => w.art === 'mensch').map((w) => w.id))];
+    void Promise.all([laden('/assets/titel/boden.png'), laden('/assets/titel/teich.png'), laden('/assets/titel/dinge.png'), laden('/assets/titel/reiter.png'), ...namen.map((n) => laden(`/assets/figuren/${n}.png`))]).then(([boden, teich, dinge, reiter, ...figuren]) => {
       if (!an) return; const figur = new Map(namen.map((n, i) => [n, figuren[i]!])), stueck = (k: string, x: number, y: number) => { const [a, b, w, h] = BILDER[k]!; g.drawImage(dinge!, a, b, w, h, x, y, w, h); };
       const mensch = (n: string, x: number, y: number, b: Blick, spalte: number) => g.drawImage(figur.get(n)!, spalte * 24, REIHE[b] * 36, 24, 36, x - 12, y - 34, 24, 36);
       zeichne = (jetzt) => {
@@ -28,7 +28,7 @@ export function Dorf() {
           if (w.art === 'mensch') { const blinzelt = (zeit + i * 977) % 3600 < 130; teile.push([y, () => mensch(w.id, x, y, l.blick, l.geht ? takt : blinzelt ? 5 : 4)]); return; }
           const r = l.blick === 'vorn' ? 0 : l.blick === 'hinten' ? 1 : 2, k = `t-${w.id}-${r}-${l.geht && w.id !== 'ente' ? takt : 0}`, [, , bw, bh] = BILDER[k]!, wippt = w.id === 'ente' ? Math.round(Math.sin(zeit / 500 + i)) : 0;
           const tier = () => { if (l.blick === 'links') { g.save(); g.translate(x, 0); g.scale(-1, 1); stueck(k, -(bw >> 1), y - bh + 2 + wippt); g.restore(); } else stueck(k, x - (bw >> 1), y - bh + 2 + wippt); };
-          teile.push([y, () => { if (w.art !== 'reiter') { tier(); return; } const [dx, hoch] = SITZ[l.blick], auf = () => mensch(REITER, x + dx, y - hoch - (l.geht ? takt % 2 : 0), l.blick, 4); if (r === 2) { tier(); auf(); } else { auf(); tier(); } }]);
+          teile.push([y, () => { if (w.art !== 'reiter') { tier(); return; } const [dx, hoch] = SITZ[l.blick], auf = () => g.drawImage(reiter!, 0, REIHE[l.blick] * 36, 24, 36, x + dx - 12, y - hoch - (l.geht ? takt % 2 : 0) - 34, 24, 36); if (r === 2) { tier(); auf(); } else { auf(); tier(); } }]);
         });
         teile.sort((a, b) => a[0] - b[0]).forEach((q) => q[1]());
         // Rauch aus den Schornsteinen und treibende Blütenblätter

@@ -3,6 +3,7 @@ import { animalsNight } from './animals';
 import { dateOf, feastOn } from './calendar';
 import { atLeast, count, earn, emit, mail, maxEnergy, maxHealth, note, type Ctx } from './core';
 import { growNight, waterMorning } from './farm';
+import { familyNight } from './family';
 import { feastNow } from './feast';
 import { forageOf } from './land';
 import { hearts, socialNight } from './social';
@@ -18,8 +19,8 @@ export function sleep(c: Ctx, collapsed: boolean) {
   s.clock = { dayIndex: s.clock.dayIndex + 1, weather: s.clock.tomorrow, tomorrow: rollWeather(s.clock.dayIndex + 2, c.random), minute: 0, rolls: 0 }; waterMorning(s);
   const rest = collapsed ? 0.5 : late > 1080 ? 0.75 + ((1200 - late) / 120) * 0.25 : 1; s.player.energy = Math.round(maxEnergy(s) * rest); s.player.health = maxHealth(s); if (s.farm.buildings.haus === 1 && s.player.water < 1) s.player.water = 0;
   if (collapsed) { const lost = Math.min(500, Math.floor(s.wallet.coins * 0.08)); s.wallet.coins -= lost; notes.push(lost ? `Du bist umgekippt. Jemand hat dich heimgebracht, ${lost} Münzen fehlen.` : 'Du bist umgekippt. Jemand hat dich heimgebracht.'); }
-  s.player.luck = Math.floor(c.random() * 4) - 1; s.mine.seed = Math.floor(c.random() * 2 ** 31); s.mine.gone = []; s.mine.hurt = {}; for (const k of Object.keys(s.stats.counts)) if (k.startsWith('kauf:')) delete s.stats.counts[k];
-  socialNight(c, notes); letters(c); atLeast(c, 'tage', s.clock.dayIndex); const f = feastNow(s); if (f) notes.push(`Heute: ${FEASTS.find((x) => x.id === f.id)!.name}! ${f.text}`); emit(c, { type: 'dayStarted', dayIndex: s.clock.dayIndex, weather: s.clock.weather, earned, sold, notes });
+  s.player.luck = Math.floor(c.random() * 4) - 1; s.mine.seed = Math.floor(c.random() * 2 ** 31); s.mine.gone = []; s.mine.hurt = {}; for (const k of Object.keys(s.stats.counts)) if (k.startsWith('kauf:') || k.startsWith('kost:')) delete s.stats.counts[k];
+  socialNight(c, notes); familyNight(c, notes); letters(c); atLeast(c, 'tage', s.clock.dayIndex); const f = feastNow(s); if (f) notes.push(`Heute: ${FEASTS.find((x) => x.id === f.id)!.name}! ${f.text}`); emit(c, { type: 'dayStarted', dayIndex: s.clock.dayIndex, weather: s.clock.weather, earned, sold, notes });
 }
 /** Briefe, die an bestimmten Tagen oder nach Ereignissen kommen */
 function letters(c: Ctx) {

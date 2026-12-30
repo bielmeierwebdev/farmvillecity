@@ -71,4 +71,4 @@ Mit `NODE_ENV=production` startet der Server nur, wenn `DATABASE_URL` oder `FC_D
 - **Kein Gastspiel.** Man legt gleich ein Konto an. Das alte Projekt begann mit einer Gastfarm.
 - **Der Client wartet beim Schlafen und bei Gewürfeltem auf den Server.** Dafür gibt es nichts vorab zu zeigen.
 - **Freunde brauchen einen Code und Zustimmung.** Geschenke kommen aus einer festen Liste statt aus dem eigenen Rucksack.
-- **Die Karte ist Text** (`packages/content/src/world/terrain.ts`) statt einer Tiled-Datei.
+- **Die Karte liegt in `karten/welt.tmj`** für den Editor Tiled. `tools/world/einlesen.mjs` prüft sie bei jedem Bauen und schreibt daraus `terrain.ts` und `orte.ts` in `packages/content/src/world/`. Mehr in [karten/LIESMICH.md](../karten/LIESMICH.md).

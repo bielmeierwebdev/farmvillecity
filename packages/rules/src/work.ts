@@ -1,5 +1,5 @@
 import { BACKPACKS, BUILDINGS, buildingById, CRAFTS, dishById, DISHES, findItem, item, LAND, offers, QUALITY_FACTOR, shopById, SWORDS, TOOL_UPGRADES, workshopById, WORKSHOP_TIERS, type Dish, type Shop, type Tool } from '@fc/content';
-import { absMinute, count, earn, farmLevel, gainXp, give, hasAll, key, maxEnergy, maxHealth, need, pay, seasonOf, see, skill, slot, slotsFor, stash, takeAll, useSlot, weekdayOf, weekOf, type Ctx } from './core';
+import { absMinute, count, earn, emit, farmLevel, gainXp, give, hasAll, key, maxEnergy, maxHealth, need, pay, seasonOf, see, skill, slot, slotsFor, stash, takeAll, useSlot, weekdayOf, weekOf, type Ctx } from './core';
 import { dateOf, feastOn } from './calendar';
 import { farmable } from './land';
 import type { SaveState, Stack } from './save';
@@ -13,7 +13,7 @@ export function unship(c: Ctx, i: number) { const x = c.s.bag.bin[i]; need(x, 'D
 export function sortBag(c: Ctx, from: number, to: number) { const b = c.s.bag.slots; need(from < b.length && to < b.length, 'Dieses Fach gibt es nicht.'); const a = b[from] ?? null, d = b[to] ?? null; if (a && d && a.id === d.id && a.q === d.q && from !== to) { d.n += a.n; b[from] = null; } else { b[from] = d; b[to] = a; } }
 export function discard(c: Ctx, i: number) { const x = slot(c, i); need(item(x.id).price > 0 || item(x.id).cat !== 'besonderes', 'Das solltest du behalten.'); c.s.bag.slots[i] = null; }
 export function eat(c: Ctx, i: number) {
-  const x = slot(c, i), it = item(x.id); need(it.energy || it.health, 'Das kann man nicht essen.'); useSlot(c, i); const f = 1 + x.q * 0.2; c.s.player.energy = Math.min(maxEnergy(c.s), c.s.player.energy + Math.round((it.energy ?? 0) * f)); c.s.player.health = Math.min(maxHealth(c.s), c.s.player.health + Math.round((it.health ?? (it.energy ?? 0) * 0.4) * f));
+  const x = slot(c, i), it = item(x.id); need(it.energy || it.health, 'Das kann man nicht essen.'); useSlot(c, i); emit(c, { type: 'ate', id: it.id }); const f = 1 + x.q * 0.2; c.s.player.energy = Math.min(maxEnergy(c.s), c.s.player.energy + Math.round((it.energy ?? 0) * f)); c.s.player.health = Math.min(maxHealth(c.s), c.s.player.health + Math.round((it.health ?? (it.energy ?? 0) * 0.4) * f));
   const d = dishById.get(x.id); if (d?.buff) c.s.player.buff = { kind: d.buff[0], power: d.buff[1], until: absMinute(c.s) + 360 };
 }
 // ---- Truhen ----

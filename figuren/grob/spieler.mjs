@@ -1,7 +1,12 @@
 /** Die eigene Spielfigur im groben Stil: sechs Frisuren, drei Schnitte, Farben für Haut, Haare, Oberteil und Hose frei wählbar.
  * Gezeichnet wird mit den Grundfarben. Jede steht für eine Helligkeitsstufe, das Spiel tauscht sie im Browser gegen `stufen(look)` aus. */
 import { figur } from './koerper.mjs';
-export const FRISUREN = ['kurz', 'wuschel', 'bob', 'zopf', 'lang', 'locken'], SCHNITTE = ['latzhose', 'hemd', 'rock'];
+import { Blatt } from '../../landschaft/leinwand.mjs';
+import { weitere } from './frisuren.mjs';
+import { HALTUNG, SPALTEN } from './haltungen.mjs';
+import { ding, DINGE, hut, HUETE, LEER } from './huete.mjs';
+import { weitereKleider } from './kleider.mjs';
+export const FRISUREN = ['kurz', 'wuschel', 'bob', 'zopf', 'lang', 'locken', 'scheitel', 'igel', 'stoppel', 'glatze', 'dutt', 'zoepfe', 'flechten', 'flechtzopf', 'pony', 'wellen', 'afro', 'iro', 'undercut', 'halbzopf'], SCHNITTE = ['latzhose', 'hemd', 'rock', 'tshirt', 'ringel', 'karo', 'pullover', 'kapuze', 'jacke', 'weste', 'strickjacke', 'regenmantel', 'schuerze', 'overall', 'kleid', 'punkte', 'latzrock', 'shorts', 'tunika', 'poncho', 'anzug', 'matrose', 'festkleid'];
 export const START = { skin: '#f4bc94', hairColor: '#b4723c', top: '#e05c50', pants: '#4c7cb8' };
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), zu = (c) => `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
 const mix = (a, b, t) => a.map((v, i) => v * (1 - t) + hex(b)[i] * t), hell = ([r, g, b]) => r * 0.3 + g * 0.59 + b * 0.11, satt = (c, k) => { const m = hell(c); return c.map((v) => m + (v - m) * k); };
@@ -56,6 +61,7 @@ const HAAR = {
   lang: { teile(q, f, B) { if (q === 'links' || q === 'rechts') weht(B, ['KYYyYyyuK', 'KYYyYyyuK', 'KYyyYyyuK', 'KYyYyyuuK', 'KyyYyyuuK', '.KuyuuuK.', '..KKKKK..'], 8, 14, f, 3); },
     davor(q, f, B) { if (q === 'vorn') { weht(B, STRAEHNE, 1, 14, f, 5); weht(B, STRAEHNE, 12, 14, f, 5); } if (q === 'hinten') B([...mal(3, a('YYYyYYuyYyYYyu')), a('YyYyYyuyyYyyuu'), b('yYyuyuuyyyuu'), c('uyuKuuKuuu'), '....KKK.KK.KKK....'], 0, 14); } },
 };
+{ const { K, H } = weitere({ KOPF, HAAR, SCHWEIF, OBEN, GESICHT, PROFIL, KINN, a, b, c, s, ohr, mal, weht, schwung }); Object.assign(KOPF, K); Object.assign(HAAR, H); }
 
 // ---------- Kleidung ----------
 const h8 = (t) => `....K${t}K....`, s7 = (t) => `....K${t}K.....`, HOSE = { V: 'V', O: 'O', o: 'o' };
@@ -75,17 +81,50 @@ const KLEID = {
   rock: { vorn: [...mal(2, c('VOOoOOoOoo')), ...mal(2, b('VOOOoOOOoOoo')), b('NNNNNNNNNNNN')], hinten: [...mal(2, c('VOOoOOoOoo')), ...mal(2, b('VOOOoOOOoOoo')), b('NNNNNNNNNNNN')],
     links: [...mal(4, '...KVOOOoOOooK....'), '...KNNNNNNNNNK....'], schritt: [...mal(2, '...KVOOOoOOooK....'), ...mal(2, '..KVOOOoOOOoooK...'), '..KNNNNNNNNNNNK...'] } },
 };
+Object.assign(KLEID, weitereKleider({ KLEID, h8, b, c, s7, mal }));
 /** Gesicht: Reihen ab den Wimpern, Spalten 5 bis 12 von vorn. Wird über jede Frisur gelegt, damit alle dasselbe Gesicht haben. */
 const GESICHT_VORN = ['EESSSSEE', 'wiSSSSiw', 'cSSSSSSc', 'SSSmmSSS'];
 const gesicht = (k) => ({ ...k, vorn: k.vorn.map((z, i) => { const j = i - k.vorn.length + 5, g = GESICHT_VORN[j]; return g ? `${z.slice(0, 5).replace('c', 'S')}${g}${z.slice(13).replace('c', 'S')}` : z; }), links: k.links.map((z) => z.replace('nSSccS', 'tSScSS').replace('KmmS', 'KmSS')) });
-export function spieler(frisur, schnitt, look = START) {
+function koerper(frisur, schnitt, look = START) {
   const { haut: [n, t, st, S, wange, m], haar: [u, y, Y, Z], hemd: [l, r, R, Q], hose: [N, o, O, V] } = stufen({ ...START, ...look }), k = KLEID[schnitt];
   return figur({
-    name: `${frisur}-${schnitt}`, arm: k.arm, beine: k.haut ? undefined : 'hoch', kopf: gesicht(KOPF[frisur]), rumpf: k.rumpf, rock: k.rock, ...HAAR[frisur],
-    farben: { n, t, s: st, S, c: wange, m, u, y, Y, Z, l, r, R, Q, N, o, O, V, i: '#2c6cac', G: '#ffd44c', P: '#b06434', p: '#6c3424' },
-    hose: { V: k.haut ? S : V, O: k.haut ? S : O, o: k.haut ? st : o, n: k.haut ? n : N, Q: '#c87840', R: '#984c2c', r: '#602c28' },
-    stoffe: { R: ['Q', 'R', 'r', 'l'], C: ['Q', 'Q', 'R', 'l'], S: ['S', 'S', 's', 'n'] },
+    name: `${frisur}-${schnitt}`, arm: k.arm, beine: k.beine ?? (k.haut ? undefined : 'hoch'), kopf: gesicht(KOPF[frisur]), rumpf: k.rumpf, rock: k.rock, ...HAAR[frisur],
+    farben: { n, t, s: st, S, c: wange, m, u, y, Y, Z, l, r, R, Q, N, o, O, V, i: '#2c6cac', G: '#ffd44c', P: '#b06434', p: '#6c3424', W: '#fff8f0', v: '#d4c4dc', z: '#a090b4', d: '#3c2c44' },
+    hose: { V: k.haut ? S : V, O: k.haut ? S : O, o: k.haut ? st : o, n: k.haut ? n : N, Q: '#c87840', R: '#984c2c', r: '#602c28', 1: S, 2: st, 3: '#fff8f0', 4: '#c8b8d0' },
+    stoffe: { R: ['Q', 'R', 'r', 'l'], C: ['Q', 'Q', 'R', 'l'], S: ['S', 'S', 's', 'n'], W: ['W', 'W', 'v', 'z'], v: ['W', 'v', 'v', 'z'], r: ['R', 'r', 'r', 'l'], Q: ['Q', 'Q', 'R', 'l'], ...k.stoffe },
   });
 }
-/** Alle 18 Kombinationen in den Grundfarben, für pruefen.mjs */
-export const GRUPPE = Object.fromEntries(FRISUREN.flatMap((f) => SCHNITTE.map((q) => [`${f}-${q}`, spieler(f, q)])));
+export { DINGE, HUETE };
+/** Schichten von unten nach oben: [Teil, Schicht seiner Zeichnung]. Das Spiel legt die Bögen in derselben Folge übereinander (apps/client/src/game/tint.ts). */
+export const FOLGE = [['cut', 'unten'], ['hair', 'kopf'], ['extra', 'kopf'], ['hat', 'davor'], ['cut', 'arme'], ['hair', 'davor'], ['extra', 'davor']];
+/** Zeichnung eines einzelnen Teils in den Grundfarben */
+export function teil(art, id, look) {
+  if (art === 'cut' ? !SCHNITTE.includes(id) : art === 'hair' && !FRISUREN.includes(id)) throw new Error(`Spielfigur fehlt: ${art} ${id}`);
+  const { hemd: [l, r, R, Q], haar: [u, y, Y, Z] } = stufen({ ...START, ...look }); return art === 'cut' ? koerper('kurz', id, look) : art === 'hair' ? koerper(id, 'hemd', look) : art === 'hat' ? hut(id, { l, r, R, Q }) : ding(id, { l, r, R, Q, u, y, Y, Z }); }
+const weg = parseInt(LEER.slice(1), 16);
+/** Legt `oben` auf `unten`. Die Löschfarbe der Hüte macht den Pixel darunter leer. */
+export function drauf(unten, oben) { unten.blit(oben, 0, 0); for (let i = 0; i < unten.px.length; i += 4) if (unten.px[i + 3] && unten.px.readUIntBE(i, 3) === weg) unten.px.fill(0, i, i + 4); return unten; }
+/** Ganze Figur: Frisur, Kleidung, Farben, dazu Hut und Zubehör. `haltung` ist ein Name aus haltungen.mjs. */
+export function spieler(frisur, schnitt, look = START, { hat = 'ohne', extra = 'ohne' } = {}) {
+  const T = { cut: teil('cut', schnitt, look), hair: teil('hair', frisur, look), ...(hat !== 'ohne' && { hat: teil('hat', hat, look) }), ...(extra !== 'ohne' && { extra: teil('extra', extra, look) }) };
+  return (ansicht, f = -1, blinzelt = false, haltung) => { const b = new Blatt(24, 36); for (const [t, schicht] of FOLGE) if (T[t]) drauf(b, T[t](ansicht, f, blinzelt, { schicht, haltung: haltung && HALTUNG[haltung] })); return b; };
+}
+/** Beispiele für pruefen.mjs: jede Frisur, jede Kleidung, jeder Hut und jedes Zubehör einmal */
+export const GRUPPE = Object.fromEntries([...FRISUREN.map((f, i) => [f, spieler(f, SCHNITTE[i % SCHNITTE.length])]), ...SCHNITTE.map((q) => [q, spieler('kurz', q)]), ...HUETE.map((h) => [h, spieler('bob', 'hemd', START, { hat: h })]), ...DINGE.map((d) => [d, spieler('kurz', 'hemd', START, { extra: d })])]);
+/** Bogen eines Teils für das Spiel: eine Spalte je Haltung, vier Reihen je Ansicht, die zweite Schicht des Teils darunter */
+export const SCHICHTEN = { cut: ['unten', 'arme'], hair: ['kopf', 'davor'], extra: ['kopf', 'davor'], hat: ['davor'] };
+export function teilbogen(art, id) {
+  const z = teil(art, id), S = SCHICHTEN[art], b = new Blatt(SPALTEN.length * 24, S.length * 4 * 36), lauf = { steht: [-1], blinzelt: [-1, true] };
+  S.forEach((schicht, s) => ['vorn', 'hinten', 'links', 'rechts'].forEach((a, r) => SPALTEN.forEach((n, i) => { const h = HALTUNG[n], [f, blinzelt] = h ? [-1] : lauf[n] ?? [Number(n.at(-1))]; b.blit(z(a, f, blinzelt, { schicht, haltung: h }), i * 24, (s * 4 + r) * 36); })));
+  return b;
+}
+/** Wo die Hände in jeder Haltung sind, in Pixeln des Einzelbilds: { haltung: [vorn, hinten, links, rechts] } */
+export function haende() { const z = teil('cut', 'hemd'); return Object.fromEntries(Object.entries(HALTUNG).map(([n, h]) => [n, ['vorn', 'hinten', 'links', 'rechts'].map((a) => z(a, -1, false, { haltung: h }).hand)])); }
+/** Kind der Spielfigur, zwei Köpfe hoch, in kurzer Hose. Lange Haare wippen wie bei den Großen. */
+export function kind(frisur, look = START) {
+  const { haut: [n, t, st, S, wange, m], haar: [u, y, Y, Z], hemd: [l, r, R, Q], hose: [N, o, O, V] } = stufen({ ...START, ...look }), k = KLEID.shorts, kurz = (T) => T.map((z) => z), H = frisur === 'zopf' ? { teile: (q, f, B) => { if (q === 'vorn') weht(B, SCHWEIF.slice(0, 8), 14, 2, f, 5); else if (q !== 'hinten') weht(B, SCHWEIF_SEITE.slice(0, 8), 12, 1, f, 5); }, davor: (q, f, B) => { if (q === 'hinten') weht(B, SCHWEIF_HINTEN.slice(0, 10), 5, 3, f, 7); } } : HAAR[frisur];
+  const rumpf = Object.fromEntries(Object.entries(k.rumpf).map(([a, T]) => [a, kurz(T).filter((_, i) => i !== 4 && i !== 5)]));
+  return figur({ name: `kind-${frisur}`, arm: 'RCSSS', beine: 'knie', klein: 2, kopf: gesicht(KOPF[frisur]), rumpf, ...H,
+    farben: { n, t, s: st, S, c: wange, m, u, y, Y, Z, l, r, R, Q, N, o, O, V, i: '#2c6cac', G: '#ffd44c', W: '#fff8f0', v: '#d4c4dc' }, hose: { V, O, o, n: N, Q: '#f4e4d0', R: '#d8bca8', r: '#98707c', 1: S, 2: st, 3: '#fff8f0', 4: '#c8b8d0' },
+    stoffe: { R: ['Q', 'R', 'r', 'l'], C: ['Q', 'Q', 'R', 'l'], S: ['S', 'S', 's', 'n'] } });
+}

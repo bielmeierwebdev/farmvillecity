@@ -192,6 +192,17 @@
       ],
       "wuchsformen": 2
     },
+    "freundschaftsbaum": {
+      "groesse": [
+        84,
+        92
+      ],
+      "fusspunkt": [
+        41,
+        80
+      ],
+      "wuchsformen": 2
+    },
     "palme": {
       "groesse": [
         72,
@@ -447,6 +458,20 @@
       ],
       "fusspunkt": [
         16,
+        27
+      ],
+      "bilder": [
+        "bild",
+        "schatten"
+      ]
+    },
+    "festtafel": {
+      "groesse": [
+        92,
+        34
+      ],
+      "fusspunkt": [
+        45,
         27
       ],
       "bilder": [

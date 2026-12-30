@@ -2,18 +2,20 @@
 
 Stand 30.12.2026. Was hier fehlt, hat im Spiel keinen Knopf. Übergabe: [nachtbericht.md](nachtbericht.md)
 
-## Gegenüber dem Plan noch nicht enthalten
+## Am 30.12.2026 ergänzt
 
-| Thema | Stand |
+Alle acht Punkte, die hier als fehlend standen, sind umgesetzt.
+
+| Thema | Umsetzung |
 |---|---|
-| Bewegungen der eigenen Figur | Sie läuft und blinzelt. Beim Arbeiten schwingt das Werkzeug, der Arm bewegt sich nicht mit. Beim Reiten sitzt sie auf dem gesattelten Pferd, hat aber keine eigene Sitzhaltung. Eigene Bilder für Tragen, Essen, Tanzen fehlen |
-| Bewegungen der Festgäste | Bis zu 10 Freunde stehen auf dem Fest. Sie tanzen und essen nicht und bringen nichts mit |
-| Frisuren und Kleidung | 6 und 3, geplant waren rund 20 und 50. Hüte und Zubehör fehlen |
-| Kinder nach der Hochzeit | nicht enthalten |
-| Gegner in der Mine | 6 Arten, die Asset-Liste nannte 12 |
-| Freundschaftsbaum, Freundesprofil | nicht enthalten |
-| Windbewegung der Bäume | nicht enthalten |
-| Karten im Editor „Tiled“ | Die Karte liegt als Text in `packages/content/src/world/terrain.ts` |
+| Bewegungen der eigenen Figur | Der Arm führt das Werkzeug. Dazu Sitzhaltung im Sattel, Tragen über dem Kopf, Essen, Tanzen |
+| Bewegungen der Festgäste | Bis zu 10 Freunde tanzen, essen, winken und bringen etwas vom eigenen Hof mit. Auf der Festtafel darf man je Freund einmal probieren |
+| Frisuren und Kleidung | 20 Frisuren, 23 Schnitte, 15 Hüte, 12 Zubehörteile. Umziehen am Kleiderschrank im Haus |
+| Kinder nach der Hochzeit | bis zu zwei, im großen Haus, ab 14 Tagen Ehe. Säugling, Krabbelkind, Kind |
+| Gegner in der Mine | 12 Arten, zwei davon mit neuem Verhalten (lauern, rollen) |
+| Freundschaftsbaum, Freundesprofil | Baum neben dem Haus mit einer Blüte je Freund, der in den letzten sieben Tagen gespielt hat. Steckbrief ohne Kontodaten |
+| Windbewegung der Bäume | drei Biegungen, Stärke nach Wetter. Aus bei „weniger Bewegung“ im System |
+| Karten im Editor „Tiled“ | [karten/welt.tmj](../karten/LIESMICH.md) ist die Quelle, geprüft bei jedem Bauen. Im Editor selbst noch nicht geöffnet, weil Tiled auf dem Rechner fehlt |
 
 ## Bekannte Grenzen
 

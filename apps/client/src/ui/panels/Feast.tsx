@@ -1,5 +1,5 @@
 import { FEAST_SHOP, FEASTS, item, RESIDENTS } from '@fc/content';
-import { dateOf, feastNow, hash, feastRunning, juryTakes, partnerOf, rivals, type SaveState } from '@fc/rules';
+import { dateOf, feastNow, hash, feastRunning, juryTakes, partnerOf, rivals, type Look, type SaveState } from '@fc/rules';
 import { useEffect, useRef, useState } from 'react';
 import { act } from '../../state/act';
 import { clock } from '../../state/clock';
@@ -7,13 +7,15 @@ import { Icon } from '../Icon';
 import { Pic, useFloor } from '../Pic';
 import { Button, Portrait } from '../parts';
 import { Grid, Row, Tabs, Window } from '../Window';
+import { stage } from '../../game/stage';
 import { Tug } from './Fish';
+import { Figure } from './Look';
 
 const full = (id: string) => RESIDENTS.find((r) => r.id === id)!.name;
 export function FeastPanel({ s }: { s: SaveState }) {
   const f = feastNow(s), [tab, setTab] = useState<'fest' | 'stand'>('fest'), [play, setPlay] = useState(false); if (!f || !feastRunning(s, clock.minute)) return <Window title="Fest"><p>Das Fest ist vorbei.</p></Window>;
   const name = FEASTS.find((x) => x.id === f.id)!.name, r = s.feast?.day === s.clock.dayIndex && s.feast.played ? s.feast : null, send = (score: number, i = 0, animal = 0) => { setPlay(false); void act('feast', { score, i, animal }); };
-  if (play && !r) return <Window title={name} wide lock>{f.kind === 'suche' ? <Search season={dateOf(s.clock.dayIndex).season} what={f.what!} onEnd={send} /> : f.kind === 'takt' ? <Dance onEnd={send} /> : f.kind === 'angeln' ? <Contest onEnd={send} /> : <Snow onEnd={send} />}</Window>;
+  if (play && !r) return <Window title={name} wide lock>{f.kind === 'suche' ? <Search season={dateOf(s.clock.dayIndex).season} what={f.what!} onEnd={send} /> : f.kind === 'takt' ? <Dance look={s.profile.look} onEnd={(n) => { stage.scene?.dance(9000); send(n); }} /> : f.kind === 'angeln' ? <Contest onEnd={send} /> : <Snow onEnd={send} />}</Window>;
   return <Window title={name} wide><Tabs list={[['fest', 'Mitmachen'], ['stand', `Feststand (${s.wallet.tokens} Festmünzen)`]]} now={tab} onPick={setTab} />
     {tab === 'stand' ? <ul className="list">{FEAST_SHOP.map(([id, n]) => <Row key={id} icon={id} title={item(id).name} sub={item(id).desc}><Button disabled={s.wallet.tokens < n} onClick={() => void act('buyFeast', { id })}>{n} Festmünzen</Button></Row>)}</ul>
       : r ? <Result s={s} /> : <><p>{f.text}</p>{f.kind === 'jury' ? <Jury s={s} kind={f.need!} send={send} /> : f.kind === 'wichteln' ? <Secret s={s} send={send} /> : f.kind === 'wuensche' ? <div className="choices col">{['Glück für den nächsten Tag', 'Ein voller Geldbeutel', 'Dass alle hier einander gernhaben', 'Etwas, das hier noch nie gewachsen ist'].map((t, i) => <Button key={t} kind="quiet" onClick={() => send(100, i)}>{t}</Button>)}</div> : <Button onClick={() => setPlay(true)}>Los geht’s</Button>}</>}
@@ -37,9 +39,10 @@ function Search({ what, onEnd, season }: { what: string[]; season: string; onEnd
 }
 const ARROWS = [['ArrowLeft', '←', 'KeyA'], ['ArrowDown', '↓', 'KeyS'], ['ArrowUp', '↑', 'KeyW'], ['ArrowRight', '→', 'KeyD']] as const;
 /** Tanzen: den Pfeil drücken, wenn er die Linie erreicht */
-function Dance({ onEnd }: { onEnd: (n: number) => void }) {
+function Dance({ look, onEnd }: { look: Look; onEnd: (n: number) => void }) {
+  const [move, setMove] = useState('steht');
   const [notes] = useState(() => { let t = 2200; return Array.from({ length: 34 }, () => { t += [500, 500, 750, 1000][Math.floor(Math.random() * 4)]!; return { t, lane: Math.floor(Math.random() * 4) }; }); }), state = useRef<(number | null)[]>(notes.map(() => null)), field = useRef<HTMLDivElement>(null), start = useRef(0), end = useRef(onEnd), [text, setText] = useState('Bereit?'); end.current = onEnd;
-  const hit = (lane: number) => { const now = performance.now() - start.current; let best = -1, d = 240; notes.forEach((n, i) => { const q = Math.abs(n.t - now); if (n.lane === lane && state.current[i] === null && q < d) { d = q; best = i; } }); if (best < 0) return; state.current[best] = d < 80 ? 1 : d < 150 ? 0.7 : 0.35; setText(d < 80 ? 'Perfekt!' : d < 150 ? 'Gut' : 'Knapp'); };
+  const hit = (lane: number) => { const now = performance.now() - start.current; let best = -1, d = 240; notes.forEach((n, i) => { const q = Math.abs(n.t - now); if (n.lane === lane && state.current[i] === null && q < d) { d = q; best = i; } }); if (best < 0) return; state.current[best] = d < 80 ? 1 : d < 150 ? 0.7 : 0.35; setMove(['tanz3', 'halt', 'trag', 'tanz1'][lane]!); setText(d < 80 ? 'Perfekt!' : d < 150 ? 'Gut' : 'Knapp'); };
   useEffect(() => {
     start.current = performance.now(); let id = 0; const key = (e: KeyboardEvent) => { const l = ARROWS.findIndex((a) => a[0] === e.code || a[2] === e.code); if (l >= 0) { e.preventDefault(); if (!e.repeat) hit(l); } };
     const tick = () => { const now = performance.now() - start.current, kids = field.current?.children; notes.forEach((n, i) => { const el = kids?.[i + 1] as HTMLElement | undefined, y = 82 - ((n.t - now) / 1900) * 82; if (state.current[i] === null && now > n.t + 240) { state.current[i] = 0; setText('Daneben'); } if (el) { el.style.top = `${y}%`; el.style.opacity = state.current[i] !== null || y < -12 ? '0' : '1'; } }); if (now > notes[notes.length - 1]!.t + 900) { end.current(Math.round((state.current.reduce<number>((a, b) => a + (b ?? 0), 0) / notes.length) * 100)); return; } id = requestAnimationFrame(tick); };
@@ -47,7 +50,7 @@ function Dance({ onEnd }: { onEnd: (n: number) => void }) {
     // Der Tanz beginnt einmal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <><p aria-live="polite">{text}</p><div ref={field} className="dance"><div className="line" />{notes.map((n, i) => <span key={i} style={{ left: `${n.lane * 25 + 5}%`, top: '-20%' }}>{ARROWS[n.lane]![1]}</span>)}</div><div className="pads">{ARROWS.map((a, i) => <button key={a[0]} type="button" className="slot big" aria-label={['Links', 'Runter', 'Hoch', 'Rechts'][i]} onPointerDown={() => hit(i)}>{a[1]}</button>)}</div></>;
+  return <><div className="dancer"><Figure look={look} k={3} pose={move} /><p aria-live="polite">{text}</p></div><div ref={field} className="dance"><div className="line" />{notes.map((n, i) => <span key={i} style={{ left: `${n.lane * 25 + 5}%`, top: '-20%' }}>{ARROWS[n.lane]![1]}</span>)}</div><div className="pads">{ARROWS.map((a, i) => <button key={a[0]} type="button" className="slot big" aria-label={['Links', 'Runter', 'Hoch', 'Rechts'][i]} onPointerDown={() => hit(i)}>{a[1]}</button>)}</div></>;
 }
 /** Drei Würfe, jeder schwerer als der davor */
 function Contest({ onEnd }: { onEnd: (n: number) => void }) { const [n, setN] = useState(0), sum = useRef(0), hard = [3, 5.5, 8][n]!; return <><p>Wurf {n + 1} von 3</p><Tug key={n} hard={hard} onEnd={(won, perfect) => { sum.current += won ? [24, 32, 38][n]! + (perfect ? 2 : 0) : 6; if (n === 2) onEnd(Math.min(100, sum.current)); else setN(n + 1); }} /></>; }

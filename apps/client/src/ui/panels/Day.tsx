@@ -1,9 +1,9 @@
 import { item, WEATHER_NAMES } from '@fc/content';
-import { formatDate, sellPrice, type GameEvent, type SaveState } from '@fc/rules';
+import { formatDate, kidArrived, sellPrice, type GameEvent, type SaveState } from '@fc/rules';
 import { useState } from 'react';
 import { act } from '../../state/act';
 import { clock, timeText } from '../../state/clock';
-import { closePanel, prefer, useUi } from '../../state/ui';
+import { closePanel, openPanel, prefer, useUi } from '../../state/ui';
 import { Icon } from '../Icon';
 import { Button } from '../parts';
 import { Settings } from '../Settings';
@@ -11,7 +11,7 @@ import { Window } from '../Window';
 
 export function Sleep() { const [busy, setBusy] = useState(false); return <Window title="Schlafen gehen?"><p>Es ist {timeText(clock.minute)} Uhr. Morgen früh um sechs geht es weiter, und deine Farm wird gesichert.</p><div className="row"><Button disabled={busy} onClick={() => { setBusy(true); void act('sleep', { collapsed: false }).then((e) => { if (!e) closePanel(); }); }}>{busy ? 'Gute Nacht …' : 'Gute Nacht'}</Button><Button kind="quiet" disabled={busy} onClick={closePanel}>Noch nicht</Button></div></Window>; }
 export function Morning({ s, day }: { s: SaveState; day: Extract<GameEvent, { type: 'dayStarted' }> }) {
-  return <Window title={formatDate(day.dayIndex)}><p>{WEATHER_NAMES[day.weather]}. Morgen voraussichtlich: {WEATHER_NAMES[s.clock.tomorrow]}.</p>{day.sold.length > 0 && <><h3>Verkauft</h3><ul className="sold">{day.sold.map((x, i) => <li key={i}><Icon id={x.id} k={2} q={x.q} /><span>{x.n} {item(x.id).name}</span><span>{(sellPrice(s, x) * x.n).toLocaleString('de-DE')}</span></li>)}</ul><p className="money"><Icon id="z-muenze" k={2} />{day.earned.toLocaleString('de-DE')} Münzen</p></>}{day.notes.length > 0 && <ul className="notes">{day.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}<Button autoFocus onClick={closePanel}>In den Tag</Button></Window>;
+  return <Window title={formatDate(day.dayIndex)}><p>{WEATHER_NAMES[day.weather]}. Morgen voraussichtlich: {WEATHER_NAMES[s.clock.tomorrow]}.</p>{day.sold.length > 0 && <><h3>Verkauft</h3><ul className="sold">{day.sold.map((x, i) => <li key={i}><Icon id={x.id} k={2} q={x.q} /><span>{x.n} {item(x.id).name}</span><span>{(sellPrice(s, x) * x.n).toLocaleString('de-DE')}</span></li>)}</ul><p className="money"><Icon id="z-muenze" k={2} />{day.earned.toLocaleString('de-DE')} Münzen</p></>}{day.notes.length > 0 && <ul className="notes">{day.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}<Button autoFocus onClick={() => (kidArrived(s) ? openPanel({ id: 'taufe' }) : closePanel())}>{kidArrived(s) ? 'Zur Wiege' : 'In den Tag'}</Button></Window>;
 }
 export const Help = () => <ul className="keys">{[['Laufen', 'WASD oder Pfeiltasten, oder antippen'], ['Benutzen und ansprechen', 'Leertaste, E oder antippen'], ['Werkzeug wählen', '1 bis 7'], ['Gegenstand wählen', 'Mausrad, Q und R'], ['Rucksack', 'I'], ['Werkbuch', 'B'], ['Karte', 'M'], ['Kalender', 'K'], ['Fenster schließen', 'Escape']].map(([a, b]) => <li key={a}><span>{a}</span><b>{b}</b></li>)}</ul>;
 export function Options({ s }: { s: SaveState }) {

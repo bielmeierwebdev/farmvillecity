@@ -1,0 +1,285 @@
+{
+ "type": "tileset",
+ "version": "1.10",
+ "tiledversion": "1.11.0",
+ "name": "bewuchs",
+ "image": "bewuchs.png",
+ "imagewidth": 896,
+ "imageheight": 384,
+ "columns": 8,
+ "tilecount": 24,
+ "tilewidth": 112,
+ "tileheight": 128,
+ "margin": 0,
+ "spacing": 0,
+ "tileoffset": {
+  "x": -48,
+  "y": 16
+ },
+ "tiles": [
+  {
+   "id": 0,
+   "type": "Eiche",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "e"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "type": "Birke",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "b"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "Fichte",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "n"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "Kirsche",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "k"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "Palme",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "p"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "Busch",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "u"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "Brombeerbusch",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "i"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "Hasel",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "h"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "Stein",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "s"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "Findling",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "S"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "Stumpf",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "l"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "type": "Baumstamm",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "L"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "Ast",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "a"
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "type": "Zweig",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "z"
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "type": "Wildkraut",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "c"
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "type": "Hochgras",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "G"
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "type": "Klee",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "q"
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "type": "Margerite",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "type": "Butterblume",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "2"
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "type": "Nelke",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "3"
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "type": "Klee mit Blüte",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "4"
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "type": "Löwenzahn",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "5"
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "type": "Margerite, zweite Sorte",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "6"
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "type": "Schilf",
+   "properties": [
+    {
+     "name": "zeichen",
+     "type": "string",
+     "value": "r"
+    }
+   ]
+  }
+ ]
+}

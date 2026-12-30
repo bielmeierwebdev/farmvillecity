@@ -2,10 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BEWOHNER, bogen } from '../../figuren/grob/bogen.mjs';
-import { FRISUREN, SCHNITTE, spieler, START, stufen } from '../../figuren/grob/spieler.mjs';
+import { FOLGE, haende, SCHICHTEN, START, stufen, teilbogen } from '../../figuren/grob/spieler.mjs';
+import { SPALTEN } from '../../figuren/grob/haltungen.mjs';
+import { KINDERFRISUREN, kinderbogen, krabbelbogen, saeugling } from '../../figuren/grob/kinder.mjs';
 import { png } from '../../figuren/pinsel.mjs';
 import { brocken, geraet, MOEBEL } from '../../landschaft/geraete.mjs';
 import { misch, STEIN } from '../../landschaft/farben.mjs';
+import { bluete } from '../../landschaft/pflanzen.mjs';
 import { Blatt, rgb } from '../../landschaft/leinwand.mjs';
 import { PFLANZE, pflanze, SORTEN } from '../../landschaft/nutzpflanzen.mjs';
 import { aufzug, BOEDEN, leiter, schacht, WAENDE } from '../../landschaft/raum.mjs';
@@ -25,14 +28,19 @@ for (const k of Object.keys(TIERE)) { const [w, h] = TIERE[k], b = tierblatt(k);
 for (const i of zahl(24)) for (const f of [0, 1]) rein(`elfe-${i}-${f}`, elfe(i, f));
 for (const k of Object.keys(MOEBEL)) rein(`m-${k}`, geraet(k, true, MOEBEL)); for (const [k, f] of Object.entries(BOEDEN)) rein(`b-${k}`, f(), 0, 0); for (const [k, f] of Object.entries(WAENDE)) rein(`w-${k}`, f(), 0, 0);
 for (const z of ZONES) { const st = misch(z.floor, '#c8c0b8', 0.45); for (const o of new Set(['stein', ...z.ores.map((x) => x[0]), ...z.gems])) for (const v of [0, 1]) rein(`e-${z.id}-${o}-${v}`, brocken(st, o === 'stein' ? null : item(o).icon[1], v), 9, 16); } rein('leiter', leiter()); rein('schacht', schacht(), 9, 15); rein('aufzug', aufzug());
+LOOKS.top.forEach((c, i) => rein(`bluete-${i}`, bluete(c), 4, 4));
 { // Steinfigur: Liors eigene Figur in Grau
   const q = BEWOHNER.lior('vorn'), b = new Blatt(24, 36); for (let y = 0; y < 36; y++) for (let x = 0; x < 24; x++) { const o = (y * 24 + x) * 4; if (!q.px[o + 3]) continue; const l = q.px[o] * 0.3 + q.px[o + 1] * 0.55 + q.px[o + 2] * 0.15; b.set(x, y, STEIN[Math.min(5, Math.floor(Math.sqrt(l / 255) * 6))]); } rein('steinfigur', b, 12, 34); }
 const { blatt, plaetze } = packen(D, 1536); fs.writeFileSync(path.join(out, 'fest.png'), png(blatt)); fs.writeFileSync(path.join(out, 'fest.json'), JSON.stringify({ frames: Object.fromEntries(Object.entries(plaetze).map(([k, [x, y, w, h]]) => [k, { frame: { x, y, w, h }, rotated: false, trimmed: false, sourceSize: { w, h }, spriteSourceSize: { x: 0, y: 0, w, h }, pivot: { x: F[k][0] / w, y: F[k][1] / h } }])), meta: { scale: '1', size: { w: blatt.w, h: blatt.h } } }));
 // Bewohner und Spielfigur, Aufbau siehe figuren/grob/bogen.mjs
 const figuren = path.join(out, '../figuren'); fs.mkdirSync(figuren, { recursive: true });
 for (const n of NPCS) { if (!BEWOHNER[n.id]) throw new Error(`Figur fehlt: ${n.id}`); fs.writeFileSync(path.join(figuren, `${n.id}.png`), png(bogen(BEWOHNER[n.id]))); }
-for (const [f] of LOOKS.hair) for (const [s] of LOOKS.cut) { if (!FRISUREN.includes(f) || !SCHNITTE.includes(s)) throw new Error(`Spielfigur fehlt: ${f}, ${s}`); fs.writeFileSync(path.join(figuren, `spieler-${f}-${s}.png`), png(bogen(spieler(f, s)))); }
+// Die Spielfigur entsteht im Browser aus Schichten: Kleidung, Frisur, Hut, Zubehör. teilbogen meldet fehlende Teile selbst.
+const TEILE = Object.keys(SCHICHTEN).flatMap((art) => LOOKS[art].filter(([id]) => id !== 'ohne').map(([id]) => [art, id])); for (const [art, id] of TEILE) fs.writeFileSync(path.join(figuren, `${art}-${id}.png`), png(teilbogen(art, id)));
+// Kinder in den Grundfarben der Spielfigur
+for (const k of KINDERFRISUREN) fs.writeFileSync(path.join(figuren, `kind-${k}.png`), png(kinderbogen(k))); fs.writeFileSync(path.join(figuren, 'kind-krabbel.png'), png(krabbelbogen())); fs.writeFileSync(path.join(figuren, 'kind-saeugling.png'), png(saeugling()));
+fs.writeFileSync(path.join(root, 'apps/client/src/game/haltungen.json'), JSON.stringify({ spalten: SPALTEN, folge: FOLGE.map(([art, s]) => [art, SCHICHTEN[art].indexOf(s)]), haende: haende() }));
 { // Farbstufen zu jeder wählbaren Farbe, damit das Spiel die Grundfarben nur noch tauschen muss
   const TEIL = { skin: 'haut', hairColor: 'haar', top: 'hemd', pants: 'hose' }, stufe = (k, c) => stufen({ ...START, [k]: c })[TEIL[k]].map(rgb); for (const [k, c] of Object.entries(START)) if (!LOOKS[k].includes(c)) throw new Error(`Grundfarbe ${k} ${c} ist nicht wählbar`);
   fs.writeFileSync(path.join(root, 'apps/client/src/game/farbstufen.json'), JSON.stringify({ grund: Object.fromEntries(Object.entries(START).map(([k, c]) => [k, stufe(k, c)])), ...Object.fromEntries(Object.keys(START).map((k) => [k, Object.fromEntries(LOOKS[k].map((c) => [c, stufe(k, c)]))])) })); }
-console.log(`${ids.length} Symbole, ${Object.keys(D).length} feste Bilder (${blatt.w} x ${blatt.h}), ${NPCS.length} Bewohner, ${LOOKS.hair.length * LOOKS.cut.length} Spielfiguren`);
+console.log(`${ids.length} Symbole, ${Object.keys(D).length} feste Bilder (${blatt.w} x ${blatt.h}), ${NPCS.length} Bewohner, ${TEILE.length} Teile der Spielfigur`);

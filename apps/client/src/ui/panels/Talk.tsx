@@ -1,5 +1,5 @@
-import { animalById, giftLine, item, lineFor, npcById, replyLines, RESIDENTS, SCENES, type Line, type Scene } from '@fc/content';
-import { animalHearts, feastNow, giftLeft, grown, hash, hearts, isBirthday, isRain, relation, sceneFor, seasonOf, taste, textHash, type SaveState } from '@fc/rules';
+import { animalById, giftLine, item, KID_TALK, lineFor, npcById, replyLines, RESIDENTS, SCENES, type Line, type Scene } from '@fc/content';
+import { animalHearts, feastNow, giftLeft, grown, hash, hearts, isBirthday, isRain, kidHurdle, relation, sceneFor, seasonOf, taste, textHash, type SaveState } from '@fc/rules';
 import { useEffect, useState } from 'react';
 import { act } from '../../state/act';
 import { closePanel } from '../../state/ui';
@@ -16,15 +16,16 @@ function Box({ line, name, onNext, children }: { line: Line; name: string; onNex
   const you = line.who === 'du', who = you ? null : line.who; return <div className="shade low"><section className={who ? 'panel speech dialog' : 'panel speech dialog plain'} role="dialog" aria-modal="true" onClick={onNext}><div className="words"><p aria-live="polite" className={line.who === null ? 'told' : ''}>{line.text.replaceAll('{name}', name)}</p>{children}{onNext && <span className="next" aria-hidden="true" />}</div>{who && <div className="face"><Portrait id={who} expression={line.mood as Expression} /><span className="nameplate">{full(who)}</span></div>}</section></div>;
 }
 export function TalkPanel({ s, npc }: { s: SaveState; npc: string }) {
-  const [lines, setLines] = useState<Line[] | null>(null), [mode, setMode] = useState<'reden' | 'geschenk' | 'szene'>('reden'), [scene, setScene] = useState<Scene | null>(null), name = s.profile.playerName, next = sceneFor(s, npc), h = hearts(s, npc), n = npcById.get(npc)!;
+  const [lines, setLines] = useState<Line[] | null>(null), [mode, setMode] = useState<'reden' | 'geschenk' | 'szene' | 'kind'>('reden'), [scene, setScene] = useState<Scene | null>(null), name = s.profile.playerName, next = sceneFor(s, npc), h = hearts(s, npc), n = npcById.get(npc)!;
   useEffect(() => { const feast = !!feastNow(s); setLines([lineFor(npc, { hearts: h, rain: isRain(s.clock.weather), season: seasonOf(s), feast, married: s.social.married === npc, day: s.clock.dayIndex }, hash(s.clock.dayIndex, textHash(npc), Math.floor(s.clock.minute / 120)))]); void act('talk', { npc });
     // Der Satz soll beim Reden stehen bleiben, auch wenn sich der Stand ändert
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [npc]);
   if (scene) return <ScenePlay scene={scene} name={name} npc={npc} />;
   if (mode === 'geschenk') return <Window title={`Geschenk für ${full(npc)}`}><p className="sub">{isBirthday(s, npc) ? 'Heute ist Geburtstag, da zählt ein Geschenk achtfach.' : 'Zwei Geschenke je Woche, höchstens eines am Tag.'}</p><Grid slots={s.bag.slots} dim={(x) => !item(x.id).price && x.id !== 'mondanhaenger'} onPick={async (i) => { const x = s.bag.slots[i]; if (!x) return; const birthday = isBirthday(s, npc), t = taste(npc, x.id), special = x.id === 'mondanhaenger' || (x.id === 'blumenstrauss' && n.marry && !relation(s, npc).dating); if (!(await act('gift', { npc, i }))) return; setMode('reden'); setLines([special ? { who: npc, mood: 'verlegen', text: x.id === 'mondanhaenger' ? 'Ja. Ja! In drei Tagen, dann ist alles fertig. Ich ziehe mit einem Koffer ein. Vielleicht mit zweien.' : 'Die sind für mich? Dann sind wir jetzt also … ja. Das sind wir.' } : giftLine(npc, t, birthday)]); }} /><Button kind="quiet" onClick={() => setMode('reden')}>Doch nicht</Button></Window>;
+  if (mode === 'kind') return <Box line={{ who: npc, mood: 'verlegen', text: KID_TALK[npc]!.ask }} name={name}><div className="choices"><Button onClick={async () => { if (!(await act('askKid'))) return; setMode('reden'); setLines([{ who: npc, mood: 'freude', text: KID_TALK[npc]!.yes }]); }}>Ja, ein Kind, egal ob geboren oder aufgenommen</Button><Button kind="quiet" onClick={() => setMode('reden')}>Noch nicht</Button></div></Box>;
   const now = lines?.[0]; if (!now) return null; const more = lines!.length > 1;
-  return <Box line={now} name={name} onNext={more ? () => setLines(lines!.slice(1)) : undefined}>{!more && <div className="choices"><Hearts n={h} />{next && <Button onClick={() => setScene(next)}>{next.title}</Button>}{giftLeft(s, npc) && <Button kind="quiet" onClick={() => setMode('geschenk')}>Etwas schenken</Button>}<Button kind="quiet" onClick={closePanel}>Bis bald</Button></div>}</Box>;
+  return <Box line={now} name={name} onNext={more ? () => setLines(lines!.slice(1)) : undefined}>{!more && <div className="choices"><Hearts n={h} />{next && <Button onClick={() => setScene(next)}>{next.title}</Button>}{giftLeft(s, npc) && <Button kind="quiet" onClick={() => setMode('geschenk')}>Etwas schenken</Button>}{s.social.married === npc && !kidHurdle(s) && <Button kind="quiet" onClick={() => setMode('kind')}>Über ein Kind sprechen</Button>}<Button kind="quiet" onClick={closePanel}>Bis bald</Button></div>}</Box>;
 }
 /** Herzszene. Gespeichert wird sie erst am Ende, wer abbricht, kann sie noch einmal erleben. */
 export function ScenePlay({ scene, name, npc, replay }: { scene: Scene; name: string; npc: string; replay?: () => void }) {

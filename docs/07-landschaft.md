@@ -37,7 +37,7 @@ Das Bild ist das Schaubild aus dem Entwurf. Die Karte im Spiel ist größer und 
 | Weitere Böden | Sand, Bergboden, Moor, Zauberhain, Dickicht, Holzstege, Minenboden |
 | Gebäude | Bauernhaus, Ställe, Dorfhäuser, Werkstätten, Stadtprojekte |
 | Pflanzen | 42 Sorten mit Wachstumsstufen, 8 Obstbäume |
-| Übriges | 10 Tierarten, Hund, Katze, Pferd, Elfen, Gegner, Möbel, Symbole, Festschmuck |
+| Übriges | 10 Tierarten, Hund, Katze, Pferd, Elfen, 12 Gegner, Möbel, Symbole, Festschmuck |
 | Jahreszeiten | alle vier, umgefärbt aus denselben Programmen. Welche, sagt die Variable `JAHR` |
 
 ## Technik

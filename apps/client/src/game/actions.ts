@@ -5,7 +5,7 @@ import { clock } from '../state/clock';
 import { useGame } from '../state/store';
 import { openPanel, toast, useUi } from '../state/ui';
 import { sfx } from './sound';
-import type { Guest } from './feast';
+import { tableAt, type Guest } from './feast';
 import type { Dir } from './people';
 import { furnAt, houseOfRoom, inGreenhouse, outsideOf, roomIdOf, type Place } from './places';
 
@@ -15,7 +15,7 @@ export interface Stage {
   go(place: string, x: number, y: number, dir: Dir): Promise<void>;
   /** Werkzeug schwingen, n Schläge */
   swing(tool: Tool, x: number, y: number, n?: number): Promise<void>;
-  npcAt(x: number, y: number): string | null; animalAt(x: number, y: number): number | 'pet' | 'horse' | null; foeAt(x: number, y: number): number | null; guestAt(x: number, y: number): Guest | null;
+  npcAt(x: number, y: number): string | null; animalAt(x: number, y: number): number | 'pet' | 'horse' | null; foeAt(x: number, y: number): number | null; guestAt(x: number, y: number): Guest | null; kidAt(x: number, y: number): number | null;
 }
 const say = (text: string, title?: string) => openPanel({ id: 'text', text, ...(title ? { title } : {}) });
 const state = () => useGame.getState().state!;
@@ -26,16 +26,17 @@ function area(tool: 'hacke' | 'giesskanne', s: SaveState, x: number, y: number, 
   const [l, b] = TOOL_AREA[s.player.tools[tool]] ?? [1, 1], [dx, dy] = DELTA[dir], out: Spot[] = []; for (let i = 0; i < l; i++) for (let j = 0; j < b; j++) { const k = j - Math.floor(b / 2); out.push([x + dx * i + dy * k, y + dy * i + dx * k]); } return out;
 }
 const PANELS: Record<string, () => void> = {
-  bett: () => openPanel({ id: 'schlafen' }), kueche: () => openPanel({ id: 'kueche' }), projekte: () => openPanel({ id: 'projekte' }), freunde: () => openPanel({ id: 'freunde' }), schmiede: () => openPanel({ id: 'schmiede' }), museum: () => openPanel({ id: 'museum' }), tiere: () => openPanel({ id: 'tiere' }), bauen: () => openPanel({ id: 'bauen' }), kostueme: () => openPanel({ id: 'aussehen' }),
+  bett: () => openPanel({ id: 'schlafen' }), kueche: () => openPanel({ id: 'kueche' }), projekte: () => openPanel({ id: 'projekte' }), freunde: () => openPanel({ id: 'freunde' }), schmiede: () => openPanel({ id: 'schmiede' }), museum: () => openPanel({ id: 'museum' }), tiere: () => openPanel({ id: 'tiere' }), bauen: () => openPanel({ id: 'bauen' }), kostueme: () => openPanel({ id: 'aussehen' }), freundesbaum: () => openPanel({ id: 'freundesbaum' }), kleider: () => openPanel({ id: 'aussehen', home: true }),
   post: () => openPanel({ id: 'post' }), versand: () => openPanel({ id: 'versand' }), brett: () => openPanel({ id: 'kalender' }), marktstand: () => openPanel({ id: 'laden', shop: 'marktstand' }), eigenstand: () => openPanel({ id: 'versand' }), faehre: () => openPanel({ id: 'faehre' }), tagebuch: () => { void act('diary'); },
 };
 /** Anfassen, ansprechen, ernten: alles, was ohne Werkzeug geht. Gibt zurück, ob etwas geschah. */
 export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
   const s = state(), { place } = st, npc = st.npcAt(x, y); if (npc) { openPanel({ id: 'gespraech', npc }); return true; }
-  const guest = st.guestAt(x, y); if (guest) { say(`${guest.name} von ${guest.farm} winkt dir zu und hält dir eine Tüte gebrannte Mandeln hin.`); return true; }
+  const guest = st.guestAt(x, y); if (guest) { openPanel({ id: 'gast', guest: guest.id }); return true; }
+  const kid = st.kidAt(x, y); if (kid !== null) { openPanel({ id: 'kind', kid }); return true; }
   const a = st.animalAt(x, y); if (a === 'horse') { useUi.setState((u) => ({ riding: !u.riding })); return true; } if (a === 'pet') { await act('petPet'); return true; } if (a !== null) { openPanel({ id: 'tier', animal: a }); return true; }
   if (place.kind === 'raum') {
-    const f = furnAt(place.room!, x, y); if (f?.use) { if (f.use === 'laden') openPanel({ id: 'laden', shop: place.room!.shop! }); else if (f.use === 'futter') await act('feed', { home: place.id as 'stall' | 'huehnerhaus' }); else PANELS[f.use]?.(); return true; }
+    const f = furnAt(s, place.room!, x, y); if (f?.use?.startsWith('kind')) { const k = s.social.kids[Number(f.use.slice(4))]; openPanel(k ? { id: 'kind', kid: k.id } : { id: 'taufe' }); return true; } if (f?.use) { if (f.use === 'laden') openPanel({ id: 'laden', shop: place.room!.shop! }); else if (f.use === 'futter') await act('feed', { home: place.id as 'stall' | 'huehnerhaus' }); else PANELS[f.use]?.(); return true; }
     if (inGreenhouse(place, x, y)) { const t = s.farm.tiles[tileKey(x, y, true)]; if (t && isRipe(t)) { await act('harvest', { x, y, green: true }); return true; } } return false;
   }
   if (place.kind === 'mine') {
@@ -44,6 +45,7 @@ export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
     if (l.chest?.[0] === x && l.chest[1] === y) { await act('mineChest'); return true; }
     const e = ELVES.find((q) => q.level === place.level && q.x === x && q.y === y); if (e) { await act('elf', { id: e.id }); say(e.text, e.name); return true; } return false;
   }
+  if (tableAt(s, x, y)) { openPanel({ id: 'festtafel' }); return true; }
   const elf = ELVES.find((e) => !e.level && e.x === x && e.y === y); if (elf && s.world.elves[elf.id] !== s.clock.dayIndex) { const first = !(elf.id in s.world.elves); if (await act('elf', { id: elf.id })) say(first ? elf.text : 'Es kichert, und weg ist es.', elf.name); return true; }
   if (forageOf(s).some((f) => f.x === x && f.y === y)) { await act('pick', { x, y }); return true; }
   const t = s.farm.tiles[key(x, y)]; if (t && isRipe(t)) { await act('harvest', { x, y, green: false }); return true; }

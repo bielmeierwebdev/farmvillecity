@@ -1,6 +1,6 @@
 import { FEAST_SHOP, feastPlanById, findItem, item, NPCS, type FeastPlan } from '@fc/content';
 import { dateOf, feastOn } from './calendar';
-import { count, hash, need, note, reward, see, slot, textHash, useSlot, type Ctx } from './core';
+import { count, emit, hash, maxEnergy, need, note, reward, see, slot, textHash, useSlot, type Ctx } from './core';
 import { around, befriend, taste } from './social';
 import type { SaveState } from './save';
 
@@ -26,3 +26,11 @@ export function playFeast(c: Ctx, score: number, i: number, animal: number) {
   see(c, 'feste', f.id); c.s.feast = { day: c.s.clock.dayIndex, played: true, points: p, rank, partner };
 }
 export function buyFeast(c: Ctx, id: string) { need(feastRunning(c.s), 'Der Feststand ist geschlossen.'); const o = FEAST_SHOP.find((x) => x[0] === id); need(o, 'Das gibt es hier nicht.'); need(c.s.wallet.tokens >= o[1], `Dafür brauchst du ${o[1]} Festmünzen.`); c.s.wallet.tokens -= o[1]; reward(c, id); }
+/** Was jemand zur Festtafel mitbringt: eines der fünf wertvollsten Dinge, die auf dem eigenen Hof schon gewachsen, gekocht oder gefangen sind. Wechselt je Tag. */
+export function feastGood(seen: Record<string, string[]>, day: number, who: string): string {
+  const l = [...new Set([...(seen.sorten ?? []), ...(seen.gerichte ?? []), ...(seen.fischarten ?? [])])].filter((id) => findItem(id)?.price).sort((a, b) => item(b).price - item(a).price || a.localeCompare(b)).slice(0, 5); return l[Math.floor(hash(day, textHash(who)) * l.length)] ?? 'pastinake';
+}
+/** Vom Mitbringsel eines Freundes probieren, einmal je Fest */
+export function tasteFeast(c: Ctx, friend: string, id: string, minute: number) {
+  c.s.clock.minute = Math.max(c.s.clock.minute, minute); need(feastRunning(c.s), 'Die Festtafel ist abgeräumt.'); const k = `kost:${friend}`; need(!c.s.stats.counts[k], 'Davon hast du heute schon probiert.'); c.s.stats.counts[k] = 1; const e = Math.max(15, Math.min(60, Math.round((item(id).energy ?? 30) / 2))); c.s.player.energy = Math.min(maxEnergy(c.s), c.s.player.energy + e); emit(c, { type: 'ate', id });
+}

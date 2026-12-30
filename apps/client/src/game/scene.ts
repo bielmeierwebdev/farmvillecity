@@ -11,9 +11,9 @@ import { spritesIn, type Sprite } from './objects';
 import { ElfFolk } from './elves';
 import { findPath, type Cell } from './path';
 import { newFrame, standOf, type Dir, type Stand } from './people';
-import { cribs, furnOf, inGreenhouse, placeOf, roomIdOf, type Place } from './places';
+import { cribs, furnAt, furnOf, inGreenhouse, placeOf, roomIdOf, type Place } from './places';
 import symbols from './symbole.json';
-import { COLS, column, FIGURE, handAt, kidLook, kidSheet, sheet, sheetKey, type KidArt } from './tint';
+import { COLS, column, FIGURE, PEOPLE_COLS, handAt, kidLook, kidSheet, sheet, sheetKey, type KidArt } from './tint';
 import { sfx, stepOn, thunder, type Sound } from './sound';
 import { guests, guestStands } from './feast';
 import { bend, drift, still, WINDY } from './wind';
@@ -28,6 +28,8 @@ const WALK = 5.5, FAR = 3e6;
 const SEAT: Record<Dir, readonly [number, number, number]> = { down: [0, 35, -1], up: [0, 34, -1], right: [-4, 22, 1], left: [4, 22, 1] };
 /** Bild im Figurenbogen: 4 Laufbilder, Stand, Blinzeln. `pace` ist die Dauer eines Laufbilds in Millisekunden. */
 const pose = (dir: Dir, step: number, moving: boolean, blink: boolean, pace = 130) => ROW[dir] * FIGURE.cols + (moving ? Math.floor(step / pace) % 4 : blink ? 5 : 4);
+/** Bild eines Bewohners, auch im Sitzen */
+const folkPose = (dir: Dir, step: number, moving: boolean, blink: boolean, sits: boolean) => ROW[dir] * PEOPLE_COLS + (moving ? Math.floor(step / 150) % 4 : (sits ? 6 : 4) + (blink ? 1 : 0));
 /** Bild der Spielfigur in einer benannten Haltung */
 const frameOf = (dir: Dir, name: string) => ROW[dir] * COLS + column(name);
 /** Wohin ein Werkzeug je Phase des Schlags zeigt, in Grad: 0 rechts, 90 unten. Nach links gespiegelt. */
@@ -188,8 +190,11 @@ export class WorldScene extends Phaser.Scene implements Stage {
   }
   private async tryDoor(x: number, y: number) { const h = HOUSES.find((q) => q.x + q.door === x && q.y + q.h === y); if (!h || this.busy || h.id === 'silo' || this.place.kind !== 'welt') return; if (!houseStands(this.s, h)) return; this.busy = true; try { await enter(this, h.id); } finally { this.busy = false; } }
   private arrive() { const g = this.aim!; this.aim = null; if (Math.max(Math.abs(g.x - this.px), Math.abs(g.y - this.py)) > 1.6 || (Math.round(this.px) === g.x && Math.round(this.py) === g.y && !this.place.blocked(this.s, g.x, g.y))) { if (Math.round(this.px) === g.x && Math.round(this.py) === g.y) void this.act(g.x, g.y, false); return; } this.face(g.x, g.y); void this.act(g.x, g.y, false); }
+  /** Höhe der Leiste am unteren Bildrand: In Räumen bleibt sie unter dem Boden, damit an der Tür niemand dahinter steht */
+  private barHeight = 0;
   private follow(hard: boolean) {
-    const c = this.cameras.main, W = this.place.w * U, H = this.place.h * U, vw = c.width / c.zoom, vh = c.height / c.zoom, innen = this.place.kind === 'raum', rand = innen ? U : 0, top = innen ? -4 * U : 0, tx = (this.px + 0.5) * U, ty = (this.py + 0.2) * U; const fx = W + rand * 2 <= vw ? W / 2 : Phaser.Math.Clamp(tx, vw / 2 - rand, W + rand - vw / 2), fy = H + rand - top <= vh ? (H + rand + top) / 2 : Phaser.Math.Clamp(ty, top + vh / 2, H + rand - vh / 2);
+    if (hard) this.barHeight = ((document.querySelector<HTMLElement>('.hotbar')?.offsetHeight ?? 0) + 10) * (window.devicePixelRatio || 1);
+    const c = this.cameras.main, W = this.place.w * U, H = this.place.h * U, vw = c.width / c.zoom, vh = c.height / c.zoom, innen = this.place.kind === 'raum', rand = innen ? U : 0, top = innen ? -4 * U : 0, tx = (this.px + 0.5) * U, ty = (this.py + 0.2) * U, unten = H + rand + (innen ? this.barHeight / c.zoom : 0); const fx = W + rand * 2 <= vw ? W / 2 : Phaser.Math.Clamp(tx, vw / 2 - rand, W + rand - vw / 2), fy = unten - top <= vh ? (unten + top) / 2 : Phaser.Math.Clamp(ty, top + vh / 2, unten - vh / 2);
     const m = c.midPoint, k = hard ? 1 : 0.16, x = c.scrollX + c.width / 2, y = c.scrollY + c.height / 2; void m; const nx = Math.abs(fx - x) < 0.6 ? fx : x + (fx - x) * k, ny = Math.abs(fy - y) < 0.6 ? fy : y + (fy - y) * k; c.centerOn(nx, ny);
   }
   private draw() {
@@ -279,8 +284,8 @@ export class WorldScene extends Phaser.Scene implements Stage {
     for (const n of NPCS) {
       const w = standOf(s, n.id, clock.minute), show = !!w && w.place === this.place.id; if (show) this.stands.set(n.id, w); let p = this.people.get(n.id); const X = show ? (w.x + 0.5) * U : 0, Y = show ? (w.y + 0.5) * U + 10 : 0;
       if (!show || !v.contains(X, Y) && !(X > v.x - 60 && X < v.right + 60 && Y > v.y - 20 && Y < v.bottom + 90)) { if (p) { p.body.destroy(); p.shade.destroy(); this.people.delete(n.id); } continue; }
-      if (!p) { p = { body: this.figure(n.id), shade: this.shade() }; this.people.set(n.id, p); } const d = Math.hypot(w.x - this.px, w.y - this.py), dx = this.px - w.x, dy = this.py - w.y, dir: Dir = !w.moving && d < 2.4 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : w.dir;
-      p.body.setPosition(Math.round(X), Math.round(Y)).setDepth(Y); p.shade.setPosition(Math.round(X), Math.round(Y) - 2); p.body.setFrame(pose(dir, this.step, w.moving && !this.paused(), (this.step + X * 37) % 3900 < 140, 150));
+      if (!p) { p = { body: this.figure(n.id), shade: this.shade() }; this.people.set(n.id, p); } const d = Math.hypot(w.x - this.px, w.y - this.py), dx = this.px - w.x, dy = this.py - w.y, dir: Dir = !w.moving && !w.sits && d < 2.4 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : w.dir;
+      /* Im Sitzen etwas höher und vor dem Möbel, nur eine Lehne zum Betrachter hin liegt davor */ const behind = w.sits && dir === 'up' && !!furnAt(s, this.place.room!, w.x, w.y)?.art.startsWith('stuhl'); p.body.setPosition(Math.round(X), Math.round(Y) - (w.sits ? 6 : 0)).setDepth(Y + (w.sits && !behind ? 4 : 0)); p.shade.setPosition(Math.round(X), Math.round(Y) - 2).setVisible(!w.sits); p.body.setFrame(folkPose(dir, this.step, w.moving && !this.paused(), (this.step + X * 37) % 3900 < 140, !!w.sits));
     }
   }
   private company = new Map<string, Person>(); private asked = new Set<string>();

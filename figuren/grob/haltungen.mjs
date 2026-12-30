@@ -11,6 +11,12 @@ const hoch = beide([L, [0, 12], [1, 6]]), stemmt = beide([L, [-1, 11], [1, 3]]),
 const trag = (f) => ({ f, arme: { vorn: stemmt, hinten: stemmt, links: stemmtSeite } });
 const tanz = (f, vorn, links, hinten = vorn) => ({ f, arme: { vorn, hinten, links } });
 const auf = [L, [0, 12], [0, 6]], ab = [R, [17, 18], [15, 21]];
+/** Bewohner auf Stuhl, Hocker oder Sessel. Von hinten verdeckt der Sitz die Beine. Die Arme bleiben, wie die Figur sie sonst hält. */
+export const SITZEND = { f: -1, sitz: true, beine: {
+  vorn: ['..KKVOOOOOOOOoKK..', '..KVOOOOOOOOOOoK..', '..KVOOOooKVOOooK..', '..KooooKKKKooooK..', '...KVOoK..KVOoK...', '...KRRrK..KRRrK...', '...KQRrK..KQRrK...', '..KQRRrK..KRRRrK..', '..KKKKKK..KKKKKK..'],
+  hinten: ['..KKVOOOOOOOOoKK..', '..KVOOOOOOOOOOoK..', '..KooooooooooooK..', '...KKKKKKKKKKKK...', ...Array(5).fill('.'.repeat(18))],
+  links: ['...KVVOOOOOOoK....', '..KVOOOOOOOOooK...', '..KVOOOOOOoooK....', '..KVOOooKKKKK.....', '..KOoooK..........', '..KRRRrK..........', '.KQRRRrK..........', 'KQRRRRrK..........', 'KKKKKKKK..........'],
+} };
 /** Reihenfolge = Spalten im Bogen ab 6 */
 export const HALTUNG = {
   hol: { f: -1, arme: { vorn: hoch, hinten: hoch, links: [[S, [3, 15], [-1, 9]]] } },

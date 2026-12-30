@@ -1,5 +1,5 @@
-import { ANIMALS, animalById, BACKPACKS, BUILDINGS, DISHES, item, LAND, shopById, SWORDS, TOOL_NAMES, TOOL_TIERS, TOOL_UPGRADES, TOOLS, WEEKDAYS } from '@fc/content';
-import { animalHearts, animalPrice, capOf, done, hasAll, inHome, shopOpen, slotsFor, stock, type SaveState } from '@fc/rules';
+import { ANIMALS, animalById, BACKPACKS, BUILDINGS, DISHES, item, LAND, shopById, shopHouse, SWORDS, TOOL_NAMES, TOOL_TIERS, TOOL_UPGRADES, TOOLS, WEEKDAYS } from '@fc/content';
+import { animalHearts, animalPrice, capOf, done, hasAll, inHome, serving, shopOpen, slotsFor, stock, type SaveState } from '@fc/rules';
 import { useState } from 'react';
 import { act } from '../../state/act';
 import { useClock } from '../../state/clock';
@@ -8,7 +8,7 @@ import { Button, Field, Portrait } from '../parts';
 import { Needs, Row, Tabs, useAmount, Window } from '../Window';
 
 const clock = (h: number) => `${h > 23 ? h - 24 : h} Uhr`;
-function Keeper({ s, id }: { s: SaveState; id: string }) { const x = shopById.get(id)!, m = useClock((c) => c.shown), open = shopOpen(s, x, m); return <div className="keeper"><Portrait id={x.owner} expression={open ? 'freude' : 'ruhig'} small /><p>{open ? x.text : 'Hier ist gerade geschlossen.'}<br /><small>Geöffnet {clock(x.from)} bis {clock(x.to)}{x.closed.length > 0 && x.closed.length < 6 && `, außer ${x.closed.map((d) => WEEKDAYS[d]).join(' und ')}`}{x.closed.length === 6 && ', nur samstags'}</small></p></div>; }
+function Keeper({ s, id }: { s: SaveState; id: string }) { const x = shopById.get(id)!, m = useClock((c) => c.shown), open = shopOpen(s, x, m), stand = x.helper && open && serving(s, shopHouse(id), m) === x.helper.who ? x.helper : null; return <div className="keeper"><Portrait id={stand?.who ?? x.owner} expression={open ? 'freude' : 'ruhig'} small /><p>{open ? stand?.text ?? x.text : 'Hier ist gerade geschlossen.'}<br /><small>Geöffnet {clock(x.from)} bis {clock(x.to)}{x.closed.length > 0 && x.closed.length < 6 && `, außer ${x.closed.map((d) => WEEKDAYS[d]).join(' und ')}`}{x.closed.length === 6 && ', nur samstags'}</small></p></div>; }
 function Wares({ s, id }: { s: SaveState; id: string }) {
   const [n, amount] = useAmount(50), m = useClock((c) => c.shown), open = shopOpen(s, shopById.get(id)!, m); return <><div className="row line"><span className="money"><Icon id="z-muenze" k={2} />{s.wallet.coins.toLocaleString('de-DE')}</span>{amount}</div><ul className="list">{stock(s, id).map((o) => { const left = o.limit ? o.limit - (s.stats.counts[`kauf:${s.clock.dayIndex}:${id}:${o.item}`] ?? 0) : 99, k = Math.min(n, Math.max(1, left)); return <Row key={o.item} icon={o.item} title={item(o.item).name} sub={<>{item(o.item).desc}{o.limit && ` Heute noch ${left}.`}</>}><Button disabled={!open || left < 1 || s.wallet.coins < o.coins * k} onClick={() => void act('buy', { shop: id, item: o.item, n: k })}>{k > 1 ? `${k} × ` : ''}{(o.coins * k).toLocaleString('de-DE')} Münzen</Button></Row>; })}</ul></>;
 }

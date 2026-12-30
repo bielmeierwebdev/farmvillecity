@@ -1,9 +1,9 @@
-import { BACKPACKS, BUILDINGS, buildingById, CRAFTS, dishById, DISHES, findItem, item, LAND, offers, QUALITY_FACTOR, shopById, SWORDS, TOOL_UPGRADES, workshopById, WORKSHOP_TIERS, type Dish, type Shop, type Tool } from '@fc/content';
+import { COUNTERS, feastPlanById, BACKPACKS, BUILDINGS, buildingById, CRAFTS, dishById, DISHES, findItem, item, LAND, offers, QUALITY_FACTOR, shopById, SWORDS, TOOL_UPGRADES, workshopById, WORKSHOP_TIERS, type Dish, type Shop, type Tool } from '@fc/content';
 import { absMinute, count, earn, emit, farmLevel, gainXp, give, hasAll, key, maxEnergy, maxHealth, need, pay, seasonOf, see, skill, slot, slotsFor, stash, takeAll, useSlot, weekdayOf, weekOf, type Ctx } from './core';
 import { dateOf, feastOn } from './calendar';
 import { farmable } from './land';
 import type { SaveState, Stack } from './save';
-import { hearts } from './social';
+import { hearts, whereIs } from './social';
 
 export const valueOf = (x: { id: string; q: number }) => Math.floor(item(x.id).price * QUALITY_FACTOR[x.q as 0 | 1 | 2 | 3]);
 /** Verkaufswert mit Stufenbonus: je Stufe 1 Prozent auf passende Waren */
@@ -33,7 +33,14 @@ export function knows(s: SaveState, d: Dish) { if (d.from === 'start' || s.bag.r
 export function cook(c: Ctx, id: string, n: number) { const d = dishById.get(id); need(d, 'Dieses Gericht gibt es nicht.'); need((c.s.farm.buildings.haus ?? 1) >= 2, 'Zum Kochen brauchst du eine Küche. Jaro baut sie dir.'); need(knows(c.s, d), 'Dieses Rezept kennst du noch nicht.'); const q = takeAll(c, d.needs, n); give(c, d.id, n, Math.min(2, q)); count(c, 'gekocht', n); see(c, 'gerichte', id); gainXp(c, 'sammeln', 5 * n); }
 export function learn(c: Ctx, id: string) { const d = dishById.get(id); need(d && d.from.startsWith('wirt:') && !c.s.bag.recipes.includes(id), 'Das bringt Traudl dir nicht bei.'); pay(c, Number(d.from.slice(5))); c.s.bag.recipes.push(id); }
 // ---- Läden ----
-export function shopOpen(s: SaveState, x: Shop, minute = s.clock.minute): boolean { const h = 6 + minute / 60, d = dateOf(s.clock.dayIndex); if (x.id === 'marktstand' && !s.world.done.includes('markt')) return false; if (feastOn(d.season, d.day) && x.id !== 'wirtshaus') return false; return h >= x.from && h < x.to && !x.closed.includes(weekdayOf(s)); }
+export function shopOpen(s: SaveState, x: Shop, minute = s.clock.minute): boolean { const h = 6 + minute / 60, d = dateOf(s.clock.dayIndex); if (x.id === 'marktstand' && !s.world.done.includes('markt')) return false; const feast = feastOn(d.season, d.day), plan = feast && feastPlanById.get(feast.id); if (feast && x.id !== 'wirtshaus') return false; /* Traudl geht mit zum Fest und macht danach wieder auf */ if (plan && minute >= Math.max(20, plan.from - 60) && minute < plan.to + 80) return false; return h >= x.from && h < x.to && !x.closed.includes(weekdayOf(s)); }
+/** Wer in diesem Haus gerade bedient: die erste zuständige Person, die da ist. Zehn Minuten vor der Öffnung steht sie bereit. */
+export function serving(s: SaveState, house: string, minute = s.clock.minute): string | null {
+  const k = COUNTERS[house]; if (!k) return null; const x = k.shop ? shopById.get(k.shop) : undefined, on = (m: number) => (x ? shopOpen(s, x, m) : m / 60 + 6 >= k.from && m / 60 + 6 < k.to && !k.closed.includes(weekdayOf(s)));
+  if (!on(minute) && !on(minute + 10)) return null;
+  // Übergabe: Wer gerade erst losgelaufen ist, löst noch nicht ab. Der längste Weg im Dorf dauert keine 50 Minuten.
+  const here = k.who.map((id) => ({ id, at: whereIs(s, id, minute) })).filter((q) => q.at?.spot === `in:${house}`); return (here.find((q) => !q.at!.since || minute - q.at!.since >= 50) ?? here[0])?.id ?? null;
+}
 export const stock = (s: SaveState, id: string) => offers(id, seasonOf(s), skill(s, 'landwirtschaft'), weekOf(s));
 const open = (c: Ctx, id: string) => { const x = shopById.get(id); need(x && shopOpen(c.s, x), 'Hier ist gerade geschlossen.'); };
 export function buy(c: Ctx, id: string, what: string, n: number) { open(c, id); const o = stock(c.s, id).find((q) => q.item === what); need(o, 'Das gibt es hier heute nicht.'); const k = `kauf:${c.s.clock.dayIndex}:${id}:${what}`; if (o.limit) { const m = c.s.stats.counts[k] ?? 0; need(m + n <= o.limit, 'Mehr ist heute nicht da.'); c.s.stats.counts[k] = m + n; } pay(c, o.coins * n); give(c, what, n); }

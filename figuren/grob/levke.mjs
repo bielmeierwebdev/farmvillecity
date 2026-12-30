@@ -49,12 +49,13 @@ const SB = [
 const HAENGT = [[7, 'qPPPn'], [7, 'qPPpn'], [7, 'qPPpk'], [7, 'kkpk'], [7, 'nSsn'], [7, 'nSsn'], [7, 'nSSn'], [8, 'nn']];
 const SARM = [[[7, 'qPPPn'], [8, 'qPPk'], [9, 'qPpK'], [10, 'kkpK'], [11, 'nSsK'], [12, 'KSSK'], [13, 'KK']], HAENGT, [[7, 'qPPPn'], [6, 'nqPPk'], [5, 'nqPk'], [4, 'nkkk'], [2, 'KSSsn'], [2, 'KSSn'], [2, 'KKK']], HAENGT];
 const setze = (r, x, t) => r.slice(0, x) + t + r.slice(x + t.length);
-/** ansicht: vorn, hinten, links, rechts. f: 0 bis 3 Laufbild, -1 Stand. blinzelt: Augen zu */
-export function levke(ansicht, f = -1, blinzelt = false, ferneSeite = false) {
-  if (ansicht === 'rechts') { const q = levke('links', f, blinzelt, true), o = new Blatt(24, 36); for (let y = 0; y < 36; y++) for (let x = 0; x < 24; x++) q.px.copy(o.px, (y * 24 + x) * 4, (y * 24 + 23 - x) * 4, (y * 24 + 24 - x) * 4); return o; }
+/** ansicht: vorn, hinten, links, rechts. f: 0 bis 3 Laufbild, -1 Stand. blinzelt: Augen zu. haltung: SITZEND aus haltungen.mjs */
+export function levke(ansicht, f = -1, blinzelt = false, { haltung, ferneSeite = false } = {}) {
+  if (ansicht === 'rechts') { const q = levke('links', f, blinzelt, { haltung, ferneSeite: true }), o = new Blatt(24, 36); for (let y = 0; y < 36; y++) for (let x = 0; x < 24; x++) q.px.copy(o.px, (y * 24 + x) * 4, (y * 24 + 23 - x) * 4, (y * 24 + 24 - x) * 4); return o; }
   const b = new Blatt(24, 36), seite = ansicht === 'links'; let z = [...{ vorn: VORN, hinten: HINTEN, links: LINKS }[ansicht]];
   if (blinzelt && ansicht !== 'hinten') { z[9] = seite ? '..KSSSSyYYsSyyyuK.' : '.KYyYSSSSSSSSYyuK.'; z[10] = seite ? '..KSEESsyYSsyyuuK.' : '.KYyYEESSSSEEYyuK.'; }
-  if (f >= 0 && seite) z = [...z.slice(0, 14), ...RUMPF, ...SB[f]];
+  if (haltung) z = [...z.slice(0, 23), ...haltung.beine[ansicht]];
+  else if (f >= 0 && seite) z = [...z.slice(0, 14), ...RUMPF, ...SB[f]];
   else if (f >= 0) { z = [...z.slice(0, 23), ...VB[f]]; if (f % 2 === 0) { const l = f ? 'vor' : 'rueck', r = f ? 'rueck' : 'vor', nur = ansicht === 'hinten'; /* von hinten verdeckt der Körper die vordere Hand */ if (!nur || l === 'vor') ARM.l[nur ? 'rueck' : l].forEach((t, i) => { z[17 + i] = setze(z[17 + i], 2, t); }); if (!nur || r === 'vor') ARM.r[nur ? 'rueck' : r].forEach((t, i) => { z[17 + i] = setze(z[17 + i], 11, t); }); } }
   const y0 = 2 + 33 - z.length, B = (t, x, y) => b.stamp(3 + x, y0 + y, t, F); B(z, 0, 0);
   if (f >= 0 && seite) SARM[f].forEach(([x, t], i) => B([t], x, 16 + i));

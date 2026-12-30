@@ -2,8 +2,9 @@ import { START_LOOK, type Kid, type Look } from '@fc/rules';
 import stufen from './farbstufen.json';
 import plan from './haltungen.json';
 
-/** Maße der Figurenbögen: Reihen vorn, hinten, links, rechts. Bewohner haben 6 Spalten (0 bis 3 laufen, 4 steht, 5 blinzelt), die Spielfigur zusätzlich eine je Haltung. `foot` ist die Reihe, auf der die Figur steht. */
+/** Maße der Figurenbögen: Reihen vorn, hinten, links, rechts. Kinder haben 6 Spalten (0 bis 3 laufen, 4 steht, 5 blinzelt), Bewohner zusätzlich zwei im Sitzen, die Spielfigur zusätzlich eine je Haltung. `foot` ist die Reihe, auf der die Figur steht. */
 export const FIGURE = { w: 24, h: 36, cols: 6, foot: 34.5 } as const;
+export const PEOPLE_COLS = 8;
 export const COLS = plan.spalten.length;
 /** Spalte einer Haltung, Namen wie in figuren/grob/haltungen.mjs */
 export const column = (name: string) => { const i = plan.spalten.indexOf(name); if (i < 0) throw new Error(`Haltung fehlt: ${name}`); return i; };

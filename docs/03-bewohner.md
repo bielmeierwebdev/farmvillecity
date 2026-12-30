@@ -213,7 +213,7 @@ Nach der Hochzeit bleibt sie das ganze Jahr. Im Sommer wohnt sie tagsüber im Ke
 **Aussehen:** kastanienbrauner Bob, rotes Haarband, olivgrüne Augen und Zahnlücke wie Fenn, grünes Kleid, sonnengelbe Schürze, am Träger ein Schlüsselbund aus Eisen (es sollen zwanzig Schlüssel sein, gezeichnet sind drei). **Geburtstag:** 6. Herbst. **Wohnt:** über dem Kramladen.
 **Wesen:** herzlich, gesprächig, hebt jede Fundsache auf. Verkauft Saatgut, Rucksäcke und Dinge für den Alltag.
 **Geheimnis:** Sie deckt seit 20 Jahren einen Teller zu viel.
-**Tagesablauf:** Montag bis Samstag 8 bis 17 Uhr Kramladen, donnerstags geschlossen. Samstags Marktstand. Bei Regen sortiert sie Fundsachen.
+**Tagesablauf:** Montag bis Samstag 8 bis 17 Uhr Kramladen, donnerstags geschlossen. Samstags Marktstand, dann bedient Jaro bis 15 Uhr im Laden. Bei Regen sortiert sie Fundsachen.
 **Liebt:** Tulpen, Erdbeermarmelade, Knöpfe. **Mag nicht:** leere Gläser. **Lieblingsgericht:** Erdbeerkuchen.
 **Klingt so:** „Einen einzelnen Handschuh wirft man nicht weg. Der andere sucht ihn doch.“
 - **4 Herzen:** Die Schublade mit einem Kinderschuh. **8:** Drei Teller, und alle werden benutzt.
@@ -222,7 +222,7 @@ Nach der Hochzeit bleibt sie das ganze Jahr. Im Sommer wohnt sie tagsüber im Ke
 **Aussehen:** groß und schwer, kräftige Hände, brauner Schnauzer, weiße Bäckermütze, Mehl in den Augenbrauen, gestreiftes Hemd, lange Schürze, ein Brötchen in der Hand, sieht nie ganz wach aus. **Geburtstag:** 23. Frühling. **Wohnt:** über dem Kramladen.
 **Wesen:** sagt am Tag vielleicht zwanzig Wörter, die besten zur Katze. Backt täglich ein Brötchen mehr, als er verkauft.
 **Geheimnis:** Das eine Brötchen legt er sonntags an den Waldrand. Es ist immer weg.
-**Tagesablauf:** 3 bis 13 Uhr Bäckerei, montags geschlossen. Donnerstags Chor, sonntags Wald. Bei Regen schläft er länger.
+**Tagesablauf:** 3 bis 13 Uhr Bäckerei, montags geschlossen. Donnerstags Chor, sonntags ab 13 Uhr Wald. Bei Regen schläft er länger.
 **Liebt:** Weizenmehl, Walnüsse, Butter. **Mag nicht:** fertige Backmischung. **Lieblingsgericht:** Zwiebelkuchen.
 **Klingt so:** „Hm. Noch warm. Nimm.“
 - **4 Herzen:** Ihr backt schweigend bis zum Sonnenaufgang. **8:** Am Waldrand liegt etwas für ihn: eine Glasmurmel.
@@ -267,7 +267,7 @@ Nach der Hochzeit bleibt sie das ganze Jahr. Im Sommer wohnt sie tagsüber im Ke
 **Aussehen:** dicke blonde Zöpfe, um den Kopf gelegt, Valentins dunkle Augen und hohe Braue, weiße Bluse, grünes Mieder, rote Schürze, Kochlöffel im Schürzenbund. **Geburtstag:** 16. Sommer. **Wohnt:** über dem Wirtshaus „Zum krummen Löffel“.
 **Wesen:** laut, großzügig, duldet keine leeren Teller. Bei ihr hört man Gerüchte und lernt Rezepte.
 **Geheimnis:** Alle ihre Rezepte sind geraten. Das Kochbuch ihrer Mutter ging in der Flut verloren.
-**Tagesablauf:** täglich 11 bis 24 Uhr Wirtshaus, sonntags erst ab 17 Uhr. Donnerstags leitet sie den Chor. Bei Regen gibt es Suppe aufs Haus.
+**Tagesablauf:** täglich 11 bis 24 Uhr Wirtshaus, sonntags erst ab 17 Uhr. Donnerstags leitet sie den Chor, so lange schenkt Ines aus. Bei Regen gibt es Suppe aufs Haus.
 **Liebt:** Knoblauch, Pfifferlinge, alte Kochbücher. **Mag nicht:** Diätbier. **Lieblingsgericht:** alles, was du selbst gekocht hast.
 **Klingt so:** „Setz dich! Nein, nicht da, da sitzt der Stuhl mit dem Bein.“
 - **4 Herzen:** Ein Kochduell gegen ihre Erinnerung. **8:** Du findest eine Seite des Buchs im Schlick des Hafens.
@@ -276,7 +276,7 @@ Nach der Hochzeit bleibt sie das ganze Jahr. Im Sommer wohnt sie tagsüber im Ke
 **Aussehen:** langer grauer Bart, unten mit Leder gebunden, Hut mit Grubenlampe, Narbe über dem linken Auge, rotes Hemd, geflickte Latzhose, eine Hand fast immer am Fels (diese Haltung ist noch nicht gezeichnet). **Geburtstag:** 23. Herbst. **Wohnt:** Hütte Grube in den Bergen.
 **Wesen:** brummig, vorsichtig, stolz auf jede Narbe. Verkauft Waffen und Ausrüstung und lehrt das Kämpfen.
 **Geheimnis:** Lior war sein bester Freund. Er war der Letzte, der ihn sah, und spielt seit 20 Jahren Schach gegen die Steinfigur, die ihm ähnelt.
-**Tagesablauf:** 8 bis 15 Uhr vor der Mine, mittwochs um 16 Uhr Schach am Sockel, freitags Wirtshaus. Bei Regen Hütte.
+**Tagesablauf:** 7:30 bis 15 Uhr in seiner Hütte an der Mine, mittwochs um 16 Uhr Schach am Sockel, freitags Wirtshaus. Bei Regen Hütte.
 **Liebt:** Kohle, Goldbarren, Pfefferminz. **Mag nicht:** Vögel in Käfigen. **Lieblingsgericht:** Erbsensuppe.
 **Klingt so:** „Der Berg gibt dir, was du tragen kannst. Den Rest holt er sich wieder.“
 - **4 Herzen:** Er zeigt dir, wie man den Fels abhört. **8:** Er bleibt bis 20 Uhr am Schachbrett sitzen.
@@ -311,3 +311,9 @@ Diese Termine finden auch ohne dich statt. Wer dabei ist, redet miteinander, und
 | Nach dem Brückenbau (3) | Amara, Kofi, Nela |
 | Wenn der Hafen offen ist (1) | Valentin |
 | Durch Entdecken (4) | Lior, Juna, Eska, Fenn |
+
+## Theken und Sitzplätze
+
+Ist ein Laden offen, steht jemand hinter der Theke. Wer vertritt, steht als `helper` in `packages/content/src/shops.ts`. Alle Theken und ihre Zeiten stehen dort in `COUNTERS`. `apps/client/test/theken.test.ts` prüft das für jeden Tag eines ganzen Jahres, bei Sonne und Regen, auch für verheiratete Ladenleute.
+
+In den Räumen hat jede Person für den Tag einen festen Platz: zuerst Stühle, Sessel und Hocker (`SITZE` in `packages/content/src/rooms.ts`), dann Stehplätze. Von der Tür zum Platz und vom Platz zur Theke wird gegangen. Die Sitzbilder sind die Spalten 6 und 7 der Bewohnerbögen, gezeichnet mit `SITZEND` in `figuren/grob/haltungen.mjs`.

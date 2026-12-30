@@ -26,7 +26,7 @@ export function Game({ s }: { s: SaveState }) {
     const el = box.current!; clock.set(s.clock.minute, true); if (s.player.hook) void act('reel', { won: false, perfect: false }); const world = new WorldScene(); world.onReady = () => { setReady(true); if (unwelcomed(useGame.getState().state!)) openPanel({ id: 'willkommen' }); }; scene.current = world; stage.scene = world;
     const game = new Phaser.Game({ type: Phaser.AUTO, parent: el, backgroundColor: '#120c18', pixelArt: true, roundPixels: true, banner: false, audio: { noAudio: true }, scale: { mode: Phaser.Scale.NONE, width: el.clientWidth * ratio(), height: el.clientHeight * ratio(), zoom: 1 / ratio() }, scene: world });
     if (import.meta.env.DEV) Object.assign(window, { spiel: { world, clock, act, useUi } });
-    const fit = new ResizeObserver(() => { game.scale.setZoom(1 / ratio()); game.scale.resize(Math.max(1, el.clientWidth * ratio()), Math.max(1, el.clientHeight * ratio())); }); fit.observe(el); return () => { fit.disconnect(); stage.scene = null; game.destroy(true); useUi.setState({ panel: null, fade: false, riding: false, place: 'welt' }); };
+    /* Erst die Größe, dann der Faktor: Nur setZoom schreibt bei Faktor 1 die Anzeigegröße neu */ const fit = new ResizeObserver(() => { game.scale.resize(Math.max(1, el.clientWidth * ratio()), Math.max(1, el.clientHeight * ratio())); game.scale.setZoom(1 / ratio()); }); fit.observe(el); return () => { fit.disconnect(); stage.scene = null; game.destroy(true); useUi.setState({ panel: null, fade: false, riding: false, place: 'welt' }); };
     // Die Spielfläche entsteht einmal je Anmeldung
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

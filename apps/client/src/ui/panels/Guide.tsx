@@ -1,12 +1,13 @@
 import { HOUSES, INTRO, SHOPS, WEEKDAYS, type IntroId } from '@fc/content';
 import { houseStands, introDone, introHidden, introStep, unwelcomed, type SaveState } from '@fc/rules';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { act } from '../../state/act';
 import { closePanel, openPanel } from '../../state/ui';
 import { Icon } from '../Icon';
 import { Button } from '../parts';
 import { Tabs, Window } from '../Window';
 import { Help } from './Day';
+import { usePhone } from '../phone';
 import { Box } from './Talk';
 
 /** Bild je Schritt */
@@ -23,10 +24,12 @@ export function Welcome({ s }: { s: SaveState }) {
 }
 /** Der Zettel am Bildrand: immer nur der nächste Schritt */
 export function Note({ s }: { s: SaveState }) {
-  const [small, setSmall] = useState(() => innerWidth < 720), step = introStep(s), seen = useRef(false); if (step) seen.current = true; if (introHidden(s) || unwelcomed(s) || !seen.current) return null;
+  const phone = usePhone(), [small, setSmall] = useState(phone), [fresh, setFresh] = useState(true), step = introStep(s), seen = useRef(false);
+  // Auf dem Handy zeigt ein neuer Schritt kurz seinen Titel, danach bleibt nur das Schildchen
+  useEffect(() => { setFresh(true); const t = setTimeout(() => setFresh(false), 9000); return () => clearTimeout(t); }, [step]); const chip = phone && small && !fresh; if (step) seen.current = true; if (introHidden(s) || unwelcomed(s) || !seen.current) return null;
   const n = INTRO.filter((q) => introDone(s, q.id)).length, q = INTRO.find((x) => x.id === step);
   if (!q) return <section className="panel note-card" aria-label="Erste Schritte"><b>Geschafft!</b><p>Du weißt jetzt alles, was ein Hof braucht. Den Rest zeigt dir das Tal.</p><Button onClick={() => void act('intro', { on: false })}>Zettel weglegen</Button></section>;
-  return <section className="panel note-card" aria-label="Erste Schritte" aria-live="polite"><button type="button" className="fold" aria-expanded={!small} onClick={() => setSmall(!small)}><Icon id={ICON[q.id]} k={2} /><b>{q.title}</b><small>{n + 1}/{INTRO.length}</small></button>{!small && <p>{q.text}</p>}</section>;
+  return <section className={`panel note-card${chip ? ' chip' : ''}`} aria-label="Erste Schritte" aria-live="polite"><button type="button" className="fold" title={q.title} aria-label={chip ? `${q.title}, Schritt ${n + 1} von ${INTRO.length}` : undefined} aria-expanded={!small} onClick={() => setSmall(!small)}><Icon id={ICON[q.id]} k={2} />{!chip && <b>{q.title}</b>}<small>{n + 1}/{INTRO.length}</small></button>{!small && <p>{q.text}</p>}</section>;
 }
 const GOODS: Record<string, string> = { kramladen: 'Samen, Dünger, größerer Rucksack', schmiede: 'Bessere Werkzeuge, Erz', baeckerei: 'Brot, Mehl, Butter', wirtshaus: 'Warmes Essen für neue Energie', tierarzt: 'Tiere, Heu, Hund und Katze', zimmerei: 'Ställe und Hausausbau', angelladen: 'Köder und Fischerkram', huette: 'Schwerter, Kohle, Lampenöl', praxis: 'Heilkraut und Ruhetee', marktstand: 'Seltenes und Kurioses' };
 const days = (d: string[]) => d.map((x) => x.toLowerCase() + 's').join(' und ');

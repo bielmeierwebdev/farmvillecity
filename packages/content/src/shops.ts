@@ -2,20 +2,28 @@ import { CROPS, FRUIT_TREES } from './crops';
 import type { Season } from './calendar';
 
 export interface Offer { item: string; coins: number; /** höchstens so viele je Tag */ limit?: number }
-export interface Shop { id: string; name: string; owner: string; from: number; to: number; closed: number[]; text: string }
+export interface Shop { id: string; name: string; owner: string; from: number; to: number; closed: number[]; text: string; /** springt ein, wenn die Inhaberin oder der Inhaber verhindert ist */ helper?: { who: string; text: string } }
 /** closed: Wochentage 0 = Montag */
 export const SHOPS: readonly Shop[] = [
-  { id: 'kramladen', name: 'Kramladen', owner: 'rosalie', from: 8, to: 17, closed: [3], text: 'Schau dich um! Und wenn du einen Handschuh suchst: Ich habe elf.' },
+  { id: 'kramladen', name: 'Kramladen', owner: 'rosalie', from: 8, to: 17, closed: [3], text: 'Schau dich um! Und wenn du einen Handschuh suchst: Ich habe elf.', helper: { who: 'jaro', text: 'Rosalie steht samstags am Markt, also verkaufe ich. Das Regal hab ich auch gleich repariert!' } },
   { id: 'schmiede', name: 'Schmiede', owner: 'ines', from: 8, to: 16, closed: [2, 6], text: 'Werkzeug? Zeig her.' },
   { id: 'baeckerei', name: 'Bäckerei', owner: 'gustav', from: 6, to: 13, closed: [0], text: 'Hm. Warm.' },
-  { id: 'wirtshaus', name: 'Zum krummen Löffel', owner: 'traudl', from: 11, to: 24, closed: [], text: 'Setz dich! Hunger sieht man dir an.' },
+  { id: 'wirtshaus', name: 'Zum krummen Löffel', owner: 'traudl', from: 11, to: 24, closed: [], text: 'Setz dich! Hunger sieht man dir an.', helper: { who: 'ines', text: 'Traudl ist beim Leseabend. Ich zapfe. Kochen kann der Topf allein.' } },
   { id: 'tierarzt', name: 'Tierarztpraxis', owner: 'tarek', from: 9, to: 16, closed: [5, 6], text: 'Ich vermittle nur Tiere, die ich dreimal untersucht habe.' },
   { id: 'zimmerei', name: 'Zimmerei', owner: 'jaro', from: 9, to: 17, closed: [5, 6], text: 'Ich hab da eine Idee! Was brauchst du?' },
-  { id: 'angelladen', name: 'Fischhalle', owner: 'henk', from: 11, to: 18, closed: [6], text: 'Eine gute Angel fängt nichts. Du fängst.' },
+  { id: 'angelladen', name: 'Fischhalle', owner: 'henk', from: 11, to: 18, closed: [6], text: 'Eine gute Angel fängt nichts. Du fängst.', helper: { who: 'levke', text: 'Papa sitzt bei Regen im Wirtshaus. Ich flicke Netze und verkaufe nebenbei. Was brauchst du?' } },
   { id: 'huette', name: 'Hütte Grube', owner: 'egon', from: 8, to: 15, closed: [], text: 'Klingen und guter Rat. Der Rat ist umsonst.' },
   { id: 'praxis', name: 'Praxis Okoye', owner: 'amara', from: 9, to: 17, closed: [5, 6], text: 'Setz dich. Tief atmen. Nein, tiefer.' },
   { id: 'marktstand', name: 'Marktstand', owner: 'rosalie', from: 8, to: 14, closed: [0, 1, 2, 3, 4, 6], text: 'Wochenmarkt! Alles ein bisschen seltener als im Laden.' },
 ];
+/** Haus eines Ladens. Der Marktstand steht im Freien. */
+export const shopHouse = (id: string) => (id === 'angelladen' ? 'fischhalle' : id);
+/** Wer in welchem Haus zu welchen Stunden hinter der Theke steht, wichtigste Person zuerst. */
+export interface Counter { who: string[]; from: number; to: number; closed: number[]; shop?: string }
+export const COUNTERS: Readonly<Record<string, Counter>> = {
+  ...Object.fromEntries(SHOPS.filter((s) => s.id !== 'marktstand').map((s) => [shopHouse(s.id), { who: [s.owner, ...(s.helper ? [s.helper.who] : [])], from: s.from, to: s.to, closed: s.closed, shop: s.id }])),
+  rathaus: { who: ['adele'], from: 8, to: 16, closed: [5, 6] }, post: { who: ['gundula'], from: 12, to: 16.5, closed: [6] }, bibliothek: { who: ['noor'], from: 8, to: 17, closed: [] }, theater: { who: ['valentin'], from: 10, to: 18, closed: [] },
+};
 export const shopById = new Map(SHOPS.map((s) => [s.id, s]));
 const o = (item: string, coins: number, limit?: number): Offer => ({ item, coins, ...(limit ? { limit } : {}) });
 /** Angebot eines Ladens. `level` ist die Landwirtschaftsstufe, `seed` macht das Marktangebot je Woche anders. */

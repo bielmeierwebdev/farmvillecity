@@ -1,4 +1,4 @@
-import { FEAST_PLANS, feastPlanById, npcById, NPCS, PLANS, RESIDENTS, SCENES, type Npc, type Scene } from '@fc/content';
+import { COUNTERS, FEAST_PLANS, feastPlanById, npcById, NPCS, PLANS, RESIDENTS, SCENES, type Npc, type Scene } from '@fc/content';
 import { dateOf, feastOn } from './calendar';
 import { atLeast, count, done, emit, flag, isRain, mail, matches, need, note, setFlag, slot, take, useSlot, weekdayOf, weekOf, type Ctx } from './core';
 import { item as _ } from '@fc/content';
@@ -18,14 +18,23 @@ export function around(s: SaveState, id: string): boolean {
 export const liorAwake = (s: SaveState, minute: number) => done(s, 'leuchtturm') || minute >= 840;
 
 export interface Where { spot: string; since: number; from: string }
+/** Heiratet jemand mit Laden, geht die Arbeit weiter: Zu den Öffnungszeiten steht die Person hinter der Theke, danach kommt sie heim. */
+function marriedDay(s: SaveState, id: string, plan: (readonly [number, string])[]): (readonly [number, string])[] {
+  const w = weekdayOf(s), jobs: [number, number, string][] = [];
+  for (const [house, k] of Object.entries(COUNTERS)) if (k.shop && k.who.includes(id) && !k.closed.includes(w)) plan.forEach(([a, spot], i) => { const b = plan[i + 1]?.[0] ?? 1200, from = (k.from - 6) * 60, to = Math.min(b, (k.to - 6) * 60); if (spot === `in:${house}` && b > from && a < to) jobs.push([Math.max(0, a <= from ? from - 90 : a), to, house]); });
+  if (!jobs.length) return isRain(s.clock.weather) ? [[0, 'in:haus']] : [[0, 'in:haus'], [180, 'farm'], [360, w % 2 ? 'dorfplatz' : 'in:haus'], [600, 'in:haus']];
+  jobs.sort((a, b) => a[0] - b[0]); return [[0, 'in:haus'], ...jobs.map(([a, , h]) => [a, `in:${h}`] as const), [jobs.at(-1)![1], 'in:haus']];
+}
+/** Alle Halte eines Tages: ab Minute an einem Ort */
+export function stopsOf(s: SaveState, id: string): (readonly [number, string])[] {
+  const d = dateOf(s.clock.dayIndex), w = weekdayOf(s), rain = isRain(s.clock.weather), home = npcById.get(id)!.home, feast = feastOn(d.season, d.day), plan = feast && feastPlanById.get(feast.id), day = () => PLANS[id]!({ w, rain, bridge: done(s, 'bruecke'), hearts: hearts(s, id), season: d.season }), mate = s.social.married === id;
+  // Zum Fest kommen alle, Elfenkind und Moorbewohnerin nur, wenn sie dich gut kennen.
+  if (plan && !(id === 'fenn' && hearts(s, id) < 8) && !(id === 'juna' && hearts(s, id) < 6) && id !== 'lior') { const h = mate ? 'in:haus' : `in:${home}`, a = Math.max(20, plan.from - 60); return [[0, h], [a, `fest:${plan.spot}`], [Math.min(1190, plan.to), h]]; }
+  if (mate) return marriedDay(s, id, day()); if (id === 'lior' && done(s, 'leuchtturm')) return [[0, 'steg2'], [240, 'markt'], [480, 'hafen'], [840, 'sockel'], [960, 'rathausplatz']]; return day();
+}
 /** Aufenthaltsort laut Tagesablauf. Der Client läuft den Weg von `from` nach `spot` ab Minute `since`. */
 export function whereIs(s: SaveState, id: string, minute: number): Where | null {
-  if (!around(s, id)) return null; const d = dateOf(s.clock.dayIndex), w = weekdayOf(s), rain = isRain(s.clock.weather), home = npcById.get(id)!.home;
-  if (id === 'lior' && !liorAwake(s, minute)) return null;
-  const feast = feastOn(d.season, d.day), plan = feast && feastPlanById.get(feast.id);
-  let stops: (readonly [number, string])[]; if (s.social.married === id) stops = rain ? [[0, 'in:haus']] : [[0, 'in:haus'], [180, 'farm'], [360, w % 2 ? 'dorfplatz' : 'in:haus'], [600, 'in:haus']]; else if (id === 'lior' && done(s, 'leuchtturm')) stops = [[0, 'steg2'], [240, 'markt'], [480, 'hafen'], [840, 'sockel'], [960, 'rathausplatz']]; else stops = PLANS[id]!({ w, rain, bridge: done(s, 'bruecke'), hearts: hearts(s, id), season: d.season });
-  // Zum Fest kommen alle, Elfenkind und Moorbewohnerin nur, wenn sie dich gut kennen.
-  if (plan && !(id === 'fenn' && hearts(s, id) < 8) && !(id === 'juna' && hearts(s, id) < 6) && id !== 'lior') { const h = s.social.married === id ? 'in:haus' : `in:${home}`, a = Math.max(20, plan.from - 60); stops = [[0, h], [a, `fest:${plan.spot}`], [Math.min(1190, plan.to), h]]; }
+  if (!around(s, id) || (id === 'lior' && !liorAwake(s, minute))) return null; const stops = stopsOf(s, id);
   let i = 0; while (i + 1 < stops.length && stops[i + 1]![0] <= minute) i++; return { spot: stops[i]![1], since: stops[i]![0], from: i ? stops[i - 1]![1] : stops[i]![1] };
 }
 

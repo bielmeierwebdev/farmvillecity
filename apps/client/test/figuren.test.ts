@@ -2,7 +2,7 @@ import { LOOKS, NPCS } from '@fc/content';
 import { START_LOOK, type Look } from '@fc/rules';
 import { describe, expect, it } from 'vitest';
 import { drift, WINDY } from '../src/game/wind';
-import { COLS, column, compose, ERASE, FIGURE, handAt, layers, swaps } from '../src/game/tint';
+import { COLS, column, compose, ERASE, FIGURE, PEOPLE_COLS, handAt, layers, swaps } from '../src/game/tint';
 // @ts-expect-error Zeichenprogramme sind reines JavaScript
 import { BEWOHNER, bogen } from '../../../figuren/grob/bogen.mjs';
 // @ts-expect-error Zeichenprogramme sind reines JavaScript
@@ -19,7 +19,7 @@ const built = (l: Look, col: number, row: number) => compose(layers(l).map((q) =
 const pixels = (d: ArrayLike<number>) => { const o: number[] = []; for (let i = 0; i < d.length; i += 4) o.push(d[i + 3] ? (d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]! : -1); return o; };
 const VIEWS = ['vorn', 'hinten', 'links', 'rechts'];
 describe('Figuren', () => {
-  it('haben für jeden Bewohner einen Bogen im erwarteten Maß', () => { for (const n of NPCS) { const b: Sheet = bogen(BEWOHNER[n.id]); expect([b.w, b.h]).toEqual([FIGURE.w * FIGURE.cols, FIGURE.h * 4]); } });
+  it('haben für jeden Bewohner einen Bogen im erwarteten Maß', () => { for (const n of NPCS) { const b: Sheet = bogen(BEWOHNER[n.id]); expect([b.w, b.h]).toEqual([FIGURE.w * PEOPLE_COLS, FIGURE.h * 4]); } });
   it('haben für jedes wählbare Teil einen Bogen mit allen Haltungen', () => {
     for (const art of ['hair', 'cut', 'hat', 'extra'] as const) for (const [id] of LOOKS[art]) { if (id === 'ohne') continue; const b = part(`/assets/figuren/${art}-${id}.png`); expect(b.w, `${art} ${id}`).toBe(COLS * FIGURE.w); expect(b.h % (4 * FIGURE.h)).toBe(0); expect(b.px.some((v) => v > 0), `${art} ${id} ist leer`).toBe(true); }
     for (const h of ['hol', 'mitte', 'schlag', 'trag', 'trag0', 'trag1', 'trag2', 'trag3', 'ritt', 'halt', 'mund', 'tanz0', 'tanz1', 'tanz2', 'tanz3']) { expect(column(h)).toBeGreaterThan(5); for (let r = 0; r < 4; r++) expect(handAt(h, r).every(Number.isFinite), h).toBe(true); }

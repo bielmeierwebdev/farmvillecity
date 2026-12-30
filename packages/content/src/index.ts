@@ -16,6 +16,7 @@ export * from './progress';
 export * from './npcs';
 export * from './elves';
 export * from './rooms';
+export * from './home';
 export * from './world/places';
 export * from './world/terrain';
 export * from './scenes';

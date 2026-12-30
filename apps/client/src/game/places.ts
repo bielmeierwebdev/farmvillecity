@@ -1,15 +1,15 @@
-import { doorOf, FAVOURITE, floorOf, GREENHOUSE, houseById, roomById, sizeOf, SPOTS, WORLD_H, WORLD_W, type Furn, type Room, type Seat } from '@fc/content';
+import { doorOf, FAVOURITE, floorOf, GREENHOUSE, houseById, isHome, roomById, sizeOf, SPOTS, WORLD_H, WORLD_W, type Furn, type Room, type Seat } from '@fc/content';
 import { feastBlocked } from './feast';
-import { blocked, gone, isRipe, kidStage, mineLayout, shaftAt, type SaveState } from '@fc/rules';
+import { blocked, gone, homeFurn, homeId, isRipe, kidStage, mineLayout, shaftAt, type SaveState } from '@fc/rules';
 
 /** Ein Ort, an dem man herumlaufen kann: die Außenkarte, ein Innenraum oder eine Ebene der Mine. */
 export interface Place { id: string; kind: 'welt' | 'raum' | 'mine'; w: number; h: number; room?: Room; level?: number; seed?: number; blocked(s: SaveState, x: number, y: number): boolean }
 /** Wohnhaus und Stall wachsen mit ihrer Ausbaustufe */
-export const roomIdOf = (s: SaveState, house: string) => { const t = s.farm.buildings.haus ?? 1; return house === 'haus' && t > 1 ? `haus${Math.min(3, t)}` : house; };
+export const roomIdOf = (s: SaveState, house: string) => (house === 'haus' ? homeId(s) : house);
 export const houseOfRoom = (room: string) => (room.startsWith('haus') ? 'haus' : room);
 /** Wiege und Kinderbett stehen im Kinderzimmer des großen Hauses */
 export const cribs = (s: SaveState): Furn[] => [...s.social.kids.map((k) => (kidStage(s, k) === 'kind' ? 'kinderbett' : 'wiege')), ...(s.social.expect !== null ? ['wiege'] : [])].slice(0, 2).map((art, i) => { const [x, y] = roomById.get('haus3')!.cribs![i]!, [w, h] = sizeOf(art); return { art, x, y, w, h, use: `kind${i}` }; });
-export const furnOf = (s: SaveState, r: Room): Furn[] => (r.id === 'haus3' ? [...r.furn, ...cribs(s)] : r.furn);
+export const furnOf = (s: SaveState, r: Room): Furn[] => (r.id === 'haus3' ? [...homeFurn(s, r.id), ...cribs(s)] : isHome(r.id) ? homeFurn(s, r.id) : r.furn);
 export const furnAt = (s: SaveState, r: Room, x: number, y: number) => furnOf(s, r).find((f) => !f.flat && x >= f.x && x < f.x + f.w && y <= f.y && y > f.y - f.h);
 
 /** Blickrichtung eines Sitzplatzes auf dieser Kachel, sonst null. Stühle und Sessel geben sie vor, Hocker haben keine Lehne: Dort gilt der Sitzplan der Bewohner. */

@@ -1,5 +1,6 @@
 import { COUNTERS, feastPlanById, BACKPACKS, BUILDINGS, buildingById, CRAFTS, dishById, DISHES, findItem, item, LAND, offers, QUALITY_FACTOR, shopById, SWORDS, TOOL_UPGRADES, workshopById, WORKSHOP_TIERS, type Dish, type Shop, type Tool } from '@fc/content';
 import { absMinute, count, earn, emit, farmLevel, gainXp, give, has, hasAll, key, maxEnergy, maxHealth, need, pay, seasonOf, see, skill, slot, slotsFor, stash, takeAll, useSlot, wantName, weekdayOf, weekOf, type Ctx } from './core';
+import { packUp } from './home';
 import { dateOf, feastOn } from './calendar';
 import { farmable } from './land';
 import type { SaveState, Stack } from './save';
@@ -51,7 +52,7 @@ export function build(c: Ctx, id: string) { open(c, 'zimmerei'); const b = build
 export function buyLand(c: Ctx, id: string) { const l = LAND.find((q) => q.id === id); need(l && !c.s.farm.land.includes(id), 'Dieses Land gehört dir schon.'); pay(c, l.coins); c.s.farm.land.push(id); }
 /** Nachts leert Rosalie die Versandkiste */
 export function sellNight(c: Ctx): { earned: number; sold: Stack[] } { const sold = c.s.bag.bin, earned = sold.reduce((a, x) => a + sellPrice(c.s, x) * x.n, 0); c.s.bag.bin = []; if (earned) { earn(c, earned); count(c, 'verdient', earned); } return { earned, sold }; }
-export function buildNight(c: Ctx, notes: string[]) { const { s } = c, b = s.farm.site; if (b && --b.days <= 0) { s.farm.site = null; s.farm.buildings[b.id] = (s.farm.buildings[b.id] ?? 0) + 1; const t = BUILDINGS.find((q) => q.id === b.id)!.tiers[s.farm.buildings[b.id]! - 1]!; notes.push(`Jaro ist fertig: ${t.name}.`); if (b.id === 'pferdestall') s.animals.horse ??= 'Hafer'; } }
+export function buildNight(c: Ctx, notes: string[]) { const { s } = c, b = s.farm.site; if (b && --b.days <= 0) { s.farm.site = null; if (b.id === 'haus') { packUp(s); notes.push('Deine alten Möbel stehen im Lager. Über „Einrichten“ stellst du sie wieder auf.'); } s.farm.buildings[b.id] = (s.farm.buildings[b.id] ?? 0) + 1; const t = BUILDINGS.find((q) => q.id === b.id)!.tiers[s.farm.buildings[b.id]! - 1]!; notes.push(`Jaro ist fertig: ${t.name}.`); if (b.id === 'pferdestall') s.animals.horse ??= 'Hafer'; } }
 export { DISHES, findItem };
 /** Liegt in dieser Werkstatt etwas Fertiges? */
 export const workshopReady = (s: SaveState, t: SaveState['farm']['things'][string]) => !!t.job && t.job.ready <= absMinute(s);

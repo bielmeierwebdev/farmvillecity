@@ -13,11 +13,11 @@ import { Blatt, rgb } from '../../landschaft/leinwand.mjs';
 import { PFLANZE, pflanze, SORTEN } from '../../landschaft/nutzpflanzen.mjs';
 import { aufzug, BOEDEN, leiter, schacht, WAENDE } from '../../landschaft/raum.mjs';
 import { symbol, werkzeug, zeichen, ZEICHEN } from '../../landschaft/symbole.mjs';
-import { raumbild, stueck } from '../../landschaft/raumbild.mjs';
+import { fuss, raumbild, stueck, wandstueck } from '../../landschaft/raumbild.mjs';
 import { PFERD, pferdblatt } from '../../landschaft/pferd.mjs';
 import { elfe, glitzer, tierblatt, TIERE } from '../../landschaft/tiere.mjs';
 import { WILDTIERE } from '../../landschaft/wildtiere.mjs';
-import { CROPS, ITEMS, LOOKS, NPCS, ROOMS, TOOL_COLORS, TOOLS, ZONES, item } from '../../packages/content/src/index.ts';
+import { CROPS, furnKind, homeArts, isFixed, isHome, ITEMS, LOOKS, NPCS, ROOMS, TOOL_COLORS, TOOLS, ZONES, item } from '../../packages/content/src/index.ts';
 import { packen } from './blaetter.mjs';
 const out = process.argv[2], root = process.argv[3], zahl = (n) => [...Array(n).keys()];
 // Symbole im Raster, 24 je Reihe. Die Oberfläche nutzt dieselbe Datei.
@@ -26,7 +26,9 @@ const ids = Object.keys(S), sb = new Blatt(24 * 16, Math.ceil(ids.length / 24) *
 let D = {}, F = {}; const rein = (id, b, ox = b.w >> 1, oy = b.h - 1) => { D[id] = b; F[id] = [ox, oy]; };
 const sichern = (name, breite) => { const { blatt, plaetze } = packen(D, breite); fs.writeFileSync(path.join(out, `${name}.png`), png(blatt)); fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify({ frames: Object.fromEntries(Object.entries(plaetze).map(([k, [x, y, w, h]]) => [k, { frame: { x, y, w, h }, rotated: false, trimmed: false, sourceSize: { w, h }, spriteSourceSize: { x: 0, y: 0, w, h }, pivot: { x: F[k][0] / w, y: F[k][1] / h } }])), meta: { scale: '1', size: { w: blatt.w, h: blatt.h } } })); console.log(`${name}: ${Object.keys(D).length} Bilder (${blatt.w} x ${blatt.h})`); D = {}; F = {}; };
 // Innenräume: fertige Raumbilder und dazu jedes Möbel, das darin vorkommt
-for (const r of ROOMS) { rein(`r-${r.id}`, raumbild(r), 0, 0); for (const f of r.furn) if (!f.flat) rein(`m-${f.art}`, stueck(f.art)); } for (const k of ['wiege', 'kinderbett']) rein(`m-${k}`, stueck(k)); sichern('raeume', 2048);
+for (const r of ROOMS) { rein(`r-${r.id}`, raumbild(isHome(r.id) ? { ...r, furn: r.furn.filter(isFixed) } : r), 0, 0); for (const f of r.furn) if (!f.flat) rein(`m-${f.art}`, stueck(f.art)); } for (const k of ['wiege', 'kinderbett']) { rein(`m-${k}`, stueck(k)); rein(`u-${k}`, ...fuss(k)); }
+// Im eigenen Haus setzt das Spiel alles einzeln zusammen: Teppiche, Wandstücke mit Schatten, Möbel in jeder Richtung und ihr Fußschatten
+for (const a of homeArts()) { const k = furnKind(a); if (k === 'teppich') rein(`m-${a}`, stueck(a), 0, 0); else if (k === 'wand') rein(`m-${a}`, ...wandstueck(a)); else { rein(`m-${a}`, stueck(a)); rein(`u-${a}`, ...fuss(a)); } } sichern('raeume', 2048);
 for (const c of CROPS) { if (!SORTEN[c.id]) throw new Error(`Pflanzenbild fehlt: ${c.id}`); for (const s of zahl(6)) rein(`p-${c.id}-${s}`, pflanze(c.id, s), PFLANZE.ox, PFLANZE.oy); }
 for (const k of Object.keys(TIERE)) { const [w, h] = TIERE[k], b = tierblatt(k); for (const r of zahl(3)) for (const f of zahl(4)) rein(`t-${k}-${r}-${f}`, b.teil(f * w, r * h, w, h)); }
 { const [w, h] = PFERD, b = pferdblatt(); for (const r of zahl(6)) for (const f of zahl(4)) rein(`t-pferd-${r}-${f}`, b.teil(f * w, r * h, w, h)); }

@@ -141,7 +141,7 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
 
   const missing = (reply: FastifyReply) => reply.status(404).send({ error: { code: 'not_found', message: 'Das gibt es hier nicht.' } } satisfies ErrorBody);
   if (o.clientDir && fs.existsSync(o.clientDir)) {
-    await app.register(fastifyStatic, { root: o.clientDir, setHeaders: (res, file) => { if (/-[\w-]{8}\.(js|css|woff2?)$/.test(file)) res.header('Cache-Control', 'public, max-age=31536000, immutable'); } });
+    await app.register(fastifyStatic, { root: o.clientDir, setHeaders: (res, file) => { if (/-[\w-]{8}\.(js|css|woff2?|ogg|mp3)$/.test(file)) res.header('Cache-Control', 'public, max-age=31536000, immutable'); } });
     app.setNotFoundHandler((req, reply) => (req.method === 'GET' && !req.url.startsWith('/api/') && !/\.\w+$/.test(req.url.split('?')[0]!) ? reply.sendFile('index.html') : missing(reply)));
   } else app.setNotFoundHandler((_req, reply) => missing(reply));
 

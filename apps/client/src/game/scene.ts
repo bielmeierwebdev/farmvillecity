@@ -1,5 +1,5 @@
-import { animalById, ELVES, HOUSES, LOOKS, monsterById, NPCS, PROPS, RESIDENTS, zoneOf, type Furn, type Season, type Tool } from '@fc/content';
-import { dateOf, elfHere, gateOpen, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
+import { animalById, ELVES, floorOf, furnKind, HOUSES, isHome, LOOKS, monsterById, NPCS, PROPS, RESIDENTS, zoneOf, furnOfPlaced, furnSize, type Furn, type Placed, type Room, type Season, type Tool } from '@fc/content';
+import { dateOf, elfHere, gateOpen, homeFurn, homeKey, homeSpots, wakeSpot, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
 import Phaser from 'phaser';
 import { act, isBusy, onEvents } from '../state/act';
 import { clock, DAY_END } from '../state/clock';
@@ -11,6 +11,7 @@ import { spritesIn, type Sprite } from './objects';
 import { ElfFolk } from './elves';
 import { findPath, type Cell } from './path';
 import { newFrame, standOf, type Dir, type Stand } from './people';
+import { Furnisher, numbered } from './furnish';
 import { cribs, furnAt, furnOf, inGreenhouse, placeOf, roomIdOf, type Place } from './places';
 import symbols from './symbole.json';
 import { COLS, column, FIGURE, PEOPLE_COLS, handAt, kidLook, kidSheet, sheet, sheetKey, type KidArt } from './tint';
@@ -47,7 +48,7 @@ interface Beast { id: number | 'pet' | 'horse' | string; kind: string; x: number
 /** Wohin der Zettel mit den ersten Schritten gerade zeigt, in Kacheln */
 function goalOf(s: SaveState, p: Place): [number, number] | null {
   if (introHidden(s) || unwelcomed(s)) return null; const step = introStep(s), tile = (ok: (t: SaveState['farm']['tiles'][string]) => boolean): [number, number] | null => { const k = Object.entries(s.farm.tiles).find(([q, t]) => !q.startsWith('g:') && ok(t))?.[0]; return k ? (k.split(',').map(Number) as [number, number]) : null; };
-  if (step === 'schlafen' && p.kind === 'raum' && p.id === roomIdOf(s, 'haus')) { const b = p.room!.furn.find((f) => f.use === 'bett')!; return [b.x + (b.w - 1) / 2, b.y - 1]; }
+  if (step === 'schlafen' && p.kind === 'raum' && p.id === roomIdOf(s, 'haus')) { const b = homeFurn(s, p.id).find((f) => f.use === 'bett')!; return [b.x + (b.w - 1) / 2, b.y - 1]; }
   if (p.kind !== 'welt') return null; if (step === 'saeen') return tile((t) => !t.crop); if (step === 'giessen') return tile((t) => !!t.crop && !t.w); if (step === 'ernten') return tile(isRipe);
   if (step === 'schlafen') { const h = HOUSES.find((q) => q.id === 'haus')!; return [h.x + h.door, h.y + h.h - 2]; } if (step === 'verkaufen') { const q = PROPS.find((x) => x.use === 'versand')!; return [q.x - 0.5, q.y - 0.6]; } return null;
 }
@@ -73,6 +74,8 @@ export class WorldScene extends Phaser.Scene implements Stage {
   onReady: () => void = () => {};
   constructor() { super('welt'); }
   private get s(): SaveState { return useGame.getState().state!; }
+  get save() { return this.s; }
+  furnisher!: Furnisher;
 
   // ---- Laden ----
   preload() {
@@ -86,13 +89,16 @@ export class WorldScene extends Phaser.Scene implements Stage {
     this.glow(); this.useSheet();
     this.meShade = this.shade(); this.me = this.figure(this.look, true); this.load2 = this.add.image(0, 0, 'symbole', 0).setScale(2).setVisible(false); this.mark = this.add.graphics().setDepth(-5e5);
     this.light = new Light(this, FAR - 5); this.skyG = this.add.graphics().setScrollFactor(0).setDepth(FAR - 6); this.sky = new Sky(this.skyG); this.sky.onFlash = () => { if (!this.paused()) thunder(); }; this.wild = new Wildlife(this); this.arrow = this.add.image(0, 0, 'pfeil').setScale(2).setOrigin(0.5, 1).setDepth(FAR + 3).setVisible(false);
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.click(p)); this.scale.on('resize', () => this.fit());
-    const start = this.s.clock.minute > 0 || this.s.clock.dayIndex > 0 ? roomIdOf(this.s, 'haus') : 'welt'; this.place = placeOf(this.s, start); if (start !== 'welt') this.wake(); else { this.px = 131; this.py = 63; } if (this.s.mine.level > 0) void act('mine', { level: 0 });
+    this.furnisher = new Furnisher(this);
+    // Phaser merkt sich, wo die Spielfläche liegt. Nach dem Laden stimmt das nicht mehr, deshalb vor jedem Klick neu messen.
+    const where = () => this.scale.updateBounds(), cv = this.game.canvas; for (const e of ['pointerdown', 'pointerenter']) { cv.addEventListener(e, where, true); this.off.push(() => cv.removeEventListener(e, where, true)); }
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => (this.furnisher.on ? this.furnisher.down(p) : this.click(p))); this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (this.furnisher.on) this.furnisher.move(p); }); for (const e of ['pointerup', 'pointerupoutside']) this.input.on(e, () => { if (this.furnisher.on) this.furnisher.up(); }); this.scale.on('resize', () => this.fit());
+    const start = this.s.clock.minute > 0 || this.s.clock.dayIndex > 0 ? roomIdOf(this.s, 'haus') : 'welt'; this.place = placeOf(this.s, start); if (start !== 'welt') this.wake(); else { this.px = 131; this.py = 63; } useUi.setState({ place: this.place.id }); if (this.s.mine.level > 0) void act('mine', { level: 0 });
     this.fit(); this.off.push(onEvents((l) => { for (const e of l) if (e.type === 'dayStarted') void this.newDay(); else if (e.type === 'fainted') void this.go('welt', 104, 19, 'down'); else if (e.type === 'ate') this.meal = e.id; else if (e.type === 'hit' && e.target !== 'du') this.struck(Number(e.target.slice(1)), e.damage, e.dead); }));
     const drop = () => { this.over = true; this.off.forEach((f) => f()); this.off = []; }; this.events.once('shutdown', drop); this.events.once('destroy', drop); this.off.push(useGame.subscribe((a, b) => { if (a.state && a.state.profile.look !== b.state?.profile.look) void this.change(); }));
     this.off.push(useUi.subscribe((a, b) => { if (a.zoom !== b.zoom) this.fit(); })); this.ready = true; this.follow(true); this.onReady();
   }
-  private wake() { this.seat = null; const r = this.place.room!, b = r.furn.find((f) => f.use === 'bett')!; this.px = b.x + b.w; this.py = b.y; this.dir = 'down'; if (this.place.blocked(this.s, this.px, this.py)) this.py++; }
+  private wake() { this.seat = null; [this.px, this.py] = wakeSpot(this.s, this.place.id); this.dir = 'down'; }
   /** Mitte und halbe Breite aller Fenster je Haus, vom Fußpunkt aus in Grafikpixeln */
   windows: Record<string, [number, number, number][]> = {};
   private useSheet() { const plan = this.cache.json.get(`plan-${this.season}`) as { meta: { block: Record<string, number>; wall?: number; wand: number } }; this.sheet = { image: this.textures.get(`boden-${this.season}`).getSourceImage() as HTMLImageElement, block: plan.meta.block, wall: plan.meta.wand }; this.windows = (plan.meta as unknown as { licht: WorldScene['windows'] }).licht; }
@@ -109,13 +115,29 @@ export class WorldScene extends Phaser.Scene implements Stage {
   /** Bildschirmfeste Ebenen gleichen den Kamerazoom aus */
   private pin() { const c = this.cameras.main, z = c.zoom, x = (c.width - c.width / z) / 2, y = (c.height - c.height / z) / 2; this.skyG.setPosition(x, y); }
 
+  // ---- Einrichten ----
+  standUp() { this.rise(); this.route = []; this.aim = null; this.moving = false; }
+  /** Die Leiste unten ist beim Einrichten höher, deshalb neu ausrichten, sobald sie steht */
+  recenter() { setTimeout(() => { if (!this.over) this.follow(true); }, 60); }
+  private movable = new Map<number, { p: Placed; o: Phaser.GameObjects.Image[] }>();
+  hideItem(i: number) { for (const [n, m] of this.movable) for (const o of m.o) o.setVisible(n !== i); }
+  /** Setzt ein Möbelbild an seinen Ort */
+  fit1(o: Phaser.GameObjects.Image, p: Placed) { const k = furnKind(p.a); if (k === 'teppich') o.setPosition(p.x * U, p.y * U); else if (k === 'wand') o.setPosition(Math.round(p.x * U), (p.y + 1) * U - furnOfPlaced(p).wall! * 2 + 16); else o.setPosition((p.x + furnSize(p.a)[0] / 2) * U, (p.y + 1) * U - 4); return o; }
+  /** Vorderstes Möbel an diesem Punkt. Teppiche zuletzt, weil auf ihnen etwas steht. */
+  itemAt(x: number, y: number): number {
+    const order = { boden: 0, wand: 1, teppich: 2 }, list = [...this.movable].sort(([, a], [, b]) => order[furnKind(a.p.a)] - order[furnKind(b.p.a)] || b.p.y - a.p.y);
+    for (const [i, { o }] of list) { const q = o[0]!, b = q.getBounds(); if (x >= b.x && y >= b.y && x < b.right && y < b.bottom && (this.textures.getPixelAlpha(Math.floor((x - b.x) / 2), Math.floor((y - b.y) / 2), 'raeume', q.frame.name) ?? 0) > 0) return i; } return -1;
+  }
+  /** Spielfigur und Kinder, die beim Umräumen im Weg stehen könnten */
+  standing() { return [{ x: this.px, y: this.py, to: (x: number, y: number) => { this.px = x; this.py = y; } }, ...[...this.kids.values()].filter((c) => !c.lies).map((c) => ({ x: c.x, y: c.y, to: (x: number, y: number) => { c.x = c.tx = x; c.y = c.ty = y; } }))]; }
+
   // ---- Ortswechsel ----
-  async go(id: string, x: number, y: number, dir: Dir) {
+  async go(id: string, x: number, y: number, dir: Dir) { this.furnisher.stop();
     this.busy = true; this.route = []; this.aim = null; sfx('tuer'); useUi.setState({ fade: true, riding: false }); await this.wait(220); this.danceUntil = 0; this.seat = null; this.clearPlace(); this.place = placeOf(this.s, id); this.px = x; this.py = y; this.dir = dir; useUi.setState({ place: id }); this.follow(true); this.update(0, 0); await this.wait(60); useUi.setState({ fade: false }); this.busy = false;
   }
   private wait(ms: number) { return new Promise<void>((ok) => setTimeout(ok, ms)); }
   private clearPlace() { this.wild.clear(); for (const c of this.chunks.values()) this.dropChunk(c); this.chunks.clear(); this.inner.forEach((o) => o.destroy()); this.inner = []; this.innerSig = ''; this.beasts.forEach((b) => b.o.destroy()); this.beasts = []; this.beastSig = ''; for (const p of this.people.values()) { p.body.destroy(); p.shade.destroy(); } this.people.clear(); this.stands.clear(); for (const k of this.kids.values()) { k.body.destroy(); k.shade.destroy(); } this.kids.clear(); this.elves.clear(); }
-  private async newDay() {
+  private async newDay() { this.furnisher.stop();
     this.busy = true; useUi.setState({ fade: true, riding: false }); await this.wait(260); const q = dateOf(this.s.clock.dayIndex).season; if (q !== this.season) { await this.load1(() => this.loadSeason(q)); this.season = q; this.useSheet(); this.groundSig = ''; }
     this.clearPlace(); this.place = placeOf(this.s, roomIdOf(this.s, 'haus')); this.wake(); useUi.setState({ place: this.place.id }); this.follow(true); await this.wait(200); useUi.setState({ fade: false }); this.busy = false;
   }
@@ -170,13 +192,14 @@ export class WorldScene extends Phaser.Scene implements Stage {
     if (this.busy || this.paused() || isBusy()) return; const [a, b] = x === undefined ? this.target() : [x, y!]; this.busy = true;
     try { if (await touch(this, a, b)) return; if (x === undefined && (await touch(this, Math.round(this.px), Math.round(this.py)))) return; if (tool && !(this.seat && 'tool' in useUi.getState().hand)) await useHand(this, a, b); } finally { this.busy = false; }
   }
-  paused() { return !!useUi.getState().panel || useUi.getState().fade || document.hidden; }
+  paused() { return !!useUi.getState().panel || useUi.getState().fade || document.hidden || !!this.furnisher?.on; }
 
   // ---- Ablauf ----
   override update(_t: number, dt: number) {
     if (!this.ready || !useGame.getState().state) return; dt = Math.min(dt, 50); this.step += dt; newFrame(); const s = this.s, stop = this.paused();
     if (!stop) { clock.tick(dt); if ((this.saved += dt) > 30_000) { this.saved = 0; if (!isBusy()) void act('wait'); } if (clock.minute >= DAY_END && !isBusy() && !this.busy) { this.busy = true; void act('sleep', { collapsed: true }).finally(() => { this.busy = false; }); } if (this.meal && !this.busy && !useUi.getState().riding) void this.dine(this.meal); if (!this.busy) this.walk(dt / 1000); } else this.moving = false; if (this.moving) { this.danceUntil = 0; this.tread(dt); } else this.trod = 200;
     const outside = this.place.kind === 'welt', night = isNight(clock.minute, this.season); if (outside) this.stream(s, night); else this.drawInner(s); this.folk(s); this.brood(s, dt, stop); this.animals(s, dt, stop); if (!stop) this.chatter(s); if (outside) { this.elves.update(s, clock.minute, this.step, this.px, this.py, stop); this.wild.update(stop ? 0 : dt, { season: this.season, weather: s.clock.weather, minute: clock.minute, night, px: this.px, py: this.py, riding: useUi.getState().riding, blocked: (x, y) => this.place.blocked(s, x, y) }); } this.draw(); this.follow(false);
+    if (this.furnisher.on) { const k = this.keys, v = dt / 90, on = !useUi.getState().panel; if (on) this.furnisher.pan(((k.right.isDown || k.d.isDown ? 1 : 0) - (k.left.isDown || k.a.isDown ? 1 : 0)) * v, ((k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0)) * v); this.furnisher.draw(this.step); }
     const cam = this.cameras.main; this.pin(); this.shine(night);
     const dx = (cam.scrollX - this.lastCam.x), dy = (cam.scrollY - this.lastCam.y); this.lastCam = { x: cam.scrollX, y: cam.scrollY }; this.sky.draw(cam.width / cam.zoom, cam.height / cam.zoom, 2, dt, s.clock.weather, this.season, outside, Math.abs(dx) > 200 ? 0 : dx, Math.abs(dy) > 200 ? 0 : dy);
   }
@@ -211,8 +234,8 @@ export class WorldScene extends Phaser.Scene implements Stage {
   /** Höhe der Leiste am unteren Bildrand: In Räumen bleibt sie unter dem Boden, damit an der Tür niemand dahinter steht */
   private barHeight = 0;
   private follow(hard: boolean) {
-    if (hard) this.barHeight = ((document.querySelector<HTMLElement>('.hotbar')?.offsetHeight ?? 0) + 10) * (window.devicePixelRatio || 1);
-    const c = this.cameras.main, W = this.place.w * U, H = this.place.h * U, vw = c.width / c.zoom, vh = c.height / c.zoom, innen = this.place.kind === 'raum', rand = innen ? U : 0, top = innen ? -4 * U : 0, tx = (this.px + 0.5) * U, ty = (this.py + 0.2) * U, unten = H + rand + (innen ? this.barHeight / c.zoom : 0); const fx = W + rand * 2 <= vw ? W / 2 : Phaser.Math.Clamp(tx, vw / 2 - rand, W + rand - vw / 2), fy = unten - top <= vh ? (unten + top) / 2 : Phaser.Math.Clamp(ty, top + vh / 2, unten - vh / 2);
+    if (hard) this.barHeight = ((document.querySelector<HTMLElement>('.hotbar, .furnish')?.offsetHeight ?? 0) + 10) * (window.devicePixelRatio || 1);
+    const c = this.cameras.main, W = this.place.w * U, H = this.place.h * U, vw = c.width / c.zoom, vh = c.height / c.zoom, innen = this.place.kind === 'raum', rand = innen ? U : 0, top = innen ? -4 * U : 0, eye = this.furnisher?.on ? this.furnisher.focus : { x: this.px, y: this.py }, tx = (eye.x + 0.5) * U, ty = (eye.y + 0.2) * U, unten = H + rand + (innen ? this.barHeight / c.zoom : 0); const fx = W + rand * 2 <= vw ? W / 2 : Phaser.Math.Clamp(tx, vw / 2 - rand, W + rand - vw / 2), fy = unten - top <= vh ? (unten + top) / 2 : Phaser.Math.Clamp(ty, top + vh / 2, unten - vh / 2);
     const m = c.midPoint, k = hard ? 1 : 0.16, x = c.scrollX + c.width / 2, y = c.scrollY + c.height / 2; void m; const nx = Math.abs(fx - x) < 0.6 ? fx : x + (fx - x) * k, ny = Math.abs(fy - y) < 0.6 ? fy : y + (fy - y) * k; c.centerOn(nx, ny);
   }
   private draw() {
@@ -273,7 +296,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
       base = daylight(m, q, w); const g = this.sky.glare; if (g > 0) base = base.map((v) => v + (255 - v) * g * 0.85) as unknown as Rgb;
       if (on) { for (const c of this.chunks.values()) for (const k of c.items) for (const l of k.lamps) lamps.push({ ...l, power: l.power * Math.min(1, 0.15 + dusk) }); lamps.push({ ...me, r: 130, tone: 'nah', power: 0.2 * dusk }); }
     } else if (kind === 'raum') {
-      base = roomlight(m, q, w); const dull = isRain(w) || w === 'schnee' || w === 'nebel' ? 0 : w === 'wolkig' ? 0.45 : 1; this.panes.forEach((o) => o.setVisible(dusk > 0.02).setAlpha(dusk)); this.sun.forEach((o) => o.setVisible(dull > 0).setAlpha(dull * Math.max(0, 1 - dusk * 2.5)));
+      base = this.furnisher.on ? [255, 255, 255] : roomlight(m, q, w); const dull = isRain(w) || w === 'schnee' || w === 'nebel' ? 0 : w === 'wolkig' ? 0.45 : 1; this.panes.forEach((o) => o.setVisible(dusk > 0.02).setAlpha(dusk)); this.sun.forEach((o) => o.setVisible(dull > 0).setAlpha(dull * Math.max(0, 1 - dusk * 2.5)));
       for (const l of this.glows) if (l.fire || dusk > 0.02) { const f = l.fire ? 1 + 0.05 * Math.sin(this.step / 95 + l.x) + 0.035 * Math.sin(this.step / 41) : 1; lamps.push({ x: l.x, y: l.y, r: l.size * 2.6 * f, tone: l.fire ? 'feuer' : 'lampe', power: l.fire ? 0.72 : 0.7 * dusk, halo: l.size * (l.fire ? 0.5 : 0.34) * f }); }
     } else { base = CAVE[zoneOf(level!).id] ?? CAVE.stollen!; lamps.push({ ...me, y: me.y - 8, r: 340, tone: 'grube', power: 0.8 }); }
     for (const b of this.beasts) if (b.kind === 'irrlicht') lamps.push({ x: b.o.x, y: b.o.y - 30, r: 110, tone: 'geist', power: 0.8, halo: 26 });
@@ -282,11 +305,11 @@ export class WorldScene extends Phaser.Scene implements Stage {
 
   // ---- Innenräume und Mine ----
   private drawInner(s: SaveState) {
-    const p = this.place, sig = p.kind === 'mine' ? `${p.id}|${s.mine.gone.length}|${s.world.flags.length}|${this.ref(s.world)}` : `${p.id}|${p.id === 'gewaechshaus' ? this.ref(s.farm) : p.id === 'haus3' ? cribs(s).map((f) => f.art).join() : ''}`; if (sig === this.innerSig) return; this.innerSig = sig; this.inner.forEach((o) => o.destroy()); this.inner = [];
+    const p = this.place, sig = p.kind === 'mine' ? `${p.id}|${s.mine.gone.length}|${s.world.flags.length}|${this.ref(s.world)}` : `${p.id}|${p.id === 'gewaechshaus' ? this.ref(s.farm) : isHome(p.id) ? `${homeKey(s, p.id)}${cribs(s).map((f) => f.art).join()}` : ''}`; if (sig === this.innerSig) return; this.innerSig = sig; this.inner.forEach((o) => o.destroy()); this.inner = [];
     const put = (frame: string, x: number, y: number, z: number, sheet = 'fest') => { const o = this.add.image(x, y, sheet, frame).setScale(2).setDepth(z); this.inner.push(o); return o; }, paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D, tex: (frame: string, sx: number, sy: number, w: number, h: number, x: number, y: number) => void) => void, x: number, y: number) => { if (this.textures.exists('innen')) this.textures.remove('innen'); const t = this.textures.createCanvas('innen', w, h)!, src = this.textures.get('fest').getSourceImage() as HTMLImageElement; draw(t.context, (f, sx, sy, a, b, dx, dy) => { const q = this.textures.getFrame('fest', f)!; t.context.drawImage(src, q.cutX + sx, q.cutY + sy, a, b, dx, dy, a, b); }); t.refresh(); this.inner.push(this.add.image(x, y, 'innen').setOrigin(0).setScale(2).setDepth(-1e6)); };
     if (p.kind === 'raum') {
-      const r = p.room!; this.glows = []; this.sun = []; this.panes = []; this.inner.push(this.add.image(-U, -4 * U, 'raeume', `r-${r.id}`).setOrigin(0).setScale(2).setDepth(-1e6));
-      for (const f of furnOf(s, r)) { const x = (f.wall === undefined ? f.x + f.w / 2 : f.x) * U, y = (f.y + 1) * U; if (!f.flat) put(`m-${f.art}`, x, y - 4, y - 4, 'raeume'); const l = lightOf(f); if (l) this.glows.push({ x, y: y - l.up * 2 - (f.wall ?? 0) * 2, size: l.size, fire: l.fire }); const q = paneOf(f); if (q) this.window(x, y - (f.wall ?? 0) * 2, y, q.w, q.round); }
+      const r = p.room!; this.glows = []; this.sun = []; this.panes = []; this.inner.push(this.add.image(-U, -4 * U, 'raeume', `r-${r.id}`).setOrigin(0).setScale(2).setDepth(-1e6)); this.movable.clear(); if (isHome(r.id)) this.interior(r);
+      for (const f of furnOf(s, r)) { const x = (f.wall === undefined ? f.x + f.w / 2 : f.x) * U, y = (f.y + 1) * U; if (!f.flat && (!isHome(r.id) || f.use?.startsWith('kind'))) put(`m-${f.art}`, x, y - 4, y - 4, 'raeume'); const l = lightOf(f); if (l) this.glows.push({ x, y: y - l.up * 2 - (f.wall ?? 0) * 2, size: l.size, fire: l.fire }); const q = paneOf(f); if (q) this.window(x, y - (f.wall ?? 0) * 2, y, q.w, q.round); }
       if (r.id === 'gewaechshaus') { this.panes.push(this.add.image(0, -3 * U, this.pane(r.w * 16, 48, false)).setOrigin(0).setScale(2).setDepth(-1e6 + 1)); this.inner.push(this.panes.at(-1)!); }
       if (p.id === 'gewaechshaus') { const id = 'beet-innen'; if (this.textures.exists(id)) this.textures.remove(id); const t = this.textures.createCanvas(id, 160, 64)!; for (let y = 0; y < 4; y++) for (let x = 0; x < 10; x++) { const q = this.textures.getFrame('fest', 'b-beet')!; t.context.drawImage(this.textures.get('fest').getSourceImage() as HTMLImageElement, q.cutX + (x % 4) * 16, q.cutY + y * 16, 16, 16, x * 16, y * 16, 16, 16); } this.inner.push(this.add.image(2 * U, 3 * U, id).setOrigin(0).setScale(2).setDepth(-9e5)); const f = 'feld-innen'; if (this.textures.exists(f)) this.textures.remove(f); const u = this.textures.createCanvas(f, 160, 64)!; drawField(u.context, this.sheet, s, 2, 3, 10, 4, true); u.refresh(); t.refresh(); this.inner.push(this.add.image(2 * U, 3 * U, f).setOrigin(0).setScale(2).setDepth(-8e5)); for (const [k, q] of Object.entries(s.farm.tiles)) if (k.startsWith('g:') && q.crop && inGreenhouse(p, ...(k.slice(2).split(',').map(Number) as [number, number]))) { const [x, y] = k.slice(2).split(',').map(Number) as [number, number]; put(`p-${q.crop.id}-${stageOf(q)}`, (x + 0.5) * U, y * U + 28, y * U + 28); void isRipe; } }
       return;
@@ -298,6 +321,13 @@ export class WorldScene extends Phaser.Scene implements Stage {
     for (const e of ELVES) if (e.level === p.level && elfHere(s, e)) put(`elfe-${e.id}-0`, (e.x + 0.5) * U, (e.y + 1) * U - 5, (e.y + 1) * U - 5);
   }
 
+  /** Wohnhaus: Teppiche, Wandstücke, Möbel und ihre Schatten einzeln, damit man sie umräumen kann */
+  private interior(r: Room) {
+    for (const { f, i } of numbered(this)) { if (i < 0) continue; const p: Placed = { a: f.art, x: f.x, y: f.y }, k = furnKind(p.a), o = this.fit1(this.add.image(0, 0, 'raeume', `m-${p.a}`).setScale(2), p), all = [o]; o.setDepth(k === 'boden' ? o.y : -1e6 + (k === 'teppich' ? 0.2 : 0.4));
+      if (k === 'boden') { const u = this.add.image(o.x, o.y, 'raeume', `u-${p.a}`).setScale(2).setDepth(-1e6 + 0.6), over = floorOf(r, f.x - 1, f.y) ? 0 : Math.ceil((f.x * U - (u.x - u.displayOriginX * 2)) / 2); if (over > 0) u.setCrop(over, 0, u.width - over, u.height); all.push(u); }
+      this.movable.set(i, { p, o: all }); this.inner.push(...all); }
+    if (this.furnisher.held) this.hideItem(this.furnisher.held.i);
+  }
   /** Dunkle Scheibe für die Nacht */
   private pane(w: number, h: number, round: boolean) { const id = `scheibe-${w}-${h}`; if (!this.textures.exists(id)) { const t = this.textures.createCanvas(id, w, h)!; t.context.fillStyle = 'rgba(16,20,76,0.72)'; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!round || Math.hypot(x - (w - 1) / 2, y - (h - 1) / 2) <= w / 2) t.context.fillRect(x, y, 1, 1); t.refresh(); } return id; }
   /** Fenster: nachts dunkel, bei Sonne ein heller Fleck auf dem Boden davor */
@@ -344,7 +374,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     for (const [n, k] of all.entries()) {
       const at = this.kidSpot(s, k), old = this.kids.get(k.id); if (at.place !== this.place.id) { if (old) { old.body.destroy(); old.shade.destroy(); this.kids.delete(k.id); } continue; }
       const g = kidStage(s, k), art: KidArt = at.lies ? 'saeugling' : g === 'krabbelt' ? 'krabbel' : k.hair, key = `kind-${art}-${k.skin}-${k.hairColor}-${k.top}`; if (!this.textures.exists(key)) { if (!this.asked.has(key)) { this.asked.add(key); void this.kidTexture(key, art, k); } continue; }
-      let c = old; if (!c || c.key !== key || c.lies !== at.lies) { c?.body.destroy(); c?.shade.destroy(); const [x, y] = at.place === 'welt' ? [130 + n * 3, 67] : this.place.room?.kids?.[n % 2] ?? [5, 3]; c = { body: this.add.sprite(0, 0, key, at.lies ? 0 : 4).setScale(2), shade: this.shade(), key, x, y, tx: x, ty: y, wait: 800, dir: 'down', lies: at.lies }; this.kids.set(k.id, c); }
+      let c = old; if (!c || c.key !== key || c.lies !== at.lies) { c?.body.destroy(); c?.shade.destroy(); const [x, y] = at.place === 'welt' ? [130 + n * 3, 67] : homeSpots(s, this.place.id, this.place.room?.kids ?? [[5, 3], [5, 3]])[n % 2]!; c = { body: this.add.sprite(0, 0, key, at.lies ? 0 : 4).setScale(2), shade: this.shade(), key, x, y, tx: x, ty: y, wait: 800, dir: 'down', lies: at.lies }; this.kids.set(k.id, c); }
       if (at.lies) { const f = cribs(s)[n]!, X = (f.x + 1) * U, base = (f.y + 1) * U - 4, awake = clock.minute > 60 && clock.minute < 780 && Math.floor(this.step / 7000) % 3 === 0; c.x = f.x; c.y = f.y; c.shade.setVisible(false); c.body.setOrigin(0.5, 1).setPosition(X, base - (f.art === 'wiege' ? 30 : 38)).setDepth(base + 1).setFrame(awake ? 1 : 0); continue; }
       const dx = this.px - c.x, dy = this.py - c.y, near = Math.hypot(dx, dy) < 1.7; let go = false;
       if (near) { c.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; c.tx = c.x; c.ty = c.y; }

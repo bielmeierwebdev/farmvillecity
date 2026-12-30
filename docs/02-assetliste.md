@@ -104,7 +104,7 @@ Je Fest: eigener Platz, Dekoration, Aktivität, Belohnung. 14 Feste mit je 8 bis
 
 | Asset | Umfang | Stand |
 |---|---|---|
-| Musikstücke | 11 vorhanden, Ziel 24 (Jahreszeiten, Orte, Feste) | übernehmen und neu |
+| Musikstücke | 11 im Spiel, Ziel 24 (Jahreszeiten, Orte, Feste) | freie Stücke, siehe 10-musik.md |
 | Effekte | Werkzeuge, Tiere, Schritte je Boden, Wetter | teils übernehmen |
 
 ## Reihenfolge

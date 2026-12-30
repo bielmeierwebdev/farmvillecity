@@ -13,7 +13,7 @@ async function sleepTimes(b: Browser, n: number) { let { revision } = await load
 describe('Farm anlegen', () => {
   it('speichert einen leeren Stand am 1. Frühling und sichert ihn', async () => {
     const { b } = await newPlayer(server, false), r = await b.post<SaveView>('/api/save', profile);
-    expect(r.data).toMatchObject({ revision: 1, state: { version: 4, profile, clock: { dayIndex: 0, weather: 'sonnig', tomorrow: 'sonnig' }, wallet: { coins: 500, tokens: 0 } } });
+    expect(r.data).toMatchObject({ revision: 1, state: { version: 5, profile, clock: { dayIndex: 0, weather: 'sonnig', tomorrow: 'sonnig' }, wallet: { coins: 500, tokens: 0 } } });
     expect(await load(b)).toEqual(r.data);
     expect((await b.get<BackupView[]>('/api/save/backups')).data).toEqual([{ dayIndex: 0, coins: 500, madeAt: server.now }]);
   });

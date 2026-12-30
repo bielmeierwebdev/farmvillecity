@@ -24,7 +24,7 @@
 1. **Bilder ohne deine Freigabe:** Dorfhäuser, Tiere, Elfen, Symbole, Möbel, Spielfigur und die drei Jahreszeiten nach dem Frühling. Die freigegebenen Bewohner sind unverändert.
 2. **Pixelgröße:** Erledigt am 30.12.2026. Alle Figuren sind im Raster der Landschaft neu gezeichnet und eingebaut.
 3. **Texte:** Gespräche und Szenen folgen dem Bewohnerkonzept, der Wortlaut ist neu.
-4. **Musik und Geräusche** erzeugt das Spiel selbst. Ich kann nichts hören, bitte hör hinein. Beides lässt sich leiser stellen.
+4. **Geräusche** erzeugt das Spiel selbst, die Musik kommt seit dem 30.12.2026 aus fertigen Stücken (docs/10-musik.md). Ich kann nichts hören, bitte hör hinein. Beides lässt sich leiser stellen.
 5. **Freunde** finden sich über einen Code und müssen zustimmen. Geschenke kommen aus einer festen Liste, je Freund eines am echten Kalendertag.
 6. **Häuser** sind immer offen, verkauft wird nur zu den Öffnungszeiten.
 7. **Schwerste Fische** habe ich nach einer Rechnung leichter gemacht. Die legendären bleiben schwer.

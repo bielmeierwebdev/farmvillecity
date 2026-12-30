@@ -1,5 +1,5 @@
-import { COUNTERS, doorOf, FAVOURITE, houseById, NPCS, roomById, SPOTS, type Room } from '@fc/content';
-import { blocked, dateOf, feastNow, gateOpen, serving, stopsOf, whereIs, type SaveState } from '@fc/rules';
+import { COUNTERS, doorOf, FAVOURITE, houseById, isHome, NPCS, roomById, SPOTS, type Room } from '@fc/content';
+import { blocked, dateOf, feastNow, gateOpen, homeId, homeKey, homeSeats, homeSpots, serving, stopsOf, whereIs, type SaveState } from '@fc/rules';
 import { feastBlocked } from './feast';
 import { findPath, type Cell } from './path';
 import { furnAt, placeOf, roomIdOf } from './places';
@@ -37,7 +37,7 @@ function shiftsOf(s: SaveState, house: string, id: string) {
 function indoor(s: SaveState, room: Room, house: string, id: string, minute: number): Post {
   if (shiftsOf(s, house, id).some(([a, b]) => minute >= a && minute < b)) return [...room.spots[0]!, 'down']; const k = `${id}|${house}`, old = posts.get(k); if (old) return old;
   const fav = FAVOURITE[house] ?? {}, who = COUNTERS[house]?.who ?? [], rank = (n: { id: string; home: string }) => (who.includes(n.id) ? who.indexOf(n.id) : n.home === house ? 5 : 9);
-  const all = NPCS.filter((n) => !fav[n.id] && stopsOf(s, n.id).some(([, spot]) => spot === `in:${house}`)).sort((a, b) => rank(a) - rank(b)), list: Post[] = [...room.seats, ...room.spots.slice(COUNTERS[house] ? 1 : 0).map(([x, y]) => [x, y, 'down'] as Post)];
+  const all = NPCS.filter((n) => !fav[n.id] && stopsOf(s, n.id).some(([, spot]) => spot === `in:${house}`)).sort((a, b) => rank(a) - rank(b)), own = isHome(room.id), list: Post[] = [...(own ? homeSeats(s, room.id) : room.seats), ...(own ? homeSpots(s, room.id, room.spots) : room.spots.slice(COUNTERS[house] ? 1 : 0)).map(([x, y]) => [x, y, 'down'] as Post)];
   const p: Post = fav[id] ?? list[Math.max(0, all.findIndex((n) => n.id === id)) % Math.max(1, list.length)] ?? [...room.spots[0]!, 'down']; posts.set(k, p); return p;
 }
 /** Weg innerhalb eines Raums, die Türschwelle liegt in Reihe h */
@@ -45,7 +45,7 @@ function steps(s: SaveState, room: Room, a: Cell, b: Cell): Cell[] {
   const k = `${room.id}:${a}>${b}`; let q = paths.get(k); if (!q) { const place = placeOf(s, room.id); q = findPath((x, y) => y > room.h || place.blocked(s, x, y), a, b, 4000) ?? []; paths.set(k, q); } return q;
 }
 export function standOf(s: SaveState, id: string, minute: number): Stand | null {
-  const now = `${s.clock.dayIndex}|${['bruecke', 'hecke', 'moorpfad', 'felssturz'].map((g) => (gateOpen(s, g) ? 1 : 0)).join('')}|${s.world.done.length}|${Object.keys(s.farm.things).length}`; if (now !== sign) { sign = now; places = new Map(); paths = new Map(); posts = new Map(); shifts = new Map(); }
+  const now = `${s.clock.dayIndex}|${['bruecke', 'hecke', 'moorpfad', 'felssturz'].map((g) => (gateOpen(s, g) ? 1 : 0)).join('')}|${s.world.done.length}|${Object.keys(s.farm.things).length}|${homeKey(s, homeId(s))}`; if (now !== sign) { sign = now; places = new Map(); paths = new Map(); posts = new Map(); shifts = new Map(); }
   const w = whereIs(s, id, Math.floor(minute)); if (!w) return null;
   const from = outdoor(s, id, w.from), to = outdoor(s, id, w.spot), inside = w.spot.startsWith('in:');
   // Wer ein Haus verlässt, geht erst vom Platz zur Tür. Der Weg draußen beginnt danach.

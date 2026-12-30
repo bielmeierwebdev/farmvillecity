@@ -11,9 +11,9 @@ export type Panel =
   | { id: 'gespraech'; npc: string } | { id: 'szene'; npc: string } | { id: 'text'; title?: string; text: string; face?: string } | { id: 'tier'; animal: number } | { id: 'angeln'; hard: number }
   | { id: 'morgen'; day: Extract<GameEvent, { type: 'dayStarted' }> };
 export interface Toast { id: number; text: string; icon?: string; n?: number; q?: number; kind?: 'fehler' | 'erfolg' }
-interface Ui { panel: Panel | null; hand: Hand; toasts: Toast[]; hint: string | null; riding: boolean; fade: boolean; place: string; sound: number; music: number; zoom: number }
+interface Ui { panel: Panel | null; hand: Hand; toasts: Toast[]; hint: string | null; riding: boolean; fade: boolean; place: string; sound: number; music: number; zoom: number; /** Einrichten: was gerade ausgewählt ist */ furnish: { art: string | null; /** aus dem Lager, k ist das Fach */ stored: boolean; k: number; turns: boolean; bad: string | null } | null }
 const saved = (() => { try { return JSON.parse(localStorage.getItem('fc-einstellungen') ?? '{}') as Partial<Pick<Ui, 'sound' | 'music' | 'zoom'>>; } catch { return {}; } })();
-export const useUi = create<Ui>(() => ({ panel: null, hand: { tool: 'hacke' }, toasts: [], hint: null, riding: false, fade: false, place: 'welt', sound: saved.sound ?? 0.6, music: saved.music ?? 0.4, zoom: saved.zoom ?? 1 }));
+export const useUi = create<Ui>(() => ({ panel: null, hand: { tool: 'hacke' }, toasts: [], hint: null, riding: false, fade: false, place: 'welt', sound: saved.sound ?? 0.6, music: saved.music ?? 0.4, zoom: saved.zoom ?? 1, furnish: null }));
 export const openPanel = (panel: Panel) => useUi.setState({ panel, hint: null });
 export const closePanel = () => useUi.setState({ panel: null });
 export function prefer(p: Partial<Pick<Ui, 'sound' | 'music' | 'zoom'>>) { useUi.setState(p); const { sound, music, zoom } = useUi.getState(); try { localStorage.setItem('fc-einstellungen', JSON.stringify({ sound, music, zoom })); } catch { /* ohne Speicher gelten die Werte nur bis zum Schließen */ } }

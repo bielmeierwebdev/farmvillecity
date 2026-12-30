@@ -11,6 +11,11 @@ import { GREENHOUSE } from '../packages/content/src/rooms.ts';
 export const RAND = { x: 16, y: 64, u: 16 };
 const B = new Map(), aus = (k, f) => { if (!B.has(k)) B.set(k, f()); return B.get(k); };
 export const stueck = (art) => aus(`m:${art}`, () => moebel(art, ALLE));
+const SCHATTEN = [44, 8, 48], tupf = (b, x, y, a) => { if (x >= 0 && y >= 0 && x < b.w && y < b.h) b.px.set([...SCHATTEN, Math.round(a * 255)], (y * b.w + x) * 4); };
+/** Schatten am Fuß eines Möbels als eigenes Bild, mit Ankerpunkt: Mitte des Möbels, Unterkante */
+export function fuss(art) { const q = stueck(art), b = new Blatt(q.w + 4, 7); let l = q.w, R = 0; for (let j = Math.max(0, q.h - 8); j < q.h; j++) for (let i = 0; i < q.w; i++) if (q.voll(i, j)) { l = Math.min(l, i); R = Math.max(R, i); } for (let j = -5; j < 2; j++) for (let i = l - 3; i <= R - (j > 0 ? 2 : 0); i++) tupf(b, i + 3, j + 5, i < l - 2 ? 0.14 : 0.3); return [b, 3 + q.w / 2, 5]; }
+/** Wandstück samt Schatten an der Wand, Ankerpunkt: Mitte, Unterkante */
+export function wandstueck(art) { const q = stueck(art), b = new Blatt(q.w + 1, q.h + 1); for (let j = 0; j < q.h; j++) for (let i = 0; i < q.w; i++) if (q.voll(i, j) && !q.voll(i - 1, j + 1)) tupf(b, i, j + 1, 0.3); b.blit(q, 1, 0); return [b, 1 + q.w / 2, q.h]; }
 export function raumbild(r) {
   const W = r.w * 16 + 32, Q = r.h * 16 + RAND.y + RAND.u, b = new Blatt(W, Q), ist = (x, y) => (r.plan[y]?.[x] ?? '.') !== '.', in_ = new Uint8Array(W * Q), tuer = (x, y) => x === r.door && y === r.h;
   // Innenfläche: Boden, Wand darüber und der Türausschnitt

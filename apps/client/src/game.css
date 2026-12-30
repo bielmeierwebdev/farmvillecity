@@ -68,3 +68,11 @@ form.line { display: flex; flex-direction: row; justify-content: flex-start; ali
 /* Querformat: beide Leisten in einer Reihe, damit genug Höhe bleibt */
 @media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) { .phone .hotbar { flex-direction: row; justify-content: center; width: 100%; bottom: 4px; gap: 4px; } .phone .hotbar > div { max-width: none; overflow: visible; padding: 2px; gap: 1px; border-width: 3px; } .phone .hotbar .slot { flex: none; width: clamp(28px, calc((100vw - 56px) / 19), 42px); height: 40px; } .phone .hotbar .slot canvas, .phone .hotbar .slot img { max-width: 100%; } .phone .stick { bottom: 62px; } .phone .do-it { bottom: 70px; } .phone .toasts { bottom: 62px; left: 150px; } .phone .feast-button { top: 10px; bottom: auto; } .phone .note-card:has(p) { top: 64px; max-width: min(380px, calc(100% - 206px)); } .menu-list { grid-template-columns: repeat(5, 1fr); width: min(470px, calc(100vw - 210px)); } }
 @media (max-width: 500px) { .menu-list { top: 112px; max-height: calc(100dvh - 140px); } }
+/* Einrichten */
+.furnish-button { position: absolute; left: 14px; bottom: 14px; }
+.furnish { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(760px, calc(100% - 16px)); margin: 0; padding: 8px 12px 10px; display: grid; gap: 8px; pointer-events: auto; } .furnish p { margin: 0; line-height: 1.15; } .furnish .bad { color: #a02818; }
+.furnish-top { display: flex; align-items: center; gap: 12px; justify-content: space-between; } .furnish-top p { flex: 1; min-width: 0; } .furnish-top .row { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; }
+.furnish-store { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; overflow-x: auto; } .furnish-store .slot { flex: none; width: 60px; height: 60px; display: grid; place-items: center; } .furnish-store .slot canvas { image-rendering: pixelated; }
+.furnishing .toasts { left: 50%; transform: translateX(-50%); top: 14px; bottom: auto; }
+.phone .furnish-top { flex-direction: column; align-items: stretch; gap: 6px; } .phone .furnish-top .row { flex-wrap: wrap; gap: 6px; } .phone .furnish-top .button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; } .phone .furnish-top p { flex: none; min-height: 38px; }
+.phone .furnish-button { left: auto; right: 8px; bottom: auto; top: 128px; }

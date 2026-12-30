@@ -70,3 +70,16 @@ Seit dem 30.12.2026 neu, Richtschnur ist Stardew Valley. Die Möbel sind selbst 
 | `landschaft/raumbild.mjs` | setzt Boden, Wände, Holzrahmen, Wandstücke und Schatten zu einem Bild zusammen |
 
 Ein Möbel heißt wie seine Beschreibung, zum Beispiel `bett/nuss/3c74c0/karo`. Nur was in einem Raum steht, landet in `raeume.png`. Übereinander liegende Zimmer brauchen vier Reihen Abstand. `packages/rules/test/raeume.test.ts` prüft Laufwege, Doppelbelegung und Plätze. Fenster, Lampen und Feuer leuchten im Spiel je nach Tageszeit.
+
+### Einrichten im eigenen Haus
+
+Im Wohnhaus (`haus`, `haus2`, `haus3`) sind nur Boden, Wände, Fenster und Fußmatte fest gezeichnet. Teppiche, Wandstücke, Möbel und ihre Schatten setzt das Spiel einzeln zusammen, damit man sie umstellen kann.
+
+| Datei | Aufgabe |
+|---|---|
+| `packages/content/src/home.ts` | Welche Stücke beweglich sind, Namen, Maße, Drehrichtungen, Grundausstattung |
+| `packages/rules/src/home.ts` | Regeln: Platz frei, Haustür und Bett erreichbar, Kinderbetten; Befehle `furnMove`, `furnStore`, `furnPlace` |
+| `apps/client/src/game/furnish.ts` | Greifen, Ziehen, Drehen, Einlagern |
+| `apps/client/src/ui/Furnish.tsx` | Leiste mit Möbellager |
+
+Der Spielstand (Version 5) merkt sich unter `farm.home` nur Räume, in denen etwas verändert wurde. Beim Hausausbau wandern die alten Möbel ins Lager. Drehen lassen sich nur Stühle und seitliche Sessel, weil es von den übrigen Möbeln nur die Vorderansicht gibt. Neue Möbel zu kaufen gibt es noch nicht.

@@ -7,6 +7,7 @@ import { askKid, hugKid, welcomeKid } from './family';
 import { clear, collect, fertilize, harvest, move, mow, openGate, pick, place, plant, refill, till, unplace, untill, water } from './farm';
 import { buyFeast, playFeast } from './feast';
 import { cast, reel } from './fishing';
+import { furnMove, furnPlace, furnStore } from './home';
 import { intro } from './intro';
 import { breakRock, enter, hurt, mineChest, swing } from './mine';
 import { LookSchema, type SaveState } from './save';
@@ -17,6 +18,8 @@ import type { Random } from './weather';
 import { build, buildWorkshop, buy, buyBackpack, buyLand, buySword, chest, cook, craft, discard, eat, learn, ship, sortBag, unship, upgradeTool, workStart, workTake, workUpgrade } from './work';
 
 const x = z.int().min(0).max(300), i = z.int().min(0).max(64), n = z.int().min(1).max(999), id = z.string().min(1).max(40), green = z.boolean(), tiles = z.array(z.tuple([x, x])).min(1).max(15), name = z.string().max(40);
+/** Ort eines Möbels. Bilder hängen auch auf halben Kacheln, die oberste Wand liegt in Reihe -1. */
+const spot = { x: z.number().min(0).max(40), y: z.int().min(-1).max(40), turn: z.int().min(0).max(3) };
 type Run = { [K: string]: { args: z.ZodRawShape; run(c: Ctx, a: never): void } };
 const cmd = <A extends z.ZodRawShape>(args: A, run: (c: Ctx, a: z.infer<z.ZodObject<A>>) => void) => ({ args, run });
 /** Alles, was jemand im Spiel tun kann: Eingaben und die Regel dazu. Neue Systeme ergänzen hier ihre Befehle. */
@@ -32,6 +35,7 @@ export const COMMANDS = {
   donate: cmd({ id }, (c, a) => donate(c, a.id)), startProject: cmd({ id }, (c, a) => startProject(c, a.id)), exhibit: cmd({ i }, (c, a) => exhibit(c, a.i)), elf: cmd({ id: i }, (c, a) => elf(c, a.id)), elfGift: cmd({ id: i, i }, (c, a) => elfGift(c, a.id, a.i)), elfHelp: cmd({ id: i, job: z.enum(ELF_JOB_IDS), days: z.int().min(1).max(7) }, (c, a) => elfHelp(c, a.id, a.job, a.days)), elfHome: cmd({ id: i }, (c, a) => elfHome(c, a.id)), read: cmd({ id: z.string().max(80) }, (c, a) => readLetter(c, a.id)), diary: cmd({}, diary), intro: cmd({ on: z.boolean() }, (c, a) => intro(c, a.on)),
   cast: cmd({ water: z.enum(['fluss', 'see', 'strand', 'hafen', 'moor', 'mine', 'insel']) }, (c, a) => cast(c, a.water)), reel: cmd({ won: z.boolean(), perfect: z.boolean() }, (c, a) => reel(c, a.won, a.perfect)),
   mine: cmd({ level: z.int().min(0).max(60) }, (c, a) => enter(c, a.level)), rock: cmd({ i }, (c, a) => breakRock(c, a.i)), swing: cmd({ i }, (c, a) => swing(c, a.i)), hurt: cmd({ i }, (c, a) => hurt(c, a.i)), mineChest: cmd({}, mineChest),
+  furnMove: cmd({ i: z.int().min(0).max(300), ...spot }, (c, a) => furnMove(c, a.i, a.x, a.y, a.turn)), furnStore: cmd({ i: z.int().min(0).max(300) }, (c, a) => furnStore(c, a.i)), furnPlace: cmd({ k: z.int().min(0).max(300), ...spot }, (c, a) => furnPlace(c, a.k, a.x, a.y, a.turn)),
   feast: cmd({ score: z.number().min(0).max(100), i, animal: z.int().min(0) }, (c, a) => playFeast(c, a.score, a.i, a.animal)), buyFeast: cmd({ id }, (c, a) => buyFeast(c, a.id)),
 };
 type Defs = typeof COMMANDS;

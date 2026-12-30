@@ -6,7 +6,7 @@ import { rollWeather, type Random } from './weather';
  * Format des Spielstands. Ändert sich der Aufbau, wird SAVE_VERSION um eins erhöht und in UPGRADES
  * ein Schritt ergänzt, der einen alten Stand in den neuen verwandelt. So bleiben auch alte Sicherungen lesbar.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export const nameRule = (label: string) => z.string().transform((s) => s.normalize('NFC').trim().replace(/\s+/g, ' ')).pipe(
   z.string().min(2, `${label} braucht mindestens 2 Zeichen.`).max(16, `${label} darf höchstens 16 Zeichen haben.`)
@@ -35,6 +35,8 @@ export type Tile = z.infer<typeof TileSchema>;
 /** Aufgestelltes: Werkstatt, Truhe, Sprenger, Baum. since = Tag des Aufstellens oder der letzten Ernte */
 export const ThingSchema = z.object({ k: z.string(), t: int.optional(), since: int.optional(), items: slots.optional(), tree: z.string().optional(), n: int.optional(), job: z.object({ r: z.string(), ready: int, n: z.int().min(1) }).optional() });
 export type Thing = z.infer<typeof ThingSchema>;
+/** Möbelstück im Wohnhaus: Bildname und Ort */
+export const PlacedSchema = z.object({ a: z.string(), x: z.number(), y: z.int() });
 export const AnimalSchema = z.object({ id: int, kind: z.string(), name: z.string(), age: int, love: z.int().min(0).max(1000), fed: z.boolean(), petted: z.boolean(), wait: int, ready: z.int().min(0).max(2) });
 export type Animal = z.infer<typeof AnimalSchema>;
 export const RelationSchema = z.object({ p: int, talked: z.int(), week: z.int(), gifts: int, giftDay: z.int(), scenes: z.array(z.string()), dating: z.boolean() });
@@ -55,7 +57,7 @@ export const SaveSchema = z.object({
   wallet: z.object({ coins: int, tokens: int }),
   player: z.object({ energy: int, health: int, xp: z.record(z.enum(SKILLS), int), tools: z.record(z.enum(TOOLS), int), water: int, buff: z.object({ kind: z.string(), power: int, until: int }).nullable(), luck: z.int().min(-2).max(2), /** Fisch am Haken */ hook: z.object({ id: z.string(), q: z.int().min(0).max(3), xp: int }).nullable() }),
   bag: z.object({ slots, bin: z.array(StackSchema), recipes: z.array(z.string()) }),
-  farm: z.object({ tiles: z.record(z.string(), TileSchema), things: z.record(z.string(), ThingSchema), buildings: z.record(z.string(), int), site: z.object({ id: z.string(), days: int }).nullable(), land: z.array(z.string()), hay: int }),
+  farm: z.object({ tiles: z.record(z.string(), TileSchema), things: z.record(z.string(), ThingSchema), buildings: z.record(z.string(), int), site: z.object({ id: z.string(), days: int }).nullable(), land: z.array(z.string()), hay: int, /** Einrichtung des Wohnhauses je Raum, sobald man etwas verändert hat, und das Möbellager */ home: z.object({ rooms: z.record(z.string(), z.array(PlacedSchema).max(300)), store: z.array(z.string()).max(300) }) }),
   animals: z.object({ list: z.array(AnimalSchema), nextId: int, pet: z.object({ kind: z.enum(['hund', 'katze']), name: z.string(), love: int, petted: z.boolean() }).nullable(), horse: z.string().nullable() }),
   social: z.object({ people: z.record(z.string(), RelationSchema), married: z.string().nullable(), wedding: z.object({ who: z.string(), day: int }).nullable(), /** Tag der Hochzeit */ since: int.nullable(), kids: z.array(KidSchema).max(2), /** Tag, an dem das nächste Kind kommt */ expect: int.nullable() }),
   /** cut: gefällt oder geräumt am Tag. taken: heute gesammelte Funde. given: Material für das laufende Projekt */
@@ -73,7 +75,7 @@ export const START_SLOTS = 12;
 const fresh = (): Omit<SaveState, 'version' | 'profile' | 'clock' | 'wallet'> => ({
   player: { energy: 270, health: 100, xp: { landwirtschaft: 0, tiere: 0, sammeln: 0, angeln: 0, bergbau: 0, kampf: 0 }, tools: { hacke: 0, giesskanne: 0, axt: 0, spitzhacke: 0, sense: 0, angel: 0, schwert: 0 }, water: 20, buff: null, luck: 0, hook: null },
   bag: { slots: [{ id: 'saat-pastinake', q: 0, n: 15 }, ...Array<null>(START_SLOTS - 1).fill(null)], bin: [], recipes: [] },
-  farm: { tiles: {}, things: {}, buildings: { haus: 1 }, site: null, land: [], hay: 0 },
+  farm: { tiles: {}, things: {}, buildings: { haus: 1 }, site: null, land: [], hay: 0, home: { rooms: {}, store: [] } },
   animals: { list: [], nextId: 1, pet: null, horse: null }, social: { people: {}, married: null, wedding: null, since: null, kids: [], expect: null },
   world: { cut: {}, taken: [], done: [], given: {}, site: null, flags: [], elves: {}, crew: {}, museum: [] }, mine: { deepest: 0, level: 0, seed: 1, gone: [], hurt: {} }, stats: { counts: {}, seen: {}, done: [] },
   mail: [{ id: 'willkommen', from: 'Adele Winterstein, Bürgermeisterin', title: 'Willkommen!', text: 'Schön, dass du da bist. Der Hof gehört jetzt dir, samt Unkraut. Fünfzehn Pastinakensamen liegen in deinem Rucksack: Boden hacken, säen, jeden Tag gießen, nach vier Tagen ernten. Was du verkaufen willst, legst du in die Kiste neben dem Haus. Und sag den Leuten im Dorf Guten Tag. Sie tun, als wären sie nicht neugierig.', day: 0, read: false, items: [], coins: 0 }], feast: null,
@@ -108,6 +110,8 @@ export const UPGRADES: Record<number, Upgrade> = {
     const world = old.world as { elves: Record<string, number> }, clock = old.clock as { dayIndex: number }, mail = old.mail as Letter[], { farm, items } = vacate(old.farm as Parameters<typeof vacate>[0], WELL_TILES);
     return { ...old, farm, world: { ...world, crew: Object.fromEntries(Object.keys(world.elves).map((k) => [k, { love: 100, job: null, days: 0, rest: 0, gift: -1 }])) }, mail: [{ id: 'brunnen', from: 'Jaro Lindner', title: 'Dein Brunnen', text: `Vor deinem Haus steht jetzt ein Brunnen. Gießkanne in die Hand, hingehen, voll.${items.length ? ' Was dort stand, liegt bei.' : ''} Ich bin auf Wasser gestoßen, als ich eigentlich etwas anderes gesucht habe.`, day: clock.dayIndex, read: false, items, coins: 0 }, ...mail] };
   },
+  // Version 5 bringt das Einrichten: Möbel im eigenen Haus lassen sich verschieben und einlagern.
+  4: (old) => ({ ...old, farm: { ...(old.farm as object), home: { rooms: {}, store: [] } } }),
 };
 
 export function runUpgrades(raw: unknown, target: number, upgrades: Record<number, Upgrade>): Record<string, unknown> {

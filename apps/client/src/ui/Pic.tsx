@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import { stage } from '../game/stage';
 
 /** Ein Bild aus der Landschaft (Atlas der laufenden Jahreszeit) in der Oberfläche. Das Spiel hat die Bilder schon geladen. */
-export function Pic({ id, k = 2, season, sheet = `dinge-${season}` }: { id: string; k?: number; season?: string; sheet?: string }) {
+export function Pic({ id, k = 2, fit, season, sheet = `dinge-${season}` }: { id: string; k?: number; /** größtes halbes Vielfaches, das in so viele Punkte passt */ fit?: number; season?: string; sheet?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const c = ref.current, f = stage.scene?.textures.get(sheet).get(id); if (!c || !f || f.name !== id) return; c.width = f.cutWidth; c.height = f.cutHeight; c.style.width = `${f.cutWidth * k}px`; c.style.height = `${f.cutHeight * k}px`; c.getContext('2d')!.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight); }, [id, k, sheet]);
+  useEffect(() => { const c = ref.current, f = stage.scene?.textures.get(sheet).get(id); if (!c || !f || f.name !== id) return; const z = fit ? Math.min(2, Math.max(0.5, Math.floor((fit / Math.max(f.cutWidth, f.cutHeight)) * 4) / 4)) : k; c.width = f.cutWidth; c.height = f.cutHeight; c.style.width = `${f.cutWidth * z}px`; c.style.height = `${f.cutHeight * z}px`; c.getContext('2d')!.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight); }, [id, k, fit, sheet]);
   return <canvas ref={ref} width={1} height={1} className="figure" aria-hidden="true" />;
 }
 const TONES = { wiese: ['#5cb83c', '#54ac38', '#68c444', '#48a034', '#7cd050'], sand: ['#f0d890', '#e8cc80', '#f8e4a4', '#dcbc70', '#fff0bc'], schnee: ['#e8f0fc', '#dce8f8', '#f8fcff', '#ccdcf0', '#ffffff'] };

@@ -12,6 +12,7 @@ import { HAUS, haus, hausschatten } from '../../landschaft/haus.mjs';
 import { Blatt } from '../../landschaft/leinwand.mjs';
 import { BAEUME, baum, DINGE, ding } from '../../landschaft/pflanzen.mjs';
 import { STALL, stall, stallschatten } from '../../landschaft/stall.mjs';
+import { FORMEN, weg, WEGE, zaunbilder, ZAUNFUSS } from '../../landschaft/wege.mjs';
 import { packen } from './blaetter.mjs';
 import { geweht, WINDIG } from '../../landschaft/wind.mjs';
 const out = process.argv[2], zahl = (n) => [...Array(n).keys()], B = 256;
@@ -32,6 +33,8 @@ rein('haus', verschneit(haus()), hausschatten(), HAUS.ox, HAUS.oy); rein('stall'
 for (const [k, f] of Object.entries(HAEUSER)) for (const s of k === 'huehnerhaus' ? [0, 1, 2] : [0]) { const e = f(s); rein(k + (k === 'huehnerhaus' ? `-${s}` : ''), e.bild, e.schatten, e.ox, e.oy); }
 for (const [k, f] of Object.entries(BESONDERE)) { if (k === 'stand') { for (const [n, c] of [['rot', '#d8443c'], ['blau', '#3c88c4'], ['gelb', '#e8b030'], ['gruen', '#48a058']]) { const e = f(c); rein(`stand-${n}`, e.bild, e.schatten, e.ox, e.oy); } continue; } const e = f(false); rein(k, e.bild, e.schatten, e.ox, e.oy); if (k === 'leuchtturm') { const a = f(true); rein('leuchtturm-an', a.bild, null, a.ox, a.oy); } }
 for (const k of Object.keys(GERAETE)) for (const an of [false, true]) { const b = geraet(k, an); rein(k + (an ? '-an' : ''), b, null, b.w >> 1, b.h - 1); }
+// Selbst verlegte Wege in allen Nachbarformen, Zäune, Mauern und Tore
+for (const k of WEGE) for (const m of FORMEN) rein(`${k}-${m}`, weg(k, m), null, 8, 13); for (const [k, b] of Object.entries(zaunbilder())) rein(k, b, null, ...ZAUNFUSS);
 // Windbilder: leicht und stark gebogen. Der Schatten bleibt, wo er ist.
 for (const id of Object.keys(D)) if (WINDIG.test(id)) for (const n of [1, 2]) { D[`${id}~w${n}`] = geweht(D[id], F[id][1], n); F[`${id}~w${n}`] = F[id]; }
 // Erleuchtete Fenster: Jede Scheibe wird zum warmen Leuchtbild. licht = Mitte und halbe Breite je Fenster, vom Fußpunkt aus.

@@ -1,5 +1,5 @@
-import { animalById, ELVES, floorOf, furnKind, HOUSES, isHome, LOOKS, monsterById, NPCS, PROPS, RESIDENTS, zoneOf, furnOfPlaced, furnSize, type Furn, type Placed, type Room, type Season, type Tool } from '@fc/content';
-import { dateOf, elfHere, gateOpen, homeFurn, homeKey, homeSpots, wakeSpot, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
+import { animalById, ELVES, floorOf, furnKind, HOUSES, isHome, isLaid, isPath, item as goods, LOOKS, monsterById, NPCS, PROPS, RESIDENTS, zoneOf, furnOfPlaced, furnSize, type Furn, type Placed, type Room, type Season, type Tool } from '@fc/content';
+import { canLay, dateOf, elfHere, gateOpen, homeFurn, homeKey, homeSpots, wakeSpot, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
 import Phaser from 'phaser';
 import { act, isBusy, onEvents } from '../state/act';
 import { clock, DAY_END } from '../state/clock';
@@ -92,7 +92,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     this.furnisher = new Furnisher(this);
     // Phaser merkt sich, wo die Spielfläche liegt. Nach dem Laden stimmt das nicht mehr, deshalb vor jedem Klick neu messen.
     const where = () => this.scale.updateBounds(), cv = this.game.canvas; for (const e of ['pointerdown', 'pointerenter']) { cv.addEventListener(e, where, true); this.off.push(() => cv.removeEventListener(e, where, true)); }
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => (this.furnisher.on ? this.furnisher.down(p) : this.click(p))); this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (this.furnisher.on) this.furnisher.move(p); }); for (const e of ['pointerup', 'pointerupoutside']) this.input.on(e, () => { if (this.furnisher.on) this.furnisher.up(); }); this.scale.on('resize', () => this.fit());
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => (this.furnisher.on ? this.furnisher.down(p) : this.press(p))); this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (this.furnisher.on) this.furnisher.move(p); }); for (const e of ['pointerup', 'pointerupoutside']) this.input.on(e, () => { if (this.furnisher.on) this.furnisher.up(); }); this.scale.on('resize', () => this.fit());
     const start = this.s.clock.minute > 0 || this.s.clock.dayIndex > 0 ? roomIdOf(this.s, 'haus') : 'welt'; this.place = placeOf(this.s, start); if (start !== 'welt') this.wake(); else { this.px = 131; this.py = 63; } useUi.setState({ place: this.place.id }); if (this.s.mine.level > 0) void act('mine', { level: 0 });
     this.fit(); this.off.push(onEvents((l) => { for (const e of l) if (e.type === 'dayStarted') void this.newDay(); else if (e.type === 'fainted') void this.go('welt', 104, 19, 'down'); else if (e.type === 'ate') this.meal = e.id; else if (e.type === 'hit' && e.target !== 'du') this.struck(Number(e.target.slice(1)), e.damage, e.dead); }));
     const drop = () => { this.over = true; this.off.forEach((f) => f()); this.off = []; }; this.events.once('shutdown', drop); this.events.once('destroy', drop); this.off.push(useGame.subscribe((a, b) => { if (a.state && a.state.profile.look !== b.state?.profile.look) void this.change(); }));
@@ -182,6 +182,25 @@ export class WorldScene extends Phaser.Scene implements Stage {
   /** Kachel, auf die sich eine Aktion bezieht */
   target(): Cell { const [a, b] = STEP[this.dir]; return [Math.round(this.px) + a, Math.round(this.py) + b]; }
   joystick(v: { x: number; y: number } | null) { this.stick = v; if (v) this.route = []; }
+  touches(x: number, y: number) { return ([[-0.3, -0.18], [0.3, -0.18], [-0.3, 0.34], [0.3, 0.34]] as const).some(([a, b]) => Math.floor(this.px + 0.5 + a) === x && Math.floor(this.py + 0.5 + b) === y); }
+  /** Verlegen durch Ziehen: Mit Weg oder Zaun in der Hand legt jede überstrichene Kachel ein Stück, Axt und Spitzhacke nehmen sie wieder auf. */
+  private stroke: { p: Phaser.Input.Pointer; id: string | null; i: number; last: Cell; todo: Cell[]; moved: boolean } | null = null;
+  private cellOf(p: Phaser.Input.Pointer): Cell { const w = this.cameras.main.getWorldPoint(p.x, p.y); return [Math.floor(w.x / U), Math.floor(w.y / U)]; }
+  private press(p: Phaser.Input.Pointer) {
+    if (this.stroke) return; const { hand, riding } = useUi.getState(), c = this.cellOf(p), i = 'slot' in hand ? hand.slot : -1, id = i >= 0 ? this.s.bag.slots[i]?.id : undefined, there = this.s.farm.things[c.join()]?.k;
+    if (this.paused() || this.busy || this.seat || riding || this.place.kind !== 'welt') { this.click(p); return; }
+    if (id && isLaid(id) && (canLay(this.s, c[0], c[1], id) || there === id)) this.stroke = { p, id, i, last: c, todo: [c], moved: false }; else if ('tool' in hand && (hand.tool === 'axt' || hand.tool === 'spitzhacke') && there && isLaid(there)) this.stroke = { p, id: null, i, last: c, todo: [c], moved: false }; else this.click(p);
+  }
+  /** Läuft jedes Bild: folgt dem Zeiger Kachel für Kachel, ohne Lücken und ohne Schrägen */
+  private brush() {
+    const q = this.stroke; if (!q) return; if (this.paused() || this.place.kind !== 'welt') { this.stroke = null; return; } const [X, Y] = this.cellOf(q.p); let [x, y] = q.last;
+    for (let n = 0; n < 60 && (x !== X || y !== Y); n++) { if (Math.abs(X - x) >= Math.abs(Y - y)) x += Math.sign(X - x); else y += Math.sign(Y - y); q.todo.push([x, y]); q.moved = true; } q.last = [x, y];
+    if (q.moved && q.todo.length && !isBusy()) {
+      const s = this.s, id = q.id, seen = new Set<string>(), list = q.todo.filter(([a, b]) => { const k = `${a},${b}`; if (seen.has(k)) return false; seen.add(k); return id ? canLay(s, a, b, id) && (isPath(id) || !this.touches(a, b)) : isLaid(s.farm.things[k]?.k ?? ''); }).slice(0, 15); q.todo = [];
+      if (list.length) { if (!id) void act('lift', { tiles: list }).then((e) => { if (e) sfx('nehmen'); }); else if (s.bag.slots[q.i]?.id === id) void act('lay', { tiles: list, i: q.i }).then((e) => { if (!e) return; sfx('setzen'); if (!this.s.bag.slots[q.i]) { toast({ text: `${goods(id).name}: Der Stapel ist aufgebraucht.` }); if (this.stroke === q) this.stroke = null; } }); }
+    }
+    if (!q.p.isDown) { if (this.stroke === q) this.stroke = null; if (!q.moved) this.click(q.p); }
+  }
   private click(p: Phaser.Input.Pointer) {
     if (this.paused()) return; const w = this.cameras.main.getWorldPoint(p.x, p.y), x = Math.floor(w.x / U), y = Math.floor(w.y / U), near = Math.max(Math.abs(x - this.px), Math.abs(y - this.py)) < 1.6;
     if (near) { if (this.seat && !this.place.blocked(this.s, x, y) && !this.npcAt(x, y) && y < this.place.h) { this.rise([x, y]); return; } this.face(x, y); void this.act(x, y, true); return; }
@@ -199,6 +218,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     if (!this.ready || !useGame.getState().state) return; dt = Math.min(dt, 50); this.step += dt; newFrame(); const s = this.s, stop = this.paused();
     if (!stop) { clock.tick(dt); if ((this.saved += dt) > 30_000) { this.saved = 0; if (!isBusy()) void act('wait'); } if (clock.minute >= DAY_END && !isBusy() && !this.busy) { this.busy = true; void act('sleep', { collapsed: true }).finally(() => { this.busy = false; }); } if (this.meal && !this.busy && !useUi.getState().riding) void this.dine(this.meal); if (!this.busy) this.walk(dt / 1000); } else this.moving = false; if (this.moving) { this.danceUntil = 0; this.tread(dt); } else this.trod = 200;
     const outside = this.place.kind === 'welt', night = isNight(clock.minute, this.season); if (outside) this.stream(s, night); else this.drawInner(s); this.folk(s); this.brood(s, dt, stop); this.animals(s, dt, stop); if (!stop) this.chatter(s); if (outside) { this.elves.update(s, clock.minute, this.step, this.px, this.py, stop); this.wild.update(stop ? 0 : dt, { season: this.season, weather: s.clock.weather, minute: clock.minute, night, px: this.px, py: this.py, riding: useUi.getState().riding, blocked: (x, y) => this.place.blocked(s, x, y) }); } this.draw(); this.follow(false);
+    this.brush();
     if (this.furnisher.on) { const k = this.keys, v = dt / 90, on = !useUi.getState().panel; if (on) this.furnisher.pan(((k.right.isDown || k.d.isDown ? 1 : 0) - (k.left.isDown || k.a.isDown ? 1 : 0)) * v, ((k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0)) * v); this.furnisher.draw(this.step); }
     const cam = this.cameras.main; this.pin(); this.shine(night);
     const dx = (cam.scrollX - this.lastCam.x), dy = (cam.scrollY - this.lastCam.y); this.lastCam = { x: cam.scrollX, y: cam.scrollY }; this.sky.draw(cam.width / cam.zoom, cam.height / cam.zoom, 2, dt, s.clock.weather, this.season, outside, Math.abs(dx) > 200 ? 0 : dx, Math.abs(dy) > 200 ? 0 : dy);
@@ -247,7 +267,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     this.me.setPosition(Math.round(X) + seat[0], Math.round(Y) - seat[1] - trot).setDepth(Y + seat[2]).setFrame(frameOf(this.dir, name)).setAlpha(this.step < this.hurtUntil && Math.floor(this.step / 90) % 2 ? 0.4 : 1); this.meShade.setPosition(Math.round(X), Math.round(Y) - 2).setVisible(!this.seat);
     // Ein Gegenstand in der Hand wird über dem Kopf getragen
     this.load2.setVisible(!!item); if (item) { const [, b] = this.hands(name); this.load2.setFrame((symbols.ids as Record<string, number>)[item] ?? 0).setPosition(this.me.x, b - 12).setDepth(this.me.depth + 1).setAlpha(this.me.alpha); }
-    this.point(); this.mark.clear(); if (!this.paused() && !this.busy && !this.seat) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); }
+    this.point(); this.mark.clear(); if (!this.paused() && !this.busy && !this.seat) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); const h = useUi.getState().hand, id = 'slot' in h ? this.s.bag.slots[h.slot]?.id : undefined, p = this.input.activePointer; if (id && isLaid(id) && this.place.kind === 'welt' && !p.wasTouch) { const [a, b] = this.cellOf(p); if (canLay(this.s, a, b, id)) this.mark.fillStyle(0xa8f070, 0.28).fillRect(a * U, b * U, U, U).lineStyle(2, 0xd8ffa0, 0.8).strokeRect(a * U + 1, b * U + 1, U - 2, U - 2); } }
   }
 
   /** Hüpfender Pfeil über dem Ziel des nächsten ersten Schritts */

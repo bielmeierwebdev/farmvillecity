@@ -1,4 +1,4 @@
-import { cropById, GATES, HOUSES, PROPS, roomById, TOOL_AREA, workshopById, type Tool } from '@fc/content';
+import { cropById, GATES, HOUSES, isPath, PROPS, roomById, TOOL_AREA, workshopById, type Tool } from '@fc/content';
 import { berriesOn, canMow, canTill, dateOf, DECOR_INFO, decorAt, done, elfFound, forageOf, gateAt, gone, houseStands, isRipe, isWater, key, liorAwake, mineLayout, placeable, seasonOf, thingReady, tileKey, waterKind, type SaveState, type Spot } from '@fc/rules';
 import { act } from '../state/act';
 import { clock } from '../state/clock';
@@ -17,6 +17,7 @@ export interface Stage {
   swing(tool: Tool, x: number, y: number, n?: number): Promise<void>;
   /** Platz nehmen. Sitzt man dort schon, steht man auf. */
   sit(x: number, y: number, look: Dir): void;
+  /** Berührt die Spielfigur diese Kachel? */ touches(x: number, y: number): boolean;
   npcAt(x: number, y: number): string | null; animalAt(x: number, y: number): number | 'pet' | 'horse' | null; foeAt(x: number, y: number): number | null; guestAt(x: number, y: number): Guest | null; kidAt(x: number, y: number): number | null; elfAt(x: number, y: number): number | null; greet(id: number | 'pet' | 'horse'): void;
 }
 const say = (text: string, title?: string) => openPanel({ id: 'text', text, ...(title ? { title } : {}) });
@@ -55,6 +56,7 @@ export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
   if (forageOf(s).some((f) => f.x === x && f.y === y)) { await act('pick', { x, y }); return true; }
   const t = s.farm.tiles[key(x, y)]; if (t && isRipe(t)) { await act('harvest', { x, y, green: false }); return true; }
   const thing = s.farm.things[key(x, y)];
+  if (thing?.k === 'gartentor') { const { hand } = useUi.getState(); if ('tool' in hand && (hand.tool === 'axt' || hand.tool === 'spitzhacke')) return false; if (thing.n && st.touches(x, y)) return false; if (await act('swingGate', { x, y })) sfx('tuer'); return true; }
   if (thing) { if (thing.k === 'truhe') { openPanel({ id: 'truhe', x, y }); return true; } if (workshopById.has(thing.k)) { openPanel({ id: 'werkstatt', x, y }); return true; } if (thingReady(s, key(x, y))) { await act('collect', { x, y }); return true; } }
   const prop = PROPS.find((p) => { const n = p.solid ?? 1, l = p.x - Math.floor(n / 2); return p.use && (!p.after || done(s, p.after)) && !(p.before && done(s, p.before)) && y === p.y && x >= l && x < l + n; });
   if (prop?.use === 'mine') { if (!s.world.flags.includes('felssturz')) { say('Der Eingang ist verschüttet.'); return true; } openPanel({ id: 'aufzug' }); return true; }
@@ -77,7 +79,7 @@ export async function useHand(st: Stage, x: number, y: number): Promise<void> {
     const i = hand.slot, item = s.bag.slots[i]; if (!item) return;
     if (item.id.startsWith('saat-') && field) { if (!cropById.has(item.id.slice(5))) return; if (await act('plant', { tiles: [[x, y]], i, green })) sfx('setzen'); return; }
     if ((item.id === 'duenger' || item.id === 'guter-duenger' || item.id === 'wachstumsduenger') && field) { await act('fertilize', { tiles: [[x, y]], i, green }); return; }
-    if (placeable(item.id) && place.kind === 'welt') { if (await act('place', { x, y, i })) sfx('setzen'); }
+    if (placeable(item.id) && place.kind === 'welt') { if (!isPath(item.id) && st.touches(x, y)) { toast({ text: 'Da stehst du gerade selbst.', kind: 'fehler' }); return; } if (await act('place', { x, y, i })) sfx('setzen'); }
     return;
   }
   const { tool } = hand;

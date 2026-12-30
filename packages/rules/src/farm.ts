@@ -1,4 +1,4 @@
-import { cropById, FARM, findItem, item, TOOL_AREA, treeById, type Crop } from '@fc/content';
+import { cropById, FARM, findItem, item, TOOL_AREA, treeById, isLaid, isPath, type Crop } from '@fc/content';
 import { canSize, count, effort, emit, gainXp, give, isRain, key, lastOfSeason, need, nextSeason, note, power, rollQuality, seasonOf, see, setFlag, skill, slot, take, tire, unkey, useSlot, type Ctx } from './core';
 import { berriesOn, blocked, DECOR_INFO, decorAt, farmable, forageOf, frozen, gateAt, ground, houseAt, inBeds, isWater, landLocked, onFarm } from './land';
 import type { SaveState, Tile } from './save';
@@ -82,10 +82,22 @@ export const placeable = (id: string) => findItem(id)?.cat === 'geraet' || id.st
 export function place(c: Ctx, x: number, y: number, i: number) {
   const st = slot(c, i); need(placeable(st.id), 'Das kann man nicht aufstellen.'); const k = key(x, y), day = c.s.clock.dayIndex;
   if (st.id === 'zapfhahn') { const d = decorAt(c.s, x, y); need(DECOR_INFO[d]?.tree && d !== 'p', 'Der Zapfhahn gehört an einen Laub- oder Nadelbaum.'); need(!c.s.farm.things[k], 'Hier hängt schon einer.'); useSlot(c, i); c.s.farm.things[k] = { k: 'zapfhahn', since: day, tree: d === 'n' ? 'harz' : 'ahornsaft' }; return; }
+  if (isLaid(st.id)) { lay(c, [[x, y]], i); return; }
   need(farmable(c.s, x, y) && !c.s.farm.things[k] && !c.s.farm.tiles[k]?.crop, 'Hier ist kein Platz dafür.');
   if (st.id.startsWith('setzling-')) { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) need(!c.s.farm.things[key(x + a, y + b)] && !blocked(c.s, x + a, y + b), 'Ein Obstbaum braucht ringsum ein Feld Platz.'); useSlot(c, i); delete c.s.farm.tiles[k]; c.s.farm.things[k] = { k: 'baum', tree: st.id.slice(9), since: day, n: 0 }; return; }
   useSlot(c, i); if (st.id !== 'sprenger' && st.id !== 'guter-sprenger' && st.id !== 'mondsprenger') delete c.s.farm.tiles[k]; c.s.farm.things[k] = { k: st.id, since: day, ...(st.id === 'truhe' ? { items: Array(36).fill(null) } : {}) };
 }
+/** Passt ein Stück Weg oder Zaun hierher? Ein Weg darf einen anderen ersetzen. */
+export function canLay(s: SaveState, x: number, y: number, id: string) { const k = key(x, y), t = s.farm.things[k]; return farmable(s, x, y) && !s.farm.tiles[k]?.crop && (!t || (isPath(id) && isPath(t.k) && t.k !== id)); }
+/** Verlegt Wege oder Zäune am Stück, bis der Stapel leer ist. Ersetzte Wegstücke kommen zurück in den Rucksack. */
+export function lay(c: Ctx, tiles: readonly Spot[], i: number) {
+  const { id } = slot(c, i), back: string[] = []; need(isLaid(id), 'Das kann man nicht verlegen.'); let n = 0;
+  for (const [x, y] of tiles) { if (!c.s.bag.slots[i]) break; if (!canLay(c.s, x, y, id)) continue; const k = key(x, y), old = c.s.farm.things[k]; if (old) back.push(old.k); useSlot(c, i); delete c.s.farm.tiles[k]; c.s.farm.things[k] = { k: id, since: c.s.clock.dayIndex }; n++; }
+  need(n, 'Hier ist kein Platz dafür.'); for (const q of back) give(c, q);
+}
+/** Nimmt verlegte Stücke wieder auf */
+export function lift(c: Ctx, tiles: readonly Spot[]) { let n = 0; for (const [x, y] of tiles) { const k = key(x, y), t = c.s.farm.things[k]; if (!t || !isLaid(t.k)) continue; delete c.s.farm.things[k]; give(c, t.k); n++; } need(n, 'Hier liegt nichts Verlegtes.'); }
+export function swingGate(c: Ctx, x: number, y: number) { const t = c.s.farm.things[key(x, y)]; need(t?.k === 'gartentor', 'Hier ist kein Tor.'); if (t.n) delete t.n; else t.n = 1; }
 export function unplace(c: Ctx, x: number, y: number) {
   const k = key(x, y), t = c.s.farm.things[k]; need(t, 'Hier steht nichts.'); need(!t.job, 'Darin wird noch gearbeitet.'); need(!t.items?.some(Boolean), 'Räum die Truhe erst leer.'); need(t.t === undefined, 'Werkstätten kann man nur versetzen.');
   if (t.k === 'baum') { tire(c, 8); give(c, 'holz', 8); } else give(c, t.k); delete c.s.farm.things[k];

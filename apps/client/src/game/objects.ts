@@ -1,4 +1,4 @@
-import { FRUIT_TREES, HOUSES, LOOKS, PROPS, workshopById } from '@fc/content';
+import { FRUIT_TREES, HOUSES, isFence, isLaid, isPath, LOOKS, PROPS, workshopById } from '@fc/content';
 import { berriesOn, blocked, dateOf, decorAt, done, forageOf, gateOpen, hash, houseStands, isRipe, key, liorAwake, stageOf, thingReady, treeStage, workshopReady, type SaveState } from '@fc/rules';
 import { feastSprites, guests } from './feast';
 import { CHUNK, turf } from './ground';
@@ -13,6 +13,14 @@ const SMALL: Record<string, string> = { u: 'busch', s: 'stein', S: 'findling', l
 const FLOWERS = ['margerite', 'butterblume', 'nelke', 'klee', 'loewenzahn', 'margerite'], WEEDS = ['kraut', 'loewenzahn', 'brennnessel'], GRASSES = ['hochgras', 'hochgras2', 'hochgras3'];
 const at = (frame: string, x: number, y: number, o: Partial<Sprite> = {}): Sprite => ({ sheet: 'dinge', frame, x: x * 16 + 8, y: y * 16 + 13, shadow: true, ...o });
 
+/** Wege liegen über dem Acker und unter den Schatten */
+const PAVED = -4.2e5;
+/** Weg oder Zaun in der Form, die zu den Nachbarn passt. Wege schließen nur an die eigene Art an, Zäune und Tore an alle Zäune. */
+export function laid(s: SaveState, x: number, y: number, t: { k: string; n?: number | undefined }): Sprite {
+  const near = (a: number, b: number) => { const q = s.farm.things[key(x + a, y + b)]?.k; return !!q && (isPath(t.k) ? q === t.k : isFence(q)); }, m = (near(0, -1) ? 1 : 0) | (near(1, 0) ? 2 : 0) | (near(0, 1) ? 4 : 0) | (near(-1, 0) ? 8 : 0);
+  if (isPath(t.k)) { const e = ((m & 3) === 3 && near(1, -1) ? 16 : 0) | ((m & 6) === 6 && near(1, 1) ? 32 : 0) | ((m & 12) === 12 && near(-1, 1) ? 64 : 0) | ((m & 9) === 9 && near(-1, -1) ? 128 : 0); return at(`${t.k}-${m | e}`, x, y, { shadow: false, z: PAVED }); }
+  return at(t.k === 'gartentor' ? `gartentor-${m & 10 || !m ? 'q' : 'l'}-${t.n ? 1 : 0}` : t.k === 'holzzaun' ? `holzzaun-${m}-${Math.floor(hash(x, y, 17) * 4)}` : `${t.k}-${m}`, x, y, { shadow: false });
+}
 /** In den Häusern gehen die Lichter zwischen 23 und 1 Uhr nacheinander aus. Auf dem eigenen Hof bleibt Licht an. */
 const awake = (id: string) => id === 'haus' || id === 'leuchtturm' || clock.minute < 1020 + (([...id].reduce((n, c) => n * 7 + c.charCodeAt(0), 0) % 12) * 10);
 /** Alles, was im Kartenstück (cx, cy) steht, in Zeichenreihenfolge egal: Die Tiefe entscheidet. */
@@ -38,7 +46,8 @@ export function spritesIn(s: SaveState, cx: number, cy: number, night: boolean):
     if (t.k === 'baum') { const st = treeStage(s, t.since ?? 0), nr = FRUIT_TREES.findIndex((f) => f.id === t.tree); out.push(st < 1 ? at('setzling', x, y) : st < 3 ? at(`jung-${st === 1 ? 0 : 2}`, x, y) : at(`obst-${nr * 2 + ((t.n ?? 0) > 0 ? 1 : 0)}`, x, y, { tall: true })); continue; }
     const on = !!t.job || (t.k === 'zapfhahn' && !!thingReady(s, k)) || ((t.k === 'laterne') && night), ready = workshopReady(s, t) ? workshopById.get(t.k)?.recipes.find((r) => r.id === t.job!.r)?.out : thingReady(s, k) ?? undefined;
     if (t.k === 'zapfhahn') { out.push({ ...at('zapfhahn', x, y), y: y * 16 + 14, bubble: ready, shadow: false }); continue; }
-    out.push(at(on ? `${t.k}-an` : t.k, x, y, { bubble: ready, shadow: t.k !== 'weg', ...(t.k === 'weg' ? { z: -1e6 } : {}), ...(t.k === 'laterne' && night ? { light: 70 } : {}) }));
+    if (isLaid(t.k) && t.k !== 'weg') { out.push(laid(s, x, y, t)); continue; }
+    out.push(at(on ? `${t.k}-an` : t.k, x, y, { bubble: ready, shadow: t.k !== 'weg', ...(t.k === 'weg' ? { z: PAVED } : {}), ...(t.k === 'laterne' && night ? { light: 70 } : {}) }));
   }
   for (const [k, t] of Object.entries(s.farm.tiles)) { if (!t.crop || k.startsWith('g:')) continue; const [x, y] = k.split(',').map(Number) as [number, number]; if (inside(x, y)) out.push({ sheet: 'fest', frame: `p-${t.crop.id}-${stageOf(t)}`, x: x * 16 + 8, y: y * 16 + 14}); }
   for (const p of feastSprites(s, night)) if (inside(Math.floor(p.x / 16), Math.floor(p.y / 16))) out.push(p);

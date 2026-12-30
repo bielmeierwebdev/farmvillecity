@@ -1,4 +1,4 @@
-import { CRAFTS, DISHES, item, SKILL_NAMES, WORKSHOP_TIERS, workshopById, WORKSHOPS } from '@fc/content';
+import { CRAFTS, DISHES, isLaid, item, SKILL_NAMES, WORKSHOP_TIERS, workshopById, WORKSHOPS } from '@fc/content';
 import { absMinute, farmLevel, hasAll, knows, seasonOf, skill, workMinutes, type SaveState } from '@fc/rules';
 import { useState } from 'react';
 import { ahead } from '../../game/stage';
@@ -12,7 +12,7 @@ const time = (m: number) => (m >= 1200 ? `${Math.round(m / 120) / 10} Tage` : m 
 export function Workbook({ s }: { s: SaveState }) {
   const [tab, setTab] = useState<'geraete' | 'werkstaetten'>('geraete'), spot = ahead();
   return <Window title="Werkbuch" wide><Tabs list={[['geraete', 'Geräte'], ['werkstaetten', 'Werkstätten']]} now={tab} onPick={setTab} /><ul className="list">
-    {tab === 'geraete' && CRAFTS.map((c) => { const ok = skill(s, c.skill) >= c.level; return <Row key={c.id} icon={c.out} title={`${item(c.out).name}${c.n > 1 ? ` ×${c.n}` : ''}`} sub={ok ? <><p>{item(c.out).desc}</p><Needs s={s} cost={c.needs} /></> : `Ab ${SKILL_NAMES[c.skill]} Stufe ${c.level}`}><Button disabled={!ok || !hasAll(s, c.needs)} onClick={() => void act('craft', { id: c.id, n: 1 })}>Bauen</Button></Row>; })}
+    {tab === 'geraete' && CRAFTS.map((c) => { const ok = skill(s, c.skill) >= c.level; return <Row key={c.id} icon={c.out} title={`${item(c.out).name}${c.n > 1 ? ` ×${c.n}` : ''}`} sub={ok ? <><p>{item(c.out).desc}</p><Needs s={s} cost={c.needs} /></> : `Ab ${SKILL_NAMES[c.skill]} Stufe ${c.level}`}><Button disabled={!ok || !hasAll(s, c.needs)} onClick={() => void act('craft', { id: c.id, n: 1 })}>Bauen</Button>{isLaid(c.out) && c.n > 1 && <Button kind="quiet" disabled={!ok || !hasAll(s, c.needs, 5)} onClick={() => void act('craft', { id: c.id, n: 5 })}>{c.n * 5} Stück</Button>}</Row>; })}
     {tab === 'werkstaetten' && <><li className="sub">Eine Werkstatt entsteht auf dem Feld vor dir. Stell dich vorher auf deinen Hof an eine freie Stelle.</li>{WORKSHOPS.map((w) => { const ok = farmLevel(s) >= w.level; return <li key={w.id} className="entry"><Thumb id={w.id} s={s} /><div className="what"><b>{w.name}</b><div className="sub">{ok ? <><p>{w.desc}</p><Needs s={s} cost={w.build} coins={w.coins} /></> : `Ab Hofstufe ${w.level}`}</div></div><div className="do"><Button disabled={!ok || !spot || !hasAll(s, w.build) || s.wallet.coins < w.coins} onClick={async () => { if (spot && (await act('buildWorkshop', { id: w.id, x: spot[0], y: spot[1] }))) closePanel(); }}>Aufstellen</Button></div></li>; })}</>}
   </ul></Window>;
 }

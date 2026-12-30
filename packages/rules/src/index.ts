@@ -5,7 +5,7 @@ export * from './save';
 export * from './core';
 export * from './land';
 export { animalHearts, animalPrice, capOf, grown, inHome, troughs } from './animals';
-export { canMow, canTill, inGreen, isRipe, needDays, placeable, stageOf, thingReady, tileKey, treeStage, usable, type Spot } from './farm';
+export { canLay, canMow, canTill, inGreen, isRipe, needDays, placeable, stageOf, thingReady, tileKey, treeStage, usable, type Spot } from './farm';
 export { knows, sellPrice, workshopReady, serving, shopOpen, stock, valueOf, workMinutes } from './work';
 export { around, giftLeft, HEART, hearts, isBirthday, liorAwake, relation, sceneFor, stopsOf, taste, whereIs, type Taste, type Where } from './social';
 export { museumTakes, openProjects, receiveGift, stillNeeded } from './town';

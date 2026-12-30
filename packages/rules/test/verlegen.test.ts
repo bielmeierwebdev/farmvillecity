@@ -1,0 +1,17 @@
+import { CRAFTS, FENCES, isLaid, PATHS } from '@fc/content';
+import { describe, expect, it } from 'vitest';
+import { applyCommand, blocked, canLay, newSave, type Args, type Command, type CommandType, type SaveState } from '../src';
+
+const run = <K extends CommandType>(s: SaveState, type: K, args: Args<K>) => applyCommand(s, { type, at: 10, ...args } as unknown as Command, () => 0.5).state;
+const start = (id: string, n: number): SaveState => { const s = newSave({ playerName: 'Mia', farmName: 'Hof', birthday: { season: 'sommer', day: 3 } }, () => 0.1); s.bag.slots[10] = { id, n, q: 0 }; return s; };
+const count = (s: SaveState, id: string) => s.bag.slots.reduce((a, x) => a + (x?.id === id ? x.n : 0), 0);
+/** Freie, zusammenhängende Kacheln auf dem Hof, auf die alles passt */
+const row = (s: SaveState, n: number): [number, number][] => { for (let y = 0; y < 192; y++) for (let x = 0; x < 256 - n; x++) { const l = Array.from({ length: n }, (_, i): [number, number] => [x + i, y]); if (l.every(([a, b]) => canLay(s, a, b, 'holzzaun') && !blocked(s, a, b))) return l; } throw new Error('kein Platz'); };
+describe('Wege und Zäune', () => {
+  it('legt mehrere Stücke auf einmal und hört auf, wenn der Stapel leer ist', () => { const s = start('pflaster', 3), l = row(s, 5), t = run(s, 'lay', { tiles: l, i: 10 }); expect(l.map(([x, y]) => t.farm.things[`${x},${y}`]?.k)).toEqual(['pflaster', 'pflaster', 'pflaster', undefined, undefined]); expect(count(t, 'pflaster')).toBe(0); expect(blocked(t, ...l[0]!)).toBe(false); });
+  it('tauscht eine Wegart gegen eine andere und gibt die alte zurück', () => { let s = start('kiesweg', 2); const l = row(s, 2); s = run(s, 'lay', { tiles: l, i: 10 }); s.bag.slots[10] = { id: 'ziegelweg', n: 2, q: 0 }; s = run(s, 'lay', { tiles: l, i: 10 }); expect(count(s, 'kiesweg')).toBe(2); expect(count(s, 'ziegelweg')).toBe(0); expect(s.farm.things[l[0]!.join()]!.k).toBe('ziegelweg'); });
+  it('nimmt Verlegtes am Stück wieder auf, aber keine Truhe', () => { let s = start('steinmauer', 4); const l = row(s, 5); s = run(s, 'lay', { tiles: l, i: 10 }); s.farm.things[l[4]!.join()] = { k: 'truhe', items: Array(36).fill(null) }; s = run(s, 'lift', { tiles: l }); expect(count(s, 'steinmauer')).toBe(4); expect(Object.values(s.farm.things).map((t) => t.k)).toContain('truhe'); expect(() => run(s, 'lift', { tiles: l })).toThrow('nichts Verlegtes'); });
+  it('sperrt mit Zäunen und öffnet das Tor', () => { let s = start('gartentor', 1); const [p] = row(s, 1) as [[number, number]]; s = run(s, 'place', { x: p[0], y: p[1], i: 10 }); expect(blocked(s, ...p)).toBe(true); s = run(s, 'swingGate', { x: p[0], y: p[1] }); expect(blocked(s, ...p)).toBe(false); s = run(s, 'swingGate', { x: p[0], y: p[1] }); expect(blocked(s, ...p)).toBe(true); expect(s.farm.things[p.join()]).not.toHaveProperty('n'); });
+  it('verlegt nichts auf Beete, fremdes Land oder anderes als Wege und Zäune', () => { const s = start('holzweg', 9), [p] = row(s, 1) as [[number, number]]; s.farm.tiles[p.join()] = { w: false, crop: { id: 'pastinake', age: 0 } } as never; expect(() => run(s, 'lay', { tiles: [p], i: 10 })).toThrow('kein Platz'); expect(() => run(s, 'lay', { tiles: [[1, 1]], i: 10 })).toThrow('kein Platz'); s.bag.slots[10] = { id: 'truhe', n: 1, q: 0 }; expect(() => run(s, 'lay', { tiles: row(s, 1), i: 10 })).toThrow('nicht verlegen'); });
+  it('hat für jede Art eine Anleitung', () => { for (const id of [...PATHS, ...FENCES]) { expect(CRAFTS.some((c) => c.out === id), id).toBe(true); expect(isLaid(id)).toBe(true); } });
+});

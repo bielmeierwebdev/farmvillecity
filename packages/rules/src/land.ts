@@ -1,4 +1,4 @@
-import { DECOR, FARM, FORAGE, FORAGE_AREAS, GATES, GREENHOUSE, HOUSES, LAND_RECT, PROPS, TERRAIN, WORLD_H, WORLD_W, type House, type Season, type Tool, type Water } from '@fc/content';
+import { DECOR, FARM, FORAGE, FORAGE_AREAS, GATES, GREENHOUSE, HOUSES, LAND_RECT, PROPS, TERRAIN, WORLD_H, WORLD_W, type House, type Season, type Tool, type Water, isPath } from '@fc/content';
 import { done, flag, hash, key, nextSeason, seasonOf } from './core';
 import type { SaveState } from './save';
 
@@ -44,14 +44,15 @@ const propHere = (s: SaveState, x: number, y: number) => PROPS.some((p) => (!p.a
 export function farmable(s: SaveState, x: number, y: number) { return onFarm(x, y) && !landLocked(s, x, y) && !houseAt(x, y) && !propHere(s, x, y) && decorAt(s, x, y) === ' ' && !HOUSES.some((h) => x === h.x + h.door && y === h.y + h.h); }
 export const inBeds = (x: number, y: number) => x >= GREENHOUSE.x && y >= GREENHOUSE.y && x < GREENHOUSE.x + GREENHOUSE.w && y < GREENHOUSE.y + GREENHOUSE.h;
 export const isWater = (x: number, y: number) => '~a'.includes(ground(x, y));
-const FLAT = new Set(['weg']);
+/** Über Wege und durch offene Tore kann man gehen */
+const flat = (t: { k: string; n?: number | undefined }) => isPath(t.k) || (t.k === 'gartentor' && !!t.n);
 /** Kann man hier nicht gehen? */
 export function blocked(s: SaveState, x: number, y: number): boolean {
   const g = ground(x, y); if (g === '#' || g === '^' || g === '~') return true;
   const gate = gateAt(s, x, y), ice = frozen(s); if (g === 'a') return !ice; if (gate && !(gate.id === 'bruecke' && (ice || g !== '='))) return true;
   const h = houseAt(x, y); if (h && houseStands(s, h)) return true; if (propHere(s, x, y)) return true;
   const d = decorAt(s, x, y); if (d !== ' ' && DECOR_INFO[d]?.solid) return true;
-  const t = s.farm.things[key(x, y)]; if (t && !FLAT.has(t.k) && t.k !== 'zapfhahn') return true;
+  const t = s.farm.things[key(x, y)]; if (t && !flat(t) && t.k !== 'zapfhahn') return true;
   const c = s.farm.tiles[key(x, y)]?.crop; return c?.id === 'hopfen' || c?.id === 'traube' || c?.id === 'erbse';
 }
 export function waterKind(x: number, y: number): Water | null {

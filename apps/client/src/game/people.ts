@@ -45,7 +45,7 @@ function steps(s: SaveState, room: Room, a: Cell, b: Cell): Cell[] {
   const k = `${room.id}:${a}>${b}`; let q = paths.get(k); if (!q) { const place = placeOf(s, room.id); q = findPath((x, y) => y > room.h || place.blocked(s, x, y), a, b, 4000) ?? []; paths.set(k, q); } return q;
 }
 export function standOf(s: SaveState, id: string, minute: number): Stand | null {
-  const now = `${s.clock.dayIndex}|${['bruecke', 'hecke', 'moorpfad', 'felssturz'].map((g) => (gateOpen(s, g) ? 1 : 0)).join('')}|${s.world.done.length}|${Object.keys(s.farm.things).length}|${homeKey(s, homeId(s))}`; if (now !== sign) { sign = now; places = new Map(); paths = new Map(); posts = new Map(); shifts = new Map(); }
+  const now = `${s.clock.dayIndex}|${['bruecke', 'hecke', 'moorpfad', 'felssturz'].map((g) => (gateOpen(s, g) ? 1 : 0)).join('')}|${s.world.done.length}|${Object.keys(s.farm.things).length}|${Object.values(s.farm.things).filter((t) => t.k === 'gartentor' && t.n).length}|${homeKey(s, homeId(s))}`; if (now !== sign) { sign = now; places = new Map(); paths = new Map(); posts = new Map(); shifts = new Map(); }
   const w = whereIs(s, id, Math.floor(minute)); if (!w) return null;
   const from = outdoor(s, id, w.from), to = outdoor(s, id, w.spot), inside = w.spot.startsWith('in:');
   // Wer ein Haus verlässt, geht erst vom Platz zur Tür. Der Weg draußen beginnt danach.

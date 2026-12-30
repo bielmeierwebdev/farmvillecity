@@ -83,3 +83,11 @@ Im Wohnhaus (`haus`, `haus2`, `haus3`) sind nur Boden, Wände, Fenster und Fußm
 | `apps/client/src/ui/Furnish.tsx` | Leiste mit Möbellager |
 
 Der Spielstand (Version 5) merkt sich unter `farm.home` nur Räume, in denen etwas verändert wurde. Beim Hausausbau wandern die alten Möbel ins Lager. Drehen lassen sich nur Stühle und seitliche Sessel, weil es von den übrigen Möbeln nur die Vorderansicht gibt. Neue Möbel zu kaufen gibt es noch nicht.
+
+### Wege, Zäune und Tore zum Selbstverlegen
+
+Fünf Wegarten (Trittstein, Kies, Holzdielen, Kopfsteinpflaster, Ziegel) und vier Begrenzungen (Holzzaun, Steinmauer, Eisenzaun, Gartentor). Gezeichnet in `landschaft/wege.mjs` und `landschaft/zaun.mjs`, Liste in `packages/content/src/wege.ts`.
+
+- **Form nach Nachbarn:** Jeder Weg hat 47 Bilder und schließt nur an die eigene Art an. Zäune, Mauern und Tore schließen aneinander an. Die Auswahl trifft `laid` in `apps/client/src/game/objects.ts`.
+- **Verlegen durch Ziehen:** `stroke` in `apps/client/src/game/scene.ts`, Befehle `lay`, `lift` und `swingGate` in `packages/rules/src/farm.ts`. Eine Wegart ersetzt eine andere, das alte Stück kommt zurück in den Rucksack.
+- **Tor:** `n: 1` am Gegenstand heißt offen. Ein geschlossenes Tor sperrt auch für Bewohner und Tiere.

@@ -9,7 +9,7 @@ Namen und Geschichten sind freigegeben (30.12.2026). Alle Figuren sind neu.
 Der Figurenstil orientiert sich an Stardew Valley, die Figuren selbst sind eigene Entwürfe:
 
 - **Porträts** (96 × 96 Pixel): Kopf leicht zur Seite gedreht, Schultern und Kleidung sichtbar, kleinere Augen, eigene Gesichtsform, Frisur und eigener Ausdruck.
-- **Spielfiguren** (40 × 64 Pixel): eine Kachel breit, knapp zwei Kacheln hoch, Kinder kleiner. An Haaren und Kleidung auch von Weitem erkennbar.
+- **Spielfiguren** (24 × 36 Pixel, im Spiel doppelt so groß): eine Kachel breit, gut zwei Kacheln hoch, Kinder kleiner. An Haaren und Kleidung auch von Weitem erkennbar.
 
 ![Figuren im Dorf](bilder/titelbild.png)
 

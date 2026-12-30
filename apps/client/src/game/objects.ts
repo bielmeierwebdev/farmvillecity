@@ -23,7 +23,7 @@ export function spritesIn(s: SaveState, cx: number, cy: number, night: boolean):
   for (const h of HOUSES) { if (!inside(h.x, h.y) || !houseStands(s, h)) continue; const art = h.id === 'huehnerhaus' ? `huehnerhaus-${Math.min(2, (s.farm.buildings.huehnerhaus ?? 1) - 1)}` : h.id === 'leuchtturm' && (done(s, 'leuchtturm') && night) ? 'leuchtturm-an' : h.art; out.push({ sheet: 'dinge', frame: art, x: (h.x + h.w / 2) * 16, y: (h.y + h.h) * 16, shadow: true, tall: true, z: (h.y + h.h) * 16 - 2 }); }
   for (const p of PROPS) {
     if (!inside(p.x, p.y) || (p.after && !done(s, p.after)) || (p.before && done(s, p.before))) continue; const n = p.solid ?? 1, x = (p.x - Math.floor(n / 2) + n / 2) * 16, lit = night && p.art === 'strassenlaterne';
-    out.push({ sheet: 'dinge', frame: lit ? `${p.art}-an` : p.id === 'briefkasten' && s.mail.some((m) => !m.read) ? 'briefkasten-an' : p.art, x, y: p.y * 16 + 13, shadow: true, ...(lit ? { light: 92 } : {}), ...(p.art === 'mine' ? { tall: true } : {}) });
+    out.push({ sheet: 'dinge', frame: lit ? `${p.art}-an` : p.id === 'briefkasten' && s.mail.some((m) => !m.read) ? 'briefkasten-an' : p.id === 'versand' && s.bag.bin.length > 0 ? 'versandkiste-an' : p.art, x, y: p.y * 16 + 13, shadow: true, ...(lit ? { light: 92 } : {}), ...(p.art === 'mine' ? { tall: true } : {}) });
     if (p.id === 'sockel' && !(liorAwake(s, s.clock.minute) && s.world.flags.includes('lior'))) out.push({ sheet: 'fest', frame: 'steinfigur', x, y: p.y * 16 - 4, z: p.y * 16 + 14 });
   }
   for (const [k, t] of Object.entries(s.farm.things)) {

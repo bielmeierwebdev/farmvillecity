@@ -53,6 +53,8 @@ Kachel 32 × 32 Pixel, im Spiel zweifach vergrößert. Blick frontal von schräg
 
 ## Figuren
 
+Stand 30.12.2026: Alle 20 Bewohner und die Spielfigur (6 Frisuren, 3 Kleidungen) sind im groben Raster der Landschaft neu gezeichnet und im Spiel eingebaut. Quellen: `figuren/grob/`. Dazu kommen ein neu gezeichnetes Pferd mit Reitbildern (`landschaft/pferd.mjs`), die Verkaufskiste (`landschaft/kiste.mjs`) und das bewegte Titelbild (`tools/assets/titel.mjs`).
+
 | Asset | Umfang | Stand |
 |---|---|---|
 | Grundfigur mit Animationen | 4 Richtungen, 12 Bewegungen | neu, im Stil des Figurenblatts |

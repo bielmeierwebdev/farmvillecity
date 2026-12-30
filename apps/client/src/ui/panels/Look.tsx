@@ -1,17 +1,17 @@
 import { LOOKS } from '@fc/content';
 import type { Look, SaveState } from '@fc/rules';
 import { useEffect, useRef, useState } from 'react';
-import { recolor, sheetUrl } from '../../game/tint';
+import { FIGURE, recolor, sheetUrl } from '../../game/tint';
 import { act } from '../../state/act';
 import { closePanel } from '../../state/ui';
 import { Button } from '../parts';
 import { Window } from '../Window';
 
 /** Die eigene Figur in echter Pixelgröße, dir = 0 vorn, 1 hinten, 2 links, 3 rechts */
-export function Figure({ look, k = 3, dir = 0 }: { look: Look; k?: number; dir?: number }) {
+export function Figure({ look, k = 6, dir = 0 }: { look: Look; k?: number; dir?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { let on = true; const img = new Image(); img.onload = () => { const g = on ? ref.current?.getContext('2d') : null; if (!g) return; g.clearRect(0, 0, 48, 72); g.drawImage(recolor(img, look), 8 * 48, dir * 72, 48, 72, 0, 0, 48, 72); }; img.src = sheetUrl(look); return () => { on = false; }; }, [look, dir]);
-  return <canvas ref={ref} width={48} height={72} className="figure" style={{ width: 48 * k, height: 72 * k }} aria-hidden="true" />;
+  useEffect(() => { let on = true; const img = new Image(); img.onload = () => { const g = on ? ref.current?.getContext('2d') : null; if (!g) return; const { w, h } = FIGURE; g.clearRect(0, 0, w, h); g.drawImage(recolor(img, look), 4 * w, dir * h, w, h, 0, 0, w, h); }; img.src = sheetUrl(look); return () => { on = false; }; }, [look, dir]);
+  return <canvas ref={ref} width={FIGURE.w} height={FIGURE.h} className="figure" style={{ width: FIGURE.w * k, height: FIGURE.h * k }} aria-hidden="true" />;
 }
 const COLORS = [['skin', 'Haut'], ['hairColor', 'Haarfarbe'], ['top', 'Oberteil'], ['pants', 'Hose']] as const;
 export function LookEditor({ look, onChange }: { look: Look; onChange: (l: Look) => void }) {

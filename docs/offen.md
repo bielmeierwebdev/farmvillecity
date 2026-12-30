@@ -6,7 +6,7 @@ Stand 30.12.2026. Was hier fehlt, hat im Spiel keinen Knopf. Übergabe: [nachtbe
 
 | Thema | Stand |
 |---|---|
-| Bewegungen der eigenen Figur | Sie läuft und blinzelt. Beim Arbeiten schwingt das Werkzeug, der Arm bewegt sich nicht mit. Eigene Bilder für Tragen, Reiten, Essen, Tanzen fehlen |
+| Bewegungen der eigenen Figur | Sie läuft und blinzelt. Beim Arbeiten schwingt das Werkzeug, der Arm bewegt sich nicht mit. Beim Reiten sitzt sie auf dem gesattelten Pferd, hat aber keine eigene Sitzhaltung. Eigene Bilder für Tragen, Essen, Tanzen fehlen |
 | Bewegungen der Festgäste | Bis zu 10 Freunde stehen auf dem Fest. Sie tanzen und essen nicht und bringen nichts mit |
 | Frisuren und Kleidung | 6 und 3, geplant waren rund 20 und 50. Hüte und Zubehör fehlen |
 | Kinder nach der Hochzeit | nicht enthalten |

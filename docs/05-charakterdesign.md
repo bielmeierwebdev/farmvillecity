@@ -26,7 +26,7 @@ Stand 30.12.2026. Ganzkörperfigur, Ansichten und Laufanimationen sind bestätig
 | Augen | natürlich klein, weinrotes Oberlid nur einen Pixel dick, zartes Unterlid, drei Iristöne, kein Glanzpunkt. Form je Person eigen |
 | Schattierung | klar abgegrenzte Farbflächen, keine weichen Verläufe und kein Raster |
 | Persönlichkeit | mindestens zwei Eigenheiten im Gesicht, bei Levke das offene Lachen und die geröteten Wangen mit Sommersprossen |
-| Ganzkörperfigur | 48 × 72 Pixel, Fußpunkt bei (24, 69), damit keine Figur beim Laufen springt |
+| Ganzkörperfigur | im Spiel 24 × 36 Pixel, Fuß in Reihe 34, gezeichnet in `figuren/grob/`. Die frühere feine Fassung (48 × 72) liegt unverändert in `figuren/assets/`, von ihr nutzt das Spiel nur noch Porträts und Ausdrücke |
 | Körperbau | runde Glieder mit Schulter, Ellbogen, Hüfte, Knie und Knöchel. Keine Rechtecke |
 | Ansichten | alle vier entstehen aus derselben Pose, nichts wird gespiegelt. Zopf, Schleife und Lappen bleiben auf ihrer Seite |
 | Vergrößerung | nur ganzzahlig (2-, 3-, 4-fach), sonst werden die Pixel ungleich |

@@ -5,7 +5,8 @@
   font: 400 22px/1.25 'Jersey 15', system-ui, sans-serif; color: var(--ink);
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100dvh; background: #59c93c url(/assets/titelbild.png) center top / 1664px auto fixed; image-rendering: pixelated; }
+body { margin: 0; min-height: 100dvh; background: #59c93c; image-rendering: pixelated; }
+.dorf { position: fixed; left: 50%; top: 0; transform: translateX(-50%); z-index: -1; opacity: 0; transition: opacity .4s; image-rendering: pixelated; } .dorf.da { opacity: 1; }
 h1, h2, p, dl, dd, ul, fieldset { margin: 0; padding: 0; }
 h2 { font-size: 30px; font-weight: 400; line-height: 1.1; }
 button, input { font: inherit; color: inherit; }

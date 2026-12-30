@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { dismissNotice, loadSession, useGame } from '../state/store';
 import { AuthScreen } from './AuthScreen';
 import { CreateFarm } from './CreateFarm';
+import { Dorf } from './Dorf';
 import { Button } from './parts';
 import { RecoveryCode } from './RecoveryCode';
 
@@ -17,7 +18,7 @@ function Screen() {
   return state ? <Suspense fallback={<Wait />}><Game s={state} /></Suspense> : <CreateFarm />;
 }
 export function App() {
-  const notice = useGame((s) => s.notice);
+  const notice = useGame((s) => s.notice), imSpiel = useGame((s) => !!s.account && !!s.state && !s.recoveryCode);
   useEffect(() => { void loadSession(); }, []);
-  return <>{notice && <div className="panel notice" role="status"><p>{notice}</p><Button kind="quiet" onClick={dismissNotice}>Verstanden</Button></div>}<Screen /></>;
+  return <>{!imSpiel && <Dorf />}{notice && <div className="panel notice" role="status"><p>{notice}</p><Button kind="quiet" onClick={dismissNotice}>Verstanden</Button></div>}<Screen /></>;
 }

@@ -36,6 +36,10 @@ Kommt dieselbe Nummer noch einmal, etwa nach einem Verbindungsabbruch, zählt de
 | `actions.ts`, `path.ts` | was beim Benutzen einer Kachel passiert, Wegsuche |
 | `feast.ts`, `weather.ts`, `sound.ts` | Festschmuck und Gäste, Wetter und Licht, Musik und Geräusche |
 
+`tint.ts` färbt die Spielfigur um, die Farbstufen dafür stehen in `farbstufen.json`. Figurenbögen haben 6 Spalten (vier Schritte, Stand, Blinzeln) und 4 Reihen (vorn, hinten, links, rechts).
+
+Hinter der Anmeldung zeichnet `ui/Dorf.tsx` das bewegte Dorf. Wer wohin läuft, steht in `ui/titelweg.ts`, Häuser und Pflanzen in `tools/assets/titel.mjs`. Bei „weniger Bewegung“ im System steht das Bild still.
+
 Das Spiel selbst lädt erst nach der Anmeldung. In Menüs und Gesprächen steht die Uhr.
 
 ## Konten

@@ -12,15 +12,19 @@ import { findPath, type Cell } from './path';
 import { newFrame, standOf, type Dir, type Stand } from './people';
 import { coverOf, inGreenhouse, placeOf, roomIdOf, type Place } from './places';
 import symbols from './symbole.json';
-import { recolor, sheetKey, sheetUrl } from './tint';
+import { FIGURE, recolor, sheetKey, sheetUrl } from './tint';
 import { sfx } from './sound';
 import { guestStands } from './feast';
 import { darkness, isNight, Sky } from './weather';
 
-/** Eine Kachel misst 32 Einheiten. Landschaft hat 16 Pixel je Kachel und wird verdoppelt, Figuren haben 32. */
+/** Eine Kachel misst 32 Einheiten. Landschaft und Figuren haben 16 Pixel je Kachel und werden verdoppelt. */
 export const U = 32;
 const ROW: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 3 }, STEP: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 const WALK = 5.5, FAR = 3e6;
+/** Sitz auf dem Pferd: Versatz zur Seite, Höhe, davor (1) oder dahinter (-1) */
+const SEAT: Record<Dir, readonly [number, number, number]> = { down: [0, 46, -1], up: [0, 40, -1], right: [-4, 32, 1], left: [4, 32, 1] };
+/** Bild im Figurenbogen: 4 Laufbilder, Stand, Blinzeln. `pace` ist die Dauer eines Laufbilds in Millisekunden. */
+const pose = (dir: Dir, step: number, moving: boolean, blink: boolean, pace = 130) => ROW[dir] * FIGURE.cols + (moving ? Math.floor(step / pace) % 4 : blink ? 5 : 4);
 interface Chunk { cx: number; cy: number; ground: Phaser.GameObjects.Image; frames: string[]; field: Phaser.GameObjects.Image | null; fieldSig: string; sig: string; items: Item[]; used: number }
 interface Item { o: Phaser.GameObjects.Image; s: Phaser.GameObjects.Image | null; b: Phaser.GameObjects.Image | null; tall: boolean; light: number; x: number; y: number }
 interface Person { body: Phaser.GameObjects.Sprite; shade: Phaser.GameObjects.Image }
@@ -41,14 +45,14 @@ export class WorldScene extends Phaser.Scene implements Stage {
   // ---- Laden ----
   preload() {
     this.season = dateOf(this.s.clock.dayIndex).season; this.loadSeason(this.season); this.load.atlas('fest', '/assets/welt/fest.png', '/assets/welt/fest.json'); this.load.spritesheet('symbole', '/assets/welt/symbole.png', { frameWidth: 16, frameHeight: 16 });
-    for (const n of NPCS) { this.load.spritesheet(`${n.id}-laufen`, `/assets/bewohner/${n.id}-laufen.png`, { frameWidth: 48, frameHeight: 72 }); this.load.spritesheet(`${n.id}-stehen`, `/assets/bewohner/${n.id}-stehen.png`, { frameWidth: 48, frameHeight: 72 }); }
+    for (const n of NPCS) { this.load.spritesheet(n.id, `/assets/figuren/${n.id}.png`, { frameWidth: FIGURE.w, frameHeight: FIGURE.h }); }
     this.load.image('roh', sheetUrl(this.s.profile.look));
   }
   private loadSeason(q: Season) { if (!this.textures.exists(`dinge-${q}`)) { this.load.atlas(`dinge-${q}`, `/assets/welt/dinge-${q}.png`, `/assets/welt/dinge-${q}.json`); this.load.image(`boden-${q}`, `/assets/welt/boden-${q}.png`); this.load.json(`plan-${q}`, `/assets/welt/dinge-${q}.json`); } }
   create() {
     const kb = this.input.keyboard!, K = Phaser.Input.Keyboard.KeyCodes; this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D }, false) as typeof this.keys;
     this.glow(); this.useSheet(); this.dress('roh');
-    this.meShade = this.shade(); this.me = this.add.sprite(0, 0, this.look, 8).setOrigin(0.5, 69 / 72); this.mark = this.add.graphics().setDepth(-5e5);
+    this.meShade = this.shade(); this.me = this.figure(this.look); this.mark = this.add.graphics().setDepth(-5e5);
     this.dark = this.add.rectangle(0, 0, 10, 10, 0, 0).setOrigin(0).setScrollFactor(0).setDepth(FAR); this.skyG = this.add.graphics().setScrollFactor(0).setDepth(FAR + 2); this.sky = new Sky(this.skyG);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.click(p)); this.scale.on('resize', () => this.fit());
     const start = this.s.clock.minute > 0 || this.s.clock.dayIndex > 0 ? roomIdOf(this.s, 'haus') : 'welt'; this.place = placeOf(this.s, start); if (start !== 'welt') this.wake(); else { this.px = 131; this.py = 63; } if (this.s.mine.level > 0) void act('mine', { level: 0 });
@@ -58,9 +62,11 @@ export class WorldScene extends Phaser.Scene implements Stage {
   }
   private wake() { const r = this.place.room!, b = r.furn.find((f) => f.use === 'bett')!; const c = coverOf(b); this.px = c.x + c.w; this.py = b.y; this.dir = 'down'; if (this.place.blocked(this.s, this.px, this.py)) this.py++; }
   private useSheet() { const plan = this.cache.json.get(`plan-${this.season}`) as { meta: { block: Record<string, number>; wall?: number; wand: number } }; this.sheet = { image: this.textures.get(`boden-${this.season}`).getSourceImage() as HTMLImageElement, block: plan.meta.block, wall: plan.meta.wand }; }
-  private dress(raw: string, look?: Look) { const l = look ?? this.s.profile.look, k = sheetKey(l); if (!this.textures.exists(k)) { const c = recolor(this.textures.get(raw).getSourceImage() as HTMLImageElement, l), t = this.textures.addCanvas(k, c)!; for (let r = 0; r < 4; r++) for (let i = 0; i < 10; i++) t.add(r * 10 + i, 0, i * 48, r * 72, 48, 72); } if (!look) this.look = k; }
+  private dress(raw: string, look?: Look) { const l = look ?? this.s.profile.look, k = sheetKey(l); if (!this.textures.exists(k)) { const c = recolor(this.textures.get(raw).getSourceImage() as HTMLImageElement, l), t = this.textures.addCanvas(k, c)!; for (let r = 0; r < 4; r++) for (let i = 0; i < FIGURE.cols; i++) t.add(r * FIGURE.cols + i, 0, i * FIGURE.w, r * FIGURE.h, FIGURE.w, FIGURE.h); } if (!look) this.look = k; }
+  /** Eine Figur mit dem Fußpunkt auf ihrer Position */
+  private figure(key: string) { return this.add.sprite(0, 0, key, pose('down', 0, false, false)).setOrigin(0.5, FIGURE.foot / FIGURE.h).setScale(2); }
   private load1(run: () => void) { return new Promise<void>((ok) => { run(); if (!this.load.list.size) { ok(); return; } this.load.once('complete', () => ok()); this.load.start(); }); }
-  private async change() { const l = this.s.profile.look, raw = `roh-${l.hair}-${l.cut}`; await this.load1(() => { if (!this.textures.exists(raw)) this.load.image(raw, sheetUrl(l)); }); this.dress(raw); this.me.setTexture(this.look, 8); }
+  private async change() { const l = this.s.profile.look, raw = `roh-${l.hair}-${l.cut}`; await this.load1(() => { if (!this.textures.exists(raw)) this.load.image(raw, sheetUrl(l)); }); this.dress(raw); this.me.setTexture(this.look, pose(this.dir, 0, false, false)); }
   /** Weiche Lichtscheibe in fünf harten Stufen, damit sie zur Pixelgrafik passt */
   private glow() { if (this.textures.exists('schein')) return; const c = this.textures.createCanvas('schein', 64, 64)!, g = c.context; for (let i = 9; i > 0; i--) { g.fillStyle = `rgba(255,${206 - i * 3},${120 - i * 4},0.05)`; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (Math.hypot(x - 31.5, y - 31.5) + ((x + y) % 2 ? 0.9 : -0.9) < i * 3.5) g.fillRect(x, y, 1, 1); } c.refresh(); const s = this.textures.createCanvas('fleck', 28, 10)!; s.context.fillStyle = 'rgba(28,16,48,0.34)'; for (let y = 0; y < 10; y++) for (let x = 0; x < 28; x++) if (((x - 13.5) / 14) ** 2 + ((y - 4.5) / 5) ** 2 < 1) s.context.fillRect(x, y, 1, 1); s.refresh(); }
   private shade() { return this.add.image(0, 0, 'fleck').setDepth(-9e5 + 2); }
@@ -138,7 +144,10 @@ export class WorldScene extends Phaser.Scene implements Stage {
     const m = c.midPoint, k = hard ? 1 : 0.16, x = c.scrollX + c.width / 2, y = c.scrollY + c.height / 2; void m; const nx = Math.abs(fx - x) < 0.6 ? fx : x + (fx - x) * k, ny = Math.abs(fy - y) < 0.6 ? fy : y + (fy - y) * k; c.centerOn(nx, ny);
   }
   private draw() {
-    const X = (this.px + 0.5) * U, Y = (this.py + 0.5) * U + 10, row = ROW[this.dir], blink = this.step % 3600 < 130, ride = useUi.getState().riding; this.me.setPosition(Math.round(X), Math.round(Y) - (ride ? 26 : 0)).setDepth(Y + (ride ? 1 : 0)).setFrame(row * 10 + (this.moving && !ride ? Math.floor(this.step / 90) % 8 : blink ? 9 : 8)).setAlpha(this.step < this.hurtUntil && Math.floor(this.step / 90) % 2 ? 0.4 : 1); this.meShade.setPosition(Math.round(X), Math.round(Y) - 2);
+    const X = (this.px + 0.5) * U, Y = (this.py + 0.5) * U + 10, blink = this.step % 3600 < 130, ride = useUi.getState().riding;
+    // Im Sattel: von vorn und hinten sitzt die Figur hinter Pferdekopf und Kruppe, von der Seite davor. Beim Traben hebt sie sich mit dem Pferd.
+    const seat = ride ? SEAT[this.dir] : [0, 0, 0] as const, trot = ride && this.moving && Math.floor(this.step / 150) % 2 ? 2 : 0;
+    this.me.setPosition(Math.round(X) + seat[0], Math.round(Y) - seat[1] - trot).setDepth(Y + seat[2]).setFrame(pose(this.dir, this.step, this.moving && !ride, blink)).setAlpha(this.step < this.hurtUntil && Math.floor(this.step / 90) % 2 ? 0.4 : 1); this.meShade.setPosition(Math.round(X), Math.round(Y) - 2);
     this.mark.clear(); if (!this.paused() && !this.busy) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); }
   }
 
@@ -161,7 +170,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
   private seen = new WeakMap<object, number>(); private nr = 0;
   private ref(o: object) { let n = this.seen.get(o); if (!n) this.seen.set(o, (n = ++this.nr)); return n; }
   private dressChunk(s: SaveState, k: Chunk, night: boolean) {
-    const quick = `${this.ref(s.world)}|${this.ref(s.farm)}|${s.clock.dayIndex}|${night}|${s.mail.filter((m) => !m.read).length > 0}|${Math.floor(clock.minute / 10)}`; if (k.sig === quick) return; k.sig = quick;
+    const quick = `${this.ref(s.world)}|${this.ref(s.farm)}|${s.clock.dayIndex}|${night}|${s.mail.filter((m) => !m.read).length > 0}|${s.bag.bin.length > 0}|${Math.floor(clock.minute / 10)}`; if (k.sig === quick) return; k.sig = quick;
     const X = k.cx * CHUNK, Y = k.cy * CHUNK, field = Object.entries(s.farm.tiles).filter(([q]) => { if (q.startsWith('g:')) return false; const [x, y] = q.split(',').map(Number) as [number, number]; return x >= X - 1 && y >= Y - 1 && x <= X + CHUNK && y <= Y + CHUNK; }), fs = field.map(([q, t]) => `${q}${t.w ? 'w' : ''}${t.f ?? ''}${t.crop?.id ?? ''}${t.crop?.age === 0}`).join(';');
     if (fs !== k.fieldSig) { k.fieldSig = fs; const id = `feld-${k.cx}-${k.cy}`; if (!this.textures.exists(id)) this.textures.createCanvas(id, PX, PX); const t = this.textures.get(id) as Phaser.Textures.CanvasTexture; drawField(t.context, this.sheet, s, X, Y, CHUNK, CHUNK); t.refresh(); k.field ??= this.add.image(X * U, Y * U, id).setOrigin(0).setScale(2).setDepth(-9e5); }
     const list = spritesIn(s, k.cx, k.cy, night), text = JSON.stringify(list), was = (k as Chunk & { text?: string }).text; if (text === was) return; (k as Chunk & { text?: string }).text = text; k.items.forEach((i) => this.dropItem(i)); k.items = list.map((q) => this.item(q));
@@ -198,8 +207,8 @@ export class WorldScene extends Phaser.Scene implements Stage {
     for (const n of NPCS) {
       const w = standOf(s, n.id, clock.minute), show = !!w && w.place === this.place.id; if (show) this.stands.set(n.id, w); let p = this.people.get(n.id); const X = show ? (w.x + 0.5) * U : 0, Y = show ? (w.y + 0.5) * U + 10 : 0;
       if (!show || !v.contains(X, Y) && !(X > v.x - 60 && X < v.right + 60 && Y > v.y - 20 && Y < v.bottom + 90)) { if (p) { p.body.destroy(); p.shade.destroy(); this.people.delete(n.id); } continue; }
-      if (!p) { p = { body: this.add.sprite(0, 0, `${n.id}-stehen`, 0).setOrigin(0.5, 69 / 72), shade: this.shade() }; this.people.set(n.id, p); } const d = Math.hypot(w.x - this.px, w.y - this.py), dx = this.px - w.x, dy = this.py - w.y, dir: Dir = !w.moving && d < 2.4 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : w.dir;
-      p.body.setPosition(Math.round(X), Math.round(Y)).setDepth(Y); p.shade.setPosition(Math.round(X), Math.round(Y) - 2); if (w.moving && !this.paused()) p.body.setTexture(`${n.id}-laufen`, ROW[dir] * 8 + (Math.floor(this.step / 90) % 8)); else p.body.setTexture(`${n.id}-stehen`, ROW[dir] * 2 + ((this.step + X * 37) % 3900 < 140 ? 1 : 0));
+      if (!p) { p = { body: this.figure(n.id), shade: this.shade() }; this.people.set(n.id, p); } const d = Math.hypot(w.x - this.px, w.y - this.py), dx = this.px - w.x, dy = this.py - w.y, dir: Dir = !w.moving && d < 2.4 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : w.dir;
+      p.body.setPosition(Math.round(X), Math.round(Y)).setDepth(Y); p.shade.setPosition(Math.round(X), Math.round(Y) - 2); p.body.setFrame(pose(dir, this.step, w.moving && !this.paused(), (this.step + X * 37) % 3900 < 140, 150));
     }
   }
   private company = new Map<string, Person>(); private asked = new Set<string>();
@@ -207,8 +216,8 @@ export class WorldScene extends Phaser.Scene implements Stage {
     const list = this.place.kind === 'welt' ? guestStands(s) : []; for (const [id, p] of this.company) if (!list.some((g) => g.id === id)) { p.body.destroy(); p.shade.destroy(); this.company.delete(id); }
     for (const g of list) {
       const k = sheetKey(g.look), raw = `roh-${g.look.hair}-${g.look.cut}`; if (!this.textures.exists(k)) { if (this.textures.exists(raw)) this.dress(raw, g.look); else if (!this.asked.has(raw)) { this.asked.add(raw); void this.load1(() => this.load.image(raw, sheetUrl(g.look))); } continue; }
-      const X = (g.x + 0.5) * U, Y = (g.y + 0.5) * U + 10; let p = this.company.get(g.id); if (!p) { p = { body: this.add.sprite(X, Y, k, 8).setOrigin(0.5, 69 / 72).setDepth(Y), shade: this.shade() }; p.shade.setPosition(X, Y - 2); this.company.set(g.id, p); }
-      const dx = this.px - g.x, dy = this.py - g.y, near = Math.hypot(dx, dy) < 2.6, dir: Dir = !near ? 'down' : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; p.body.setTexture(k, ROW[dir] * 10 + ((this.step + X * 31) % 3700 < 140 ? 9 : 8));
+      const X = (g.x + 0.5) * U, Y = (g.y + 0.5) * U + 10; let p = this.company.get(g.id); if (!p) { p = { body: this.figure(k).setPosition(X, Y).setDepth(Y), shade: this.shade() }; p.shade.setPosition(X, Y - 2); this.company.set(g.id, p); }
+      const dx = this.px - g.x, dy = this.py - g.y, near = Math.hypot(dx, dy) < 2.6, dir: Dir = !near ? 'down' : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; p.body.setTexture(k, pose(dir, 0, false, (this.step + X * 31) % 3700 < 140));
     }
   }
   guestAt(x: number, y: number) { return this.place.kind === 'welt' ? guestStands(this.s).find((g) => g.x === x && Math.abs(g.y - y) < 1) ?? null : null; }
@@ -219,7 +228,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     else if (p.id === 'pferdestall') { if (s.animals.horse && !useUi.getState().riding) list.push({ id: 'horse', kind: 'pferd', x: 4, y: 3 }); }
     else if (p.kind === 'welt') { if (fair) s.animals.list.forEach((a, i) => { const st = animalById.get(a.kind)!.home === 'stall'; list.push({ id: a.id, kind: a.kind, x: (st ? 143 : 113) + ((i * 2.3) % 7), y: 65 + ((i * 1.9) % 5) }); }); if (s.animals.pet) list.push({ id: 'pet', kind: s.animals.pet.kind, x: 134, y: 65 }); if (s.animals.horse && useUi.getState().riding) list.push({ id: 'horse', kind: 'pferd', x: this.px, y: this.py }); else if (s.animals.horse && s.farm.buildings.pferdestall) list.push({ id: 'horse', kind: 'pferd', x: 138, y: 73 }); }
     const sig = `${p.id}|${list.map((l) => l.id).join()}|${useUi.getState().riding}`; if (sig !== this.beastSig) { this.beastSig = sig; const old = new Map(this.beasts.map((b) => [b.id, b])); this.beasts = list.map((l) => { const b = old.get(l.id); if (b) { old.delete(l.id); return b; } return { ...l, tx: l.x, ty: l.y, wait: Math.random() * 3000, flip: false, row: 0, push: 0, cool: 0, o: this.add.image(0, 0, 'fest', `t-${l.kind}-0-0`).setScale(2) }; }); for (const b of old.values()) b.o.destroy(); }
-    for (const b of this.beasts) { if (b.id === 'horse' && useUi.getState().riding) { b.x = this.px; b.y = this.py; b.row = this.dir === 'down' ? 0 : this.dir === 'up' ? 1 : 2; b.flip = this.dir === 'left'; this.pose(b, this.moving); continue; } if (stop) { this.pose(b, false); continue; } if (b.foe !== undefined) this.hunt(b, dt); else this.graze(b, dt); }
+    for (const b of this.beasts) { if (b.id === 'horse' && useUi.getState().riding) { b.x = this.px; b.y = this.py; b.row = this.dir === 'down' ? 3 : this.dir === 'up' ? 4 : 5; b.flip = this.dir === 'left'; this.pose(b, this.moving); continue; } if (stop) { this.pose(b, false); continue; } if (b.foe !== undefined) this.hunt(b, dt); else this.graze(b, dt); }
   }
   private pose(b: Beast, go: boolean) { const y = (b.y + 0.5) * U + 10; b.o.setFrame(`t-${b.kind}-${b.row}-${go ? Math.floor(this.step / 150) % 4 : 0}`).setFlipX(b.flip).setPosition(Math.round((b.x + 0.5) * U), Math.round(y)).setDepth(y); }
   private head(b: Beast, dx: number, dy: number) { if (Math.abs(dx) > Math.abs(dy)) { b.row = 2; b.flip = dx < 0; } else b.row = dy > 0 ? 0 : 1; }

@@ -1,4 +1,5 @@
 /** Prüft Kacheln, Zäune, Pflanzen und Gebäude: keine Nähte, freie Ränder, Türen hoch genug, Dateien gleich dem Programm. */
+import { BEWOHNER } from '../figuren/grob/bogen.mjs';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { acker, nass } from './acker.mjs';
@@ -38,8 +39,8 @@ const randfrei = (b) => { for (let x = 0; x < b.w; x++) if (b.voll(x, 0) || b.vo
 for (const [art, q] of Object.entries(BAEUME)) for (const v of [0, 1]) { const g = baum(art, v); ok(randfrei(g.bild) && randfrei(g.schatten), `${art} ${v}: stößt an den Bildrand`); ok(g.bild.voll(q.ox, q.oy - 2), `${art} ${v}: Fußpunkt neben dem Stamm`); }
 for (const art of Object.keys(DINGE)) { const g = ding(art); ok(randfrei(g.bild) && randfrei(g.schatten), `${art}: stößt an den Bildrand`); }
 for (const [n, b] of [['Haus', haus()], ['Hausschatten', hausschatten()], ['Stall', stall()], ['Stallschatten', stallschatten()]]) ok(randfrei(b), `${n} stößt an den Bildrand`); for (const q of [HAUS, STALL]) ok(q.fuss.w % T === 0 && q.fuss.h % T === 0, 'Gebäude nicht auf dem Raster');
-// 7. Alle Bewohner passen durch Haustür und Stalltor (Figuren werden zweifach, Landschaft vierfach vergrößert)
-for (const f of fs.readdirSync(new URL('../figuren/assets/', import.meta.url)).filter((f) => f.endsWith('-stehen.png'))) { const p = lies(`../figuren/assets/${f}`); let oben = 72; for (let y = 0; y < 72; y++) for (let x = 0; x < 48; x++) if (p.data[(y * p.width + x) * 4 + 3]) oben = Math.min(oben, y); const hoch = ((70 - oben) * 2) / LUPE; ok(hoch <= HAUS.tuer.h && hoch <= STALL.tor.h, `${f}: ${hoch} hoch, passt nicht durch die Tür`); }
+// 7. Alle Bewohner passen durch Haustür und Stalltor (gleiche Pixelgröße)
+for (const [n, z] of Object.entries(BEWOHNER)) { const p = z('vorn'); let oben = 36; for (let y = 0; y < 36; y++) for (let x = 0; x < 24; x++) if (p.voll(x, y)) oben = Math.min(oben, y); const hoch = 35 - oben; ok(hoch <= HAUS.tuer.h && hoch <= STALL.tor.h, `${n}: ${hoch} hoch, passt nicht durch die Tür`); }
 // 8. Ausgegebene Dateien
 const D = alle(), da = fs.readdirSync(new URL('assets/', import.meta.url)).filter((f) => f.endsWith('.png')); ok(da.length === Object.keys(D).length, 'Zahl der Dateien stimmt nicht'); for (const [k, b] of Object.entries(D)) ok(da.includes(`${k}.png`) && !Buffer.compare(b.px, lies(`assets/${k}.png`).data), `${k}: Datei veraltet`);
 console.log(`${gut} ok, ${schlecht} Fehler`); process.exitCode = schlecht ? 1 : 0;

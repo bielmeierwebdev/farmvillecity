@@ -42,6 +42,8 @@
 .look .stack { flex: 1 1 340px; min-width: 0; }
 form.line { display: flex; flex-direction: row; justify-content: flex-start; align-items: flex-end; gap: 12px; } form.line > .button { margin-left: 0; }
 .thumb { width: 60px; display: grid; place-items: center; flex: none; }
+.note-card { position: absolute; left: 10px; top: 66px; width: 300px; margin: 0; padding: 6px 12px 10px; line-height: 1.15; pointer-events: auto; background: #fff6d8; } .note-card p { margin: 4px 0 0; font-size: 20px; } .note-card .button { margin-top: 8px; } .fold { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; text-align: left; } .fold b { flex: 1; font-size: 24px; } .fold small { color: var(--ink-soft); }
+.dialog .keys { max-width: 520px; }
 .pad { display: none; }
 @media (pointer: coarse) {
   .pad { display: block; } .stick { position: absolute; left: 18px; bottom: 112px; width: 116px; height: 116px; border-radius: 50%; background: rgb(58 31 51 / .4); border: 4px solid rgb(255 242 204 / .6); pointer-events: auto; touch-action: none; display: grid; place-items: center; } .stick i { width: 48px; height: 48px; border-radius: 50%; background: #fff2cc; border: 4px solid var(--ink); }
@@ -51,6 +53,7 @@ form.line { display: flex; flex-direction: row; justify-content: flex-start; ali
   .clock { min-width: 0; padding: 4px 10px 6px; font-size: 18px; } .clock b { font-size: 24px; } .money { font-size: 21px; } .menu-bar { max-width: calc(100% - 215px); } .menu-bar .slot { width: 40px; height: 40px; } .hud .bars { bottom: auto; top: 118px; } .bar-line > span:last-child { width: 96px; }
   .hotbar { width: 100%; bottom: 6px; } .hotbar > div { max-width: calc(100% - 8px); overflow-x: auto; justify-content: flex-start; } .hotbar .slot { flex: none; width: 42px; height: 42px; } .toasts { bottom: 236px; max-width: 70vw; } .feast-button { top: auto; bottom: 122px; }
   .shade { padding: 6px; } .window { max-height: calc(100dvh - 16px); } .window > .body { padding: 12px; } .entry { flex-wrap: wrap; padding: 8px; gap: 8px 10px; } .entry .do { flex-direction: row; margin-left: auto; } .list.two { grid-template-columns: 1fr; } .skill { grid-template-columns: 130px 30px 1fr; } .search { grid-template-columns: repeat(6, 1fr); } .tug { grid-template-columns: 90px 28px; } .tug p { grid-column: 1 / -1; } .map span { font-size: 14px; }
+  .note-card { top: 196px; left: 6px; width: auto; max-width: calc(100% - 12px); padding: 4px 10px 8px; } .note-card .fold b { font-size: 21px; } .note-card p { font-size: 18px; }
   .dialog { grid-template-columns: 1fr; margin-bottom: 0; } .dialog .face { order: -1; border: 0; padding: 6px; display: flex; align-items: center; gap: 10px; } .dialog .face .portrait { width: 88px; height: 88px; }
 }
 .wear { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 330px; overflow: auto; padding: 4px; } .wear button { overflow-wrap: anywhere; hyphens: auto; min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 4px solid var(--wood-dark); background: var(--paper-dark); font-size: 17px; line-height: 1.05; } .wear button[aria-pressed=true] { background: var(--wood-dark); color: #fff2cc; }

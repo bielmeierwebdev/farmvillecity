@@ -3,7 +3,7 @@ import type { Weather } from '@fc/content';
 /** Bilder mit Windbildern, wie in landschaft/wind.mjs */
 export const WINDY = /^(eiche|birke|fichte|kirsche|palme|apfel|obst|jung|freundschaftsbaum|hochgras\d?)(-\d+)?$/;
 /** Wer Bewegung im System abgeschaltet hat, bekommt ruhige Bäume */
-const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FORCE: Record<Weather, number> = { sonnig: 0, wolkig: 0.12, regen: 0.15, gewitter: 0.75, wind: 0.6, nebel: -0.6, schnee: 0.05 };
 /** Biegung 0 bis 2 an einer Stelle der Karte (in Kacheln). Böen ziehen als breite Streifen von Westen nach Osten. */
 export function bend(x: number, y: number, ms: number, weather: Weather): 0 | 1 | 2 {

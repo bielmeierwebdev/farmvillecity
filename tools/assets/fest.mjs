@@ -15,6 +15,7 @@ import { aufzug, BOEDEN, leiter, schacht, WAENDE } from '../../landschaft/raum.m
 import { symbol, werkzeug, zeichen, ZEICHEN } from '../../landschaft/symbole.mjs';
 import { PFERD, pferdblatt } from '../../landschaft/pferd.mjs';
 import { elfe, tierblatt, TIERE } from '../../landschaft/tiere.mjs';
+import { WILDTIERE } from '../../landschaft/wildtiere.mjs';
 import { CROPS, ITEMS, LOOKS, NPCS, TOOL_COLORS, TOOLS, ZONES, item } from '../../packages/content/src/index.ts';
 import { packen } from './blaetter.mjs';
 const out = process.argv[2], root = process.argv[3], zahl = (n) => [...Array(n).keys()];
@@ -25,6 +26,7 @@ const D = {}, F = {}; const rein = (id, b, ox = b.w >> 1, oy = b.h - 1) => { D[i
 for (const c of CROPS) { if (!SORTEN[c.id]) throw new Error(`Pflanzenbild fehlt: ${c.id}`); for (const s of zahl(6)) rein(`p-${c.id}-${s}`, pflanze(c.id, s), PFLANZE.ox, PFLANZE.oy); }
 for (const k of Object.keys(TIERE)) { const [w, h] = TIERE[k], b = tierblatt(k); for (const r of zahl(3)) for (const f of zahl(4)) rein(`t-${k}-${r}-${f}`, b.teil(f * w, r * h, w, h)); }
 { const [w, h] = PFERD, b = pferdblatt(); for (const r of zahl(6)) for (const f of zahl(4)) rein(`t-pferd-${r}-${f}`, b.teil(f * w, r * h, w, h)); }
+for (const [k, b] of Object.entries(WILDTIERE)) rein(`wild-${k}`, b);
 for (const i of zahl(24)) for (const f of [0, 1]) rein(`elfe-${i}-${f}`, elfe(i, f));
 for (const k of Object.keys(MOEBEL)) rein(`m-${k}`, geraet(k, true, MOEBEL)); for (const [k, f] of Object.entries(BOEDEN)) rein(`b-${k}`, f(), 0, 0); for (const [k, f] of Object.entries(WAENDE)) rein(`w-${k}`, f(), 0, 0);
 for (const z of ZONES) { const st = misch(z.floor, '#c8c0b8', 0.45); for (const o of new Set(['stein', ...z.ores.map((x) => x[0]), ...z.gems])) for (const v of [0, 1]) rein(`e-${z.id}-${o}-${v}`, brocken(st, o === 'stein' ? null : item(o).icon[1], v), 9, 16); } rein('leiter', leiter()); rein('schacht', schacht(), 9, 15); rein('aufzug', aufzug());

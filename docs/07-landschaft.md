@@ -37,7 +37,7 @@ Das Bild ist das Schaubild aus dem Entwurf. Die Karte im Spiel ist größer und 
 | Weitere Böden | Sand, Bergboden, Moor, Zauberhain, Dickicht, Holzstege, Minenboden |
 | Gebäude | Bauernhaus, Ställe, Dorfhäuser, Werkstätten, Stadtprojekte |
 | Pflanzen | 42 Sorten mit Wachstumsstufen, 8 Obstbäume |
-| Übriges | 10 Tierarten, Hund, Katze, Pferd, Elfen, 12 Gegner, Möbel, Symbole, Festschmuck |
+| Übriges | 10 Tierarten samt Jungtieren, 8 Arten Wildtiere, Hund, Katze, Pferd, Elfen, 12 Gegner, Möbel, Symbole, Festschmuck |
 | Jahreszeiten | alle vier, umgefärbt aus denselben Programmen. Welche, sagt die Variable `JAHR` |
 
 ## Technik
@@ -48,7 +48,7 @@ Boden liegt auf den Ecken der Kacheln: 16 Formen reichen für jeden Verlauf, die
 |---|---|
 | `boden.mjs`, `fels.mjs`, `acker.mjs`, `zaun.mjs`, `pflanzen.mjs`, `bauteile.mjs`, `haus.mjs`, `stall.mjs` | zeichnen die Teile |
 | `szene.mjs`, `hof.mjs` | setzen das Schaubild zusammen |
-| `gebaeude.mjs`, `geraete.mjs`, `raum.mjs`, `nutzpflanzen.mjs`, `tiere.mjs`, `symbole.mjs` | zeichnen Dorf, Werkstätten, Innenräume, Pflanzen, Tiere und Symbole |
+| `gebaeude.mjs`, `geraete.mjs`, `raum.mjs`, `nutzpflanzen.mjs`, `tiere.mjs`, `jungtiere.mjs`, `wildtiere.mjs`, `symbole.mjs` | zeichnen Dorf, Werkstätten, Innenräume, Pflanzen, Tiere und Symbole |
 | `ausgeben.mjs` | schreibt Vorschaubilder des Frühlings nach `assets`. Das Spiel baut seine Blätter mit `tools/assets` direkt aus den Programmen |
 | `pruefen.mjs` | prüft Nähte, Farben, Ränder, Türhöhen und ob die Dateien aktuell sind |
 | `alt/` | frühere Fassungen, nur zum Nachschlagen |

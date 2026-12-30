@@ -1,5 +1,5 @@
-import { animalById, ELVES, HOUSES, LOOKS, monsterById, NPCS, zoneOf, type Season, type Tool } from '@fc/content';
-import { dateOf, gateOpen, done, gone, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, type Kid, type Look, type SaveState } from '@fc/rules';
+import { animalById, ELVES, HOUSES, LOOKS, monsterById, NPCS, PROPS, zoneOf, type Season, type Tool } from '@fc/content';
+import { dateOf, gateOpen, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
 import Phaser from 'phaser';
 import { act, isBusy, onEvents } from '../state/act';
 import { clock, DAY_END } from '../state/clock';
@@ -13,9 +13,10 @@ import { newFrame, standOf, type Dir, type Stand } from './people';
 import { coverOf, cribs, furnOf, inGreenhouse, placeOf, roomIdOf, type Place } from './places';
 import symbols from './symbole.json';
 import { COLS, column, FIGURE, handAt, kidLook, kidSheet, sheet, sheetKey, type KidArt } from './tint';
-import { sfx } from './sound';
+import { sfx, stepOn, thunder, type Sound } from './sound';
 import { guests, guestStands } from './feast';
-import { bend, drift, WINDY } from './wind';
+import { bend, drift, still, WINDY } from './wind';
+import { Wildlife } from './wild';
 import { darkness, isNight, Sky } from './weather';
 
 /** Eine Kachel misst 32 Einheiten. Landschaft und Figuren haben 16 Pixel je Kachel und werden verdoppelt. */
@@ -37,12 +38,20 @@ interface Child { body: Phaser.GameObjects.Sprite; shade: Phaser.GameObjects.Ima
 interface Person { body: Phaser.GameObjects.Sprite; shade: Phaser.GameObjects.Image; food?: Phaser.GameObjects.Image }
 interface Beast { id: number | 'pet' | 'horse' | string; kind: string; x: number; y: number; tx: number; ty: number; wait: number; flip: boolean; row: number; o: Phaser.GameObjects.Image; foe?: number; push: number; cool: number; /** Splitterigel: Richtung beim Rollen. Pilzling: wach */ vx?: number; vy?: number; awake?: boolean }
 
+/** Wohin der Zettel mit den ersten Schritten gerade zeigt, in Kacheln */
+function goalOf(s: SaveState, p: Place): [number, number] | null {
+  if (introHidden(s) || unwelcomed(s)) return null; const step = introStep(s), tile = (ok: (t: SaveState['farm']['tiles'][string]) => boolean): [number, number] | null => { const k = Object.entries(s.farm.tiles).find(([q, t]) => !q.startsWith('g:') && ok(t))?.[0]; return k ? (k.split(',').map(Number) as [number, number]) : null; };
+  if (step === 'schlafen' && p.kind === 'raum' && p.id === roomIdOf(s, 'haus')) { const b = p.room!.furn.find((f) => f.use === 'bett')!, c = coverOf(b); return [c.x + (c.w - 1) / 2, b.y - 1]; }
+  if (p.kind !== 'welt') return null; if (step === 'saeen') return tile((t) => !t.crop); if (step === 'giessen') return tile((t) => !!t.crop && !t.w); if (step === 'ernten') return tile(isRipe);
+  if (step === 'schlafen') { const h = HOUSES.find((q) => q.id === 'haus')!; return [h.x + h.door, h.y + h.h - 2]; } if (step === 'verkaufen') { const q = PROPS.find((x) => x.use === 'versand')!; return [q.x - 0.5, q.y - 0.6]; } return null;
+}
+
 export class WorldScene extends Phaser.Scene implements Stage {
   place!: Place; dir: Dir = 'down';
   px = 131; py = 63; moving = false; busy = false;
   private season!: Season; private chunks = new Map<string, Chunk>(); private groundSig = ''; private sheet!: GroundSheet; private tick = 0;
   private me!: Phaser.GameObjects.Sprite; private meShade!: Phaser.GameObjects.Image; private look = ''; private people = new Map<string, Person>(); private stands = new Map<string, Stand>(); private beasts: Beast[] = []; private beastSig = ''; private elves = new Map<number, Phaser.GameObjects.Image>();
-  private inner: Phaser.GameObjects.GameObject[] = []; private innerSig = ''; private dark!: Phaser.GameObjects.Rectangle; private lamps: Phaser.GameObjects.Image[] = []; private sky!: Sky; private skyG!: Phaser.GameObjects.Graphics; private mark!: Phaser.GameObjects.Graphics;
+  private inner: Phaser.GameObjects.GameObject[] = []; private innerSig = ''; private dark!: Phaser.GameObjects.Rectangle; private lamps: Phaser.GameObjects.Image[] = []; private sky!: Sky; private wild!: Wildlife; private arrow!: Phaser.GameObjects.Image; private skyG!: Phaser.GameObjects.Graphics; private mark!: Phaser.GameObjects.Graphics;
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>; private route: Cell[] = []; private aim: { x: number; y: number } | null = null; private stick: { x: number; y: number } | null = null; private lastCam = { x: 0, y: 0 }; private saved = 0; private off: (() => void)[] = []; private ready = false; private hurtUntil = 0; private step = 0;
   /** Haltung während einer Handlung, getragener Gegenstand, geplante Mahlzeit, Ende des Tanzes */
   private doing: string | null = null; private load2!: Phaser.GameObjects.Image; private meal: string | null = null; private danceUntil = 0; private over = false;
@@ -62,7 +71,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     const kb = this.input.keyboard!, K = Phaser.Input.Keyboard.KeyCodes; this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D }, false) as typeof this.keys;
     this.glow(); this.useSheet();
     this.meShade = this.shade(); this.me = this.figure(this.look, true); this.load2 = this.add.image(0, 0, 'symbole', 0).setScale(2).setVisible(false); this.mark = this.add.graphics().setDepth(-5e5);
-    this.dark = this.add.rectangle(0, 0, 10, 10, 0, 0).setOrigin(0).setScrollFactor(0).setDepth(FAR); this.skyG = this.add.graphics().setScrollFactor(0).setDepth(FAR + 2); this.sky = new Sky(this.skyG);
+    this.dark = this.add.rectangle(0, 0, 10, 10, 0, 0).setOrigin(0).setScrollFactor(0).setDepth(FAR); this.skyG = this.add.graphics().setScrollFactor(0).setDepth(FAR + 2); this.sky = new Sky(this.skyG); this.sky.onFlash = () => { if (!this.paused()) thunder(); }; this.wild = new Wildlife(this); this.arrow = this.add.image(0, 0, 'pfeil').setScale(2).setOrigin(0.5, 1).setDepth(FAR + 3).setVisible(false);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.click(p)); this.scale.on('resize', () => this.fit());
     const start = this.s.clock.minute > 0 || this.s.clock.dayIndex > 0 ? roomIdOf(this.s, 'haus') : 'welt'; this.place = placeOf(this.s, start); if (start !== 'welt') this.wake(); else { this.px = 131; this.py = 63; } if (this.s.mine.level > 0) void act('mine', { level: 0 });
     this.fit(); this.off.push(onEvents((l) => { for (const e of l) if (e.type === 'dayStarted') void this.newDay(); else if (e.type === 'fainted') void this.go('welt', 104, 19, 'down'); else if (e.type === 'ate') this.meal = e.id; else if (e.type === 'hit' && e.target !== 'du') this.struck(Number(e.target.slice(1)), e.damage, e.dead); }));
@@ -78,7 +87,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
   private load1(run: () => void) { return new Promise<void>((ok) => { run(); if (!this.load.list.size) { ok(); return; } this.load.once('complete', () => ok()); this.load.start(); }); }
   private async change() { const k = await this.dress(this.s.profile.look); if (!k || k !== sheetKey(this.s.profile.look)) return; this.look = k; this.me.setTexture(k, frameOf(this.dir, 'steht')); }
   /** Weiche Lichtscheibe in fünf harten Stufen, damit sie zur Pixelgrafik passt */
-  private glow() { if (this.textures.exists('schein')) return; const c = this.textures.createCanvas('schein', 64, 64)!, g = c.context; for (let i = 9; i > 0; i--) { g.fillStyle = `rgba(255,${206 - i * 3},${120 - i * 4},0.05)`; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (Math.hypot(x - 31.5, y - 31.5) + ((x + y) % 2 ? 0.9 : -0.9) < i * 3.5) g.fillRect(x, y, 1, 1); } c.refresh(); const s = this.textures.createCanvas('fleck', 28, 10)!; s.context.fillStyle = 'rgba(28,16,48,0.34)'; for (let y = 0; y < 10; y++) for (let x = 0; x < 28; x++) if (((x - 13.5) / 14) ** 2 + ((y - 4.5) / 5) ** 2 < 1) s.context.fillRect(x, y, 1, 1); s.refresh(); }
+  private glow() { if (this.textures.exists('schein')) return; const c = this.textures.createCanvas('schein', 64, 64)!, g = c.context; for (let i = 9; i > 0; i--) { g.fillStyle = `rgba(255,${206 - i * 3},${120 - i * 4},0.05)`; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (Math.hypot(x - 31.5, y - 31.5) + ((x + y) % 2 ? 0.9 : -0.9) < i * 3.5) g.fillRect(x, y, 1, 1); } c.refresh(); const s = this.textures.createCanvas('fleck', 28, 10)!; s.context.fillStyle = 'rgba(28,16,48,0.34)'; for (let y = 0; y < 10; y++) for (let x = 0; x < 28; x++) if (((x - 13.5) / 14) ** 2 + ((y - 4.5) / 5) ** 2 < 1) s.context.fillRect(x, y, 1, 1); s.refresh(); const p = this.textures.createCanvas('pfeil', 13, 13)!; ['...OOOOOOO...', '...OHYYYYO...', '...OHYYYYO...', '...OHYYYYO...', '...OHYYYYO...', 'OOOOHYYYYOOOO', 'OHHYYYYYYYYYO', '.OHYYYYYYYYO.', '..OHYYYYYYO..', '...OHYYYYO...', '....OHYYO....', '.....OYO.....', '......O......'].forEach((r, y) => [...r].forEach((c, x) => { if (c === '.') return; p.context.fillStyle = c === 'O' ? '#3a1f33' : c === 'H' ? '#fff4b0' : '#ffc83c'; p.context.fillRect(x, y, 1, 1); })); p.refresh(); }
   private shade() { return this.add.image(0, 0, 'fleck').setDepth(-9e5 + 2); }
   private fit() { const dpr = window.devicePixelRatio || 1, w = this.scale.width, h = this.scale.height, z = Math.max(1, Math.round((56 * dpr * useUi.getState().zoom) / U)); this.cameras.main.setZoom(z).setRoundPixels(true); this.dark.setScale(1); this.dark.setSize(w, h); this.follow(true); }
   /** Bildschirmfeste Ebenen gleichen den Kamerazoom aus */
@@ -89,7 +98,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     this.busy = true; this.route = []; this.aim = null; sfx('tuer'); useUi.setState({ fade: true, riding: false }); await this.wait(220); this.danceUntil = 0; this.clearPlace(); this.place = placeOf(this.s, id); this.px = x; this.py = y; this.dir = dir; useUi.setState({ place: id }); this.follow(true); this.update(0, 0); await this.wait(60); useUi.setState({ fade: false }); this.busy = false;
   }
   private wait(ms: number) { return new Promise<void>((ok) => setTimeout(ok, ms)); }
-  private clearPlace() { for (const c of this.chunks.values()) this.dropChunk(c); this.chunks.clear(); this.inner.forEach((o) => o.destroy()); this.inner = []; this.innerSig = ''; this.beasts.forEach((b) => b.o.destroy()); this.beasts = []; this.beastSig = ''; for (const p of this.people.values()) { p.body.destroy(); p.shade.destroy(); } this.people.clear(); this.stands.clear(); for (const k of this.kids.values()) { k.body.destroy(); k.shade.destroy(); } this.kids.clear(); for (const e of this.elves.values()) e.destroy(); this.elves.clear(); this.lamps.forEach((l) => l.destroy()); this.lamps = []; }
+  private clearPlace() { this.wild.clear(); for (const c of this.chunks.values()) this.dropChunk(c); this.chunks.clear(); this.inner.forEach((o) => o.destroy()); this.inner = []; this.innerSig = ''; this.beasts.forEach((b) => b.o.destroy()); this.beasts = []; this.beastSig = ''; for (const p of this.people.values()) { p.body.destroy(); p.shade.destroy(); } this.people.clear(); this.stands.clear(); for (const k of this.kids.values()) { k.body.destroy(); k.shade.destroy(); } this.kids.clear(); for (const e of this.elves.values()) e.destroy(); this.elves.clear(); this.lamps.forEach((l) => l.destroy()); this.lamps = []; }
   private async newDay() {
     this.busy = true; useUi.setState({ fade: true, riding: false }); await this.wait(260); const q = dateOf(this.s.clock.dayIndex).season; if (q !== this.season) { await this.load1(() => this.loadSeason(q)); this.season = q; this.useSheet(); this.groundSig = ''; }
     this.clearPlace(); this.place = placeOf(this.s, roomIdOf(this.s, 'haus')); this.wake(); useUi.setState({ place: this.place.id }); this.follow(true); await this.wait(200); useUi.setState({ fade: false }); this.busy = false;
@@ -141,11 +150,20 @@ export class WorldScene extends Phaser.Scene implements Stage {
   // ---- Ablauf ----
   override update(_t: number, dt: number) {
     if (!this.ready || !useGame.getState().state) return; dt = Math.min(dt, 50); this.step += dt; newFrame(); const s = this.s, stop = this.paused();
-    if (!stop) { clock.tick(dt); if ((this.saved += dt) > 30_000) { this.saved = 0; if (!isBusy()) void act('wait'); } if (clock.minute >= DAY_END && !isBusy() && !this.busy) { this.busy = true; void act('sleep', { collapsed: true }).finally(() => { this.busy = false; }); } if (this.meal && !this.busy && !useUi.getState().riding) void this.dine(this.meal); if (!this.busy) this.walk(dt / 1000); } else this.moving = false; if (this.moving) this.danceUntil = 0;
-    const outside = this.place.kind === 'welt', night = isNight(clock.minute, this.season); if (outside) this.stream(s, night); else this.drawInner(s); this.folk(s); this.brood(s, dt, stop); this.animals(s, dt, stop); if (outside) this.showElves(s); this.draw(); this.follow(false); this.shine(night || (this.place.kind === 'mine' && !!zoneOf(this.place.level!).dark));
+    if (!stop) { clock.tick(dt); if ((this.saved += dt) > 30_000) { this.saved = 0; if (!isBusy()) void act('wait'); } if (clock.minute >= DAY_END && !isBusy() && !this.busy) { this.busy = true; void act('sleep', { collapsed: true }).finally(() => { this.busy = false; }); } if (this.meal && !this.busy && !useUi.getState().riding) void this.dine(this.meal); if (!this.busy) this.walk(dt / 1000); } else this.moving = false; if (this.moving) { this.danceUntil = 0; this.tread(dt); } else this.trod = 200;
+    const outside = this.place.kind === 'welt', night = isNight(clock.minute, this.season); if (outside) this.stream(s, night); else this.drawInner(s); this.folk(s); this.brood(s, dt, stop); this.animals(s, dt, stop); if (!stop) this.chatter(s); if (outside) { this.showElves(s); this.wild.update(stop ? 0 : dt, { season: this.season, weather: s.clock.weather, minute: clock.minute, night, px: this.px, py: this.py, riding: useUi.getState().riding, blocked: (x, y) => this.place.blocked(s, x, y) }); } this.draw(); this.follow(false); this.shine(night || (this.place.kind === 'mine' && !!zoneOf(this.place.level!).dark));
     const cam = this.cameras.main, d = this.place.kind === 'mine' ? { color: 0x100c24, alpha: zoneOf(this.place.level!).dark ? 0.62 : 0.24 } : outside ? darkness(clock.minute, this.season, isRain(s.clock.weather)) : { color: 0x141c50, alpha: night ? 0.16 : 0 }; this.dark.setFillStyle(d.color, d.alpha); this.pin();
     const dx = (cam.scrollX - this.lastCam.x), dy = (cam.scrollY - this.lastCam.y); this.lastCam = { x: cam.scrollX, y: cam.scrollY }; this.sky.draw(cam.width / cam.zoom, cam.height / cam.zoom, 2, dt, s.clock.weather, this.season, outside, Math.abs(dx) > 200 ? 0 : dx, Math.abs(dy) > 200 ? 0 : dy);
   }
+  private trod = 0;
+  /** Ein Schrittgeräusch je aufgesetztem Fuß */
+  private tread(dt: number) { const ride = useUi.getState().riding; if ((this.trod += dt) < (ride ? 300 : 260)) return; this.trod = 0; sfx(ride ? 'huf' : stepOn(this.place.id, this.px, this.py + 0.2, this.season === 'winter')); }
+  /** Tiere in der Nähe melden sich ab und zu, leiser je weiter sie weg sind */
+  private talkAt = 4000;
+  private chatter(s: SaveState) { if (this.step < this.talkAt) return; this.talkAt = this.step + 5000 + Math.random() * 9000; const near = this.beasts.filter((b) => b.foe === undefined && (b.id !== 'horse' || !useUi.getState().riding) && Math.hypot(b.x - this.px, b.y - this.py) < 9 && !(isNight(clock.minute, this.season) || isRain(s.clock.weather))), b = near[Math.floor(Math.random() * near.length)]; if (b) this.voice(b, 1.05 - Math.hypot(b.x - this.px, b.y - this.py) / 10); }
+  private voice(b: Beast, vol = 1) { const small = b.kind.startsWith('jung-'); sfx((small ? b.kind.slice(5) : b.kind) as Sound, { vol: vol * (small ? 0.75 : 1), pitch: small ? 1.55 : 1 }); }
+  /** Stimme eines Tiers, das gerade angefasst wird */
+  greet(id: number | 'pet' | 'horse') { const b = this.beasts.find((q) => q.id === id); if (b) this.voice(b); }
   private walk(dt: number) {
     const k = this.keys; let vx = (k.right.isDown || k.d.isDown ? 1 : 0) - (k.left.isDown || k.a.isDown ? 1 : 0), vy = (k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0); if (vx || vy) { this.route = []; this.aim = null; } if (this.stick) { vx = this.stick.x; vy = this.stick.y; }
     if (!vx && !vy && this.route.length) { const [x, y] = this.route[0]!, dx = x - this.px, dy = y - this.py, d = Math.hypot(dx, dy); if (d < 0.09) { this.route.shift(); if (!this.route.length && this.aim) this.arrive(); return; } vx = dx / d; vy = dy / d; if (d < WALK * dt) { this.px = x; this.py = y; return; } } else if (!this.route.length && this.aim) this.arrive();
@@ -177,8 +195,11 @@ export class WorldScene extends Phaser.Scene implements Stage {
     this.me.setPosition(Math.round(X) + seat[0], Math.round(Y) - seat[1] - trot).setDepth(Y + seat[2]).setFrame(frameOf(this.dir, name)).setAlpha(this.step < this.hurtUntil && Math.floor(this.step / 90) % 2 ? 0.4 : 1); this.meShade.setPosition(Math.round(X), Math.round(Y) - 2);
     // Ein Gegenstand in der Hand wird über dem Kopf getragen
     this.load2.setVisible(!!item); if (item) { const [, b] = this.hands(name); this.load2.setFrame((symbols.ids as Record<string, number>)[item] ?? 0).setPosition(this.me.x, b - 12).setDepth(this.me.depth + 1).setAlpha(this.me.alpha); }
-    this.mark.clear(); if (!this.paused() && !this.busy) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); }
+    this.point(); this.mark.clear(); if (!this.paused() && !this.busy) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); }
   }
+
+  /** Hüpfender Pfeil über dem Ziel des nächsten ersten Schritts */
+  private point() { const at = this.paused() ? null : goalOf(this.s, this.place); this.arrow.setVisible(!!at); if (at) this.arrow.setPosition((at[0] + 0.5) * U, at[1] * U - 6 - (still ? 0 : Math.abs(Math.sin(this.step / 260)) * 10)); }
 
   // ---- Außenkarte ----
   private dropChunk(c: Chunk) { c.ground.destroy(); c.field?.destroy(); for (const k of c.frames) this.textures.remove(k); if (this.textures.exists(`feld-${c.cx}-${c.cy}`)) this.textures.remove(`feld-${c.cx}-${c.cy}`); c.items.forEach((i) => this.dropItem(i)); }
@@ -284,12 +305,12 @@ export class WorldScene extends Phaser.Scene implements Stage {
   kidAt(x: number, y: number) { for (const [id, c] of this.kids) if (!c.lies && Math.abs(c.x - x) < 0.8 && Math.abs(c.y - y) < 0.8) return id; return null; }
   guestAt(x: number, y: number) { return this.place.kind === 'welt' ? guestStands(this.s).find((g) => g.x === x && Math.abs(g.y - y) < 1) ?? null : null; }
   private animals(s: SaveState, dt: number, stop: boolean) {
-    const p = this.place, fair = !isRain(s.clock.weather) && this.season !== 'winter' && clock.minute > 90 && clock.minute < 720, list: { id: Beast['id']; kind: string; x: number; y: number; foe?: number }[] = [];
+    const p = this.place, fair = !isRain(s.clock.weather) && this.season !== 'winter' && clock.minute > 90 && clock.minute < 720, /** Kleine Tiere haben eigene Bilder */ look = (a: SaveState['animals']['list'][number]) => (grown(a) ? a.kind : `jung-${a.kind}`), list: { id: Beast['id']; kind: string; x: number; y: number; foe?: number }[] = [];
     if (p.kind === 'mine') mineLayout(p.seed!, p.level!).foes.forEach((f) => { if (!gone(s, `m${f.i}`, p.level)) list.push({ id: `m${f.i}`, kind: f.id, x: f.x, y: f.y, foe: f.i }); });
-    else if (p.id === 'stall' || p.id === 'huehnerhaus') { if (!fair) inHome(s, p.id).forEach((a, i) => list.push({ id: a.id, kind: a.kind, x: 1.5 + ((i * 2.3) % (p.w - 3)), y: 2.5 + ((i * 1.7) % (p.h - 4)) })); }
+    else if (p.id === 'stall' || p.id === 'huehnerhaus') { if (!fair) inHome(s, p.id).forEach((a, i) => list.push({ id: a.id, kind: look(a), x: 1.5 + ((i * 2.3) % (p.w - 3)), y: 2.5 + ((i * 1.7) % (p.h - 4)) })); }
     else if (p.id === 'pferdestall') { if (s.animals.horse && !useUi.getState().riding) list.push({ id: 'horse', kind: 'pferd', x: 4, y: 3 }); }
-    else if (p.kind === 'welt') { if (fair) s.animals.list.forEach((a, i) => { const st = animalById.get(a.kind)!.home === 'stall'; list.push({ id: a.id, kind: a.kind, x: (st ? 143 : 113) + ((i * 2.3) % 7), y: 65 + ((i * 1.9) % 5) }); }); if (s.animals.pet) list.push({ id: 'pet', kind: s.animals.pet.kind, x: 134, y: 65 }); if (s.animals.horse && useUi.getState().riding) list.push({ id: 'horse', kind: 'pferd', x: this.px, y: this.py }); else if (s.animals.horse && s.farm.buildings.pferdestall) list.push({ id: 'horse', kind: 'pferd', x: 138, y: 73 }); }
-    const sig = `${p.id}|${list.map((l) => l.id).join()}|${useUi.getState().riding}`; if (sig !== this.beastSig) { this.beastSig = sig; const old = new Map(this.beasts.map((b) => [b.id, b])); this.beasts = list.map((l) => { const b = old.get(l.id); if (b) { old.delete(l.id); return b; } return { ...l, tx: l.x, ty: l.y, wait: Math.random() * 3000, flip: false, row: 0, push: 0, cool: 0, o: this.add.image(0, 0, 'fest', `t-${l.kind}-0-0`).setScale(2) }; }); for (const b of old.values()) b.o.destroy(); }
+    else if (p.kind === 'welt') { if (fair) s.animals.list.forEach((a, i) => { const st = animalById.get(a.kind)!.home === 'stall'; list.push({ id: a.id, kind: look(a), x: (st ? 143 : 113) + ((i * 2.3) % 7), y: 65 + ((i * 1.9) % 5) }); }); if (s.animals.pet) list.push({ id: 'pet', kind: s.animals.pet.kind, x: 134, y: 65 }); if (s.animals.horse && useUi.getState().riding) list.push({ id: 'horse', kind: 'pferd', x: this.px, y: this.py }); else if (s.animals.horse && s.farm.buildings.pferdestall) list.push({ id: 'horse', kind: 'pferd', x: 138, y: 73 }); }
+    const sig = `${p.id}|${list.map((l) => l.id + l.kind).join()}|${useUi.getState().riding}`; if (sig !== this.beastSig) { this.beastSig = sig; const old = new Map(this.beasts.map((b) => [b.id, b])); this.beasts = list.map((l) => { const b = old.get(l.id); if (b?.kind === l.kind) { old.delete(l.id); return b; } return { ...l, tx: l.x, ty: l.y, wait: Math.random() * 3000, flip: false, row: 0, push: 0, cool: 0, o: this.add.image(0, 0, 'fest', `t-${l.kind}-0-0`).setScale(2) }; }); for (const b of old.values()) b.o.destroy(); }
     for (const b of this.beasts) { if (b.id === 'horse' && useUi.getState().riding) { b.x = this.px; b.y = this.py; b.row = this.dir === 'down' ? 3 : this.dir === 'up' ? 4 : 5; b.flip = this.dir === 'left'; this.pose(b, this.moving); continue; } if (stop) { this.pose(b, false); continue; } if (b.foe !== undefined) this.hunt(b, dt); else this.graze(b, dt); }
   }
   private pose(b: Beast, go: boolean) { const y = (b.y + 0.5) * U + 10; b.o.setFrame(`t-${b.kind}-${b.row}-${go ? Math.floor(this.step / 150) % 4 : 0}`).setFlipX(b.flip).setPosition(Math.round((b.x + 0.5) * U), Math.round(y)).setDepth(y); }

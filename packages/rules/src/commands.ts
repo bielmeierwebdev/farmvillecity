@@ -7,6 +7,7 @@ import { askKid, hugKid, welcomeKid } from './family';
 import { clear, collect, fertilize, harvest, move, openGate, pick, place, plant, refill, till, unplace, untill, water } from './farm';
 import { buyFeast, playFeast } from './feast';
 import { cast, reel } from './fishing';
+import { intro } from './intro';
 import { breakRock, enter, hurt, mineChest, swing } from './mine';
 import { LookSchema, type SaveState } from './save';
 import { gift, scene, talk, wakeLior } from './social';
@@ -27,7 +28,7 @@ export const COMMANDS = {
   buildWorkshop: cmd({ id, x, y: x }, (c, a) => buildWorkshop(c, a.id, a.x, a.y)), workStart: cmd({ x, y: x, recipe: id, n }, (c, a) => workStart(c, a.x, a.y, a.recipe, a.n)), workTake: cmd({ x, y: x }, (c, a) => workTake(c, a.x, a.y)), workUpgrade: cmd({ x, y: x }, (c, a) => workUpgrade(c, a.x, a.y)), craft: cmd({ id, n: z.int().min(1).max(20) }, (c, a) => craft(c, a.id, a.n)), cook: cmd({ id, n: z.int().min(1).max(20) }, (c, a) => cook(c, a.id, a.n)), learn: cmd({ id }, (c, a) => learn(c, a.id)),
   buy: cmd({ shop: id, item: id, n: z.int().min(1).max(99) }, (c, a) => buy(c, a.shop, a.item, a.n)), upgradeTool: cmd({ tool: z.enum(TOOLS) }, (c, a) => upgradeTool(c, a.tool)), buySword: cmd({}, buySword), buyBackpack: cmd({}, buyBackpack), build: cmd({ id }, (c, a) => build(c, a.id)), buyLand: cmd({ id }, (c, a) => buyLand(c, a.id)),
   talk: cmd({ npc: id }, (c, a) => talk(c, a.npc)), gift: cmd({ npc: id, i }, (c, a) => { gift(c, a.npc, a.i); }), scene: cmd({ npc: id, choice: i }, (c, a) => scene(c, a.npc, a.choice)), wakeLior: cmd({}, wakeLior), askKid: cmd({}, askKid), welcomeKid: cmd({ name, hair: z.enum(['kurz', 'zopf', 'locken']) }, (c, a) => welcomeKid(c, a.name, a.hair)), hugKid: cmd({ id: n }, (c, a) => hugKid(c, a.id)),
-  donate: cmd({ id }, (c, a) => donate(c, a.id)), startProject: cmd({ id }, (c, a) => startProject(c, a.id)), exhibit: cmd({ i }, (c, a) => exhibit(c, a.i)), elf: cmd({ id: i }, (c, a) => elf(c, a.id)), read: cmd({ id: z.string().max(80) }, (c, a) => readLetter(c, a.id)), diary: cmd({}, diary),
+  donate: cmd({ id }, (c, a) => donate(c, a.id)), startProject: cmd({ id }, (c, a) => startProject(c, a.id)), exhibit: cmd({ i }, (c, a) => exhibit(c, a.i)), elf: cmd({ id: i }, (c, a) => elf(c, a.id)), read: cmd({ id: z.string().max(80) }, (c, a) => readLetter(c, a.id)), diary: cmd({}, diary), intro: cmd({ on: z.boolean() }, (c, a) => intro(c, a.on)),
   cast: cmd({ water: z.enum(['fluss', 'see', 'strand', 'hafen', 'moor', 'mine', 'insel']) }, (c, a) => cast(c, a.water)), reel: cmd({ won: z.boolean(), perfect: z.boolean() }, (c, a) => reel(c, a.won, a.perfect)),
   mine: cmd({ level: z.int().min(0).max(60) }, (c, a) => enter(c, a.level)), rock: cmd({ i }, (c, a) => breakRock(c, a.i)), swing: cmd({ i }, (c, a) => swing(c, a.i)), hurt: cmd({ i }, (c, a) => hurt(c, a.i)), mineChest: cmd({}, mineChest),
   feast: cmd({ score: z.number().min(0).max(100), i, animal: z.int().min(0) }, (c, a) => playFeast(c, a.score, a.i, a.animal)), buyFeast: cmd({ id }, (c, a) => buyFeast(c, a.id)),

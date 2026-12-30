@@ -34,7 +34,8 @@ Kommt dieselbe Nummer noch einmal, etwa nach einem Verbindungsabbruch, zählt de
 | `scene.ts` | Kamera, Figur, Nachladen der Umgebung, Tiere, Kampf |
 | `places.ts`, `ground.ts`, `objects.ts`, `people.ts` | Orte, Boden, Häuser und Pflanzen, Bewohner |
 | `actions.ts`, `path.ts` | was beim Benutzen einer Kachel passiert, Wegsuche |
-| `feast.ts`, `weather.ts`, `sound.ts` | Festschmuck und Gäste, Wetter und Licht, Musik und Geräusche |
+| `feast.ts`, `weather.ts`, `sound.ts` | Festschmuck und Gäste, Wetter und Licht, Musik, Geräusche, Tierstimmen und Umgebung |
+| `wild.ts` | Wildtiere der Außenkarte, reine Zierde ohne Spielstand |
 
 `tint.ts` färbt die Spielfigur um, die Farbstufen dafür stehen in `farbstufen.json`. Figurenbögen haben 6 Spalten (vier Schritte, Stand, Blinzeln) und 4 Reihen (vorn, hinten, links, rechts).
 

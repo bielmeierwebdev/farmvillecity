@@ -73,11 +73,11 @@ Alle mit vier Richtungen: stehen, laufen, fressen, schlafen, freuen.
 | Asset | Stand |
 |---|---|
 | Kuh, Schaf, Ziege, Huhn, Schwein | umstellen, größer |
-| Jungtiere | neu |
+| Jungtiere | fertig, 10 Arten |
 | Hund, Katze, Pferd | umstellen, dazu je 3 bis 4 Fellfarben neu |
 | Ente, Strauß | neu |
 | Besondere Arten: Alpaka, Seidenraupen, Bienen | Bienenstock umstellen, Rest neu |
-| Wildtiere: Schmetterlinge, Vögel, Eichhörnchen, Frösche | größtenteils neu |
+| Wildtiere: Schmetterlinge, Libelle, Vögel, Eichhörnchen, Frösche, Glühwürmchen | fertig |
 
 ## Mine
 

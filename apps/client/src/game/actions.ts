@@ -15,7 +15,7 @@ export interface Stage {
   go(place: string, x: number, y: number, dir: Dir): Promise<void>;
   /** Werkzeug schwingen, n Schläge */
   swing(tool: Tool, x: number, y: number, n?: number): Promise<void>;
-  npcAt(x: number, y: number): string | null; animalAt(x: number, y: number): number | 'pet' | 'horse' | null; foeAt(x: number, y: number): number | null; guestAt(x: number, y: number): Guest | null; kidAt(x: number, y: number): number | null;
+  npcAt(x: number, y: number): string | null; animalAt(x: number, y: number): number | 'pet' | 'horse' | null; foeAt(x: number, y: number): number | null; guestAt(x: number, y: number): Guest | null; kidAt(x: number, y: number): number | null; greet(id: number | 'pet' | 'horse'): void;
 }
 const say = (text: string, title?: string) => openPanel({ id: 'text', text, ...(title ? { title } : {}) });
 const state = () => useGame.getState().state!;
@@ -34,7 +34,7 @@ export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
   const s = state(), { place } = st, npc = st.npcAt(x, y); if (npc) { openPanel({ id: 'gespraech', npc }); return true; }
   const guest = st.guestAt(x, y); if (guest) { openPanel({ id: 'gast', guest: guest.id }); return true; }
   const kid = st.kidAt(x, y); if (kid !== null) { openPanel({ id: 'kind', kid }); return true; }
-  const a = st.animalAt(x, y); if (a === 'horse') { useUi.setState((u) => ({ riding: !u.riding })); return true; } if (a === 'pet') { await act('petPet'); return true; } if (a !== null) { openPanel({ id: 'tier', animal: a }); return true; }
+  const a = st.animalAt(x, y); if (a !== null) st.greet(a); if (a === 'horse') { useUi.setState((u) => ({ riding: !u.riding })); return true; } if (a === 'pet') { await act('petPet'); return true; } if (a !== null) { openPanel({ id: 'tier', animal: a }); return true; }
   if (place.kind === 'raum') {
     const f = furnAt(s, place.room!, x, y); if (f?.use?.startsWith('kind')) { const k = s.social.kids[Number(f.use.slice(4))]; openPanel(k ? { id: 'kind', kid: k.id } : { id: 'taufe' }); return true; } if (f?.use) { if (f.use === 'laden') openPanel({ id: 'laden', shop: place.room!.shop! }); else if (f.use === 'futter') await act('feed', { home: place.id as 'stall' | 'huehnerhaus' }); else PANELS[f.use]?.(); return true; }
     if (inGreenhouse(place, x, y)) { const t = s.farm.tiles[tileKey(x, y, true)]; if (t && isRipe(t)) { await act('harvest', { x, y, green: true }); return true; } } return false;

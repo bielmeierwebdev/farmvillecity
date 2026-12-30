@@ -9,6 +9,8 @@
 | Welt | eine zusammenhängende Karte mit 256 × 192 Kacheln, vier Jahreszeiten, Tag und Nacht, sieben Wetterlagen, 28 begehbare Innenräume |
 | Farm | 42 Pflanzen, 8 Obstbäume, Dünger, Sprenger, Gewächshaus, zwei Landkäufe |
 | Tiere | 10 Arten, dazu Hund, Katze und Pferd |
+| Jungtiere, Wildtiere | eigene Bilder für alle 10 Jungtiere; Schmetterlinge, Libellen, 4 Vogelarten, Frösche, Eichhörnchen und Glühwürmchen je nach Jahreszeit, Wetter, Uhrzeit und Boden |
+| Einführung | Begrüßung durch Adele, Zettel mit sieben ersten Schritten, Hilfefenster (Taste H) |
 | Herstellen | 12 Werkstätten mit je 3 Stufen und 55 Rezepten, 50 Gerichte, 14 Bauanleitungen |
 | Angeln, Mine | 45 Fische mit Minispiel, 60 Ebenen in 4 Zonen, 12 Gegnerarten |
 | Bewohner | alle 20 mit Tagesablauf, Gesprächen, Geschenken und zusammen 70 Herzszenen, 10 davon heiratbar, dazu 24 Elfen |

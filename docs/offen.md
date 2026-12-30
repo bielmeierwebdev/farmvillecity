@@ -17,6 +17,15 @@ Alle acht Punkte, die hier als fehlend standen, sind umgesetzt.
 | Windbewegung der Bäume | drei Biegungen, Stärke nach Wetter. Aus bei „weniger Bewegung“ im System |
 | Karten im Editor „Tiled“ | [karten/welt.tmj](../karten/LIESMICH.md) ist die Quelle, geprüft bei jedem Bauen. Im Editor selbst noch nicht geöffnet, weil Tiled auf dem Rechner fehlt |
 
+## Beim Abgleich mit dem Plan gefunden (30.12.2026)
+
+Einführung, Geräusche, Jungtiere und Wildtiere sind seit dem 30.12.2026 eingebaut. Offen sind noch:
+
+- **Klang beurteilen:** Lautstärke, Länge und Tonlage aller Geräusche sind gemessen, gehört hat sie noch niemand.
+- **Ausgewachsene Tiere:** Schwein, Schaf und Alpaka wirken von vorn schwächer gezeichnet als ihre Jungtiere, die Kuh von der Seite.
+- **Bewohner untereinander:** sie reden nicht miteinander.
+- **Auswahl:** nur ein Pferd, keine Fellfarben, keine Riesenpflanzen, keine Rätsel in der Mine.
+
 ## Bekannte Grenzen
 
 - **Was der Browser meldet:** Position der Figur, Ergebnis der Minispiele und Treffer durch Gegner kommen vom Browser. Der Server begrenzt sie, kann sie aber nicht nachmessen. Beute, Belohnung, Preise und Spielstand rechnet er selbst.

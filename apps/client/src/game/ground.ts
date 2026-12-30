@@ -7,7 +7,8 @@ import { done, gateOpen, hash, houseAt, houseStands, tileKey, type SaveState } f
  */
 export const T = 16, CHUNK = 16, PX = T * CHUNK;
 export interface GroundSheet { image: CanvasImageSource; block: Record<string, number>; wall: number }
-const at = (x: number, y: number) => TERRAIN[Math.min(WORLD_H - 1, Math.max(0, y))]![Math.min(WORLD_W - 1, Math.max(0, x))]!;
+/** Bodenzeichen an einer Stelle der Karte */
+export const at = (x: number, y: number) => TERRAIN[Math.min(WORLD_H - 1, Math.max(0, y))]![Math.min(WORLD_W - 1, Math.max(0, x))]!;
 const is = (set: string) => { const s = new Set(set); return (x: number, y: number) => s.has(at(x, y)); };
 const river = is('a'), sea = is('~'), water = is('~a='), pier = is('=');
 /** Steht an dieser Stelle Wasser aus dem Meer oder aus dem Fluss? Stege zählen zum Wasser darunter. */

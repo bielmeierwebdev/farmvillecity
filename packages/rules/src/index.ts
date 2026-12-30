@@ -14,4 +14,5 @@ export { gone, M_H, M_W, mineLayout, shaftAt, type Foe, type Layout, type Rock }
 export { feastNow, feastRunning, juryTakes, partnerOf, rivals } from './feast';
 export { kidAge, kidArrived, kidHearts, kidHurdle, kidStage, spouseName, type KidStage } from './family';
 export { feastGood, tasteFeast } from './feast';
+export { introDone, introHidden, introStep, unwelcomed } from './intro';
 export * from './commands';

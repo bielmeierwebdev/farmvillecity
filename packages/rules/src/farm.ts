@@ -24,7 +24,7 @@ export function untill(c: Ctx, x: number, y: number, green: boolean) { const k =
 export function water(c: Ctx, tiles: Spot[], green: boolean) {
   area(c, 'giesskanne', tiles); need(c.s.player.water > 0, 'Die Gießkanne ist leer. Füll sie am Wasser auf.');
   const dry = tiles.map(([x, y]) => c.s.farm.tiles[tileKey(x, y, green)]).filter((t): t is Tile => !!t && !t.w).slice(0, c.s.player.water); need(dry.length, 'Hier gibt es nichts zu gießen.');
-  tire(c, effort(c.s, 'landwirtschaft', 1.6) * (1 + (dry.length - 1) * 0.2)); for (const t of dry) t.w = true; c.s.player.water -= dry.length;
+  tire(c, effort(c.s, 'landwirtschaft', 1.6) * (1 + (dry.length - 1) * 0.2)); for (const t of dry) t.w = true; c.s.player.water -= dry.length; count(c, 'gegossen', dry.length);
 }
 export function refill(c: Ctx) { c.s.player.water = canSize(c.s); }
 export function plant(c: Ctx, tiles: Spot[], i: number, green: boolean) {

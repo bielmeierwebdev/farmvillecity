@@ -11,7 +11,7 @@ import { Sell } from './Trade';
 const full = (id: string) => RESIDENTS.find((r) => r.id === id)?.name ?? '';
 export const Hearts = ({ n, max = 10 }: { n: number; max?: number }) => <span className="hearts" role="img" aria-label={`${n} von ${max} Herzen`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? 'full' : ''} />)}</span>;
 /** Dialogkasten unten im Bild. Antippen, Leertaste oder Eingabe blättert weiter. */
-function Box({ line, name, onNext, children }: { line: Line; name: string; onNext?: (() => void) | undefined; children?: React.ReactNode }) {
+export function Box({ line, name, onNext, children }: { line: Line; name: string; onNext?: (() => void) | undefined; children?: React.ReactNode }) {
   useEffect(() => { if (!onNext) return; const k = (e: KeyboardEvent) => { if (e.repeat || e.target instanceof HTMLButtonElement) return; if (e.code === 'Space' || e.key === 'Enter' || e.code === 'KeyE') { e.preventDefault(); onNext(); } }; const t = setTimeout(() => window.addEventListener('keydown', k), 120); return () => { clearTimeout(t); window.removeEventListener('keydown', k); }; }, [onNext]);
   const you = line.who === 'du', who = you ? null : line.who; return <div className="shade low"><section className={who ? 'panel speech dialog' : 'panel speech dialog plain'} role="dialog" aria-modal="true" onClick={onNext}><div className="words"><p aria-live="polite" className={line.who === null ? 'told' : ''}>{line.text.replaceAll('{name}', name)}</p>{children}{onNext && <span className="next" aria-hidden="true" />}</div>{who && <div className="face"><Portrait id={who} expression={line.mood as Expression} /><span className="nameplate">{full(who)}</span></div>}</section></div>;
 }

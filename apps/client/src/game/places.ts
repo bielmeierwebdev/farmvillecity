@@ -1,4 +1,4 @@
-import { doorOf, floorOf, GREENHOUSE, houseById, roomById, sizeOf, SPOTS, WORLD_H, WORLD_W, type Furn, type Room } from '@fc/content';
+import { doorOf, FAVOURITE, floorOf, GREENHOUSE, houseById, roomById, sizeOf, SPOTS, WORLD_H, WORLD_W, type Furn, type Room, type Seat } from '@fc/content';
 import { feastBlocked } from './feast';
 import { blocked, gone, isRipe, kidStage, mineLayout, shaftAt, type SaveState } from '@fc/rules';
 
@@ -12,6 +12,12 @@ export const cribs = (s: SaveState): Furn[] => [...s.social.kids.map((k) => (kid
 export const furnOf = (s: SaveState, r: Room): Furn[] => (r.id === 'haus3' ? [...r.furn, ...cribs(s)] : r.furn);
 export const furnAt = (s: SaveState, r: Room, x: number, y: number) => furnOf(s, r).find((f) => !f.flat && x >= f.x && x < f.x + f.w && y <= f.y && y > f.y - f.h);
 
+/** Blickrichtung eines Sitzplatzes auf dieser Kachel, sonst null. Stühle und Sessel geben sie vor, Hocker haben keine Lehne: Dort gilt der Sitzplan der Bewohner. */
+export function seatAt(s: SaveState, r: Room, x: number, y: number): Seat[2] | null {
+  const f = furnAt(s, r, x, y), art = f && /^(?:(?:stuhl|sessel)-([vhrl])|hocker)(?:\/|$)/.exec(f.art); if (!art) return null;
+  if (art[1]) return ({ v: 'down', h: 'up', r: 'right', l: 'left' } as const)[art[1] as 'v' | 'h' | 'r' | 'l'];
+  return [...r.seats, ...Object.values(FAVOURITE[houseOfRoom(r.id)] ?? {})].find((q) => q[0] === x && q[1] === y)?.[2] ?? 'down';
+}
 const WORLD: Place = { id: 'welt', kind: 'welt', w: WORLD_W, h: WORLD_H, blocked: (s, x, y) => blocked(s, x, y) || feastBlocked(s, x, y) };
 const cache = new Map<string, Place>();
 export function placeOf(s: SaveState, id: string): Place {

@@ -115,7 +115,7 @@ export const GRUPPE = Object.fromEntries([...FRISUREN.map((f, i) => [f, spieler(
 export const SCHICHTEN = { cut: ['unten', 'arme'], hair: ['kopf', 'davor'], extra: ['kopf', 'davor'], hat: ['davor'] };
 export function teilbogen(art, id) {
   const z = teil(art, id), S = SCHICHTEN[art], b = new Blatt(SPALTEN.length * 24, S.length * 4 * 36), lauf = { steht: [-1], blinzelt: [-1, true] };
-  S.forEach((schicht, s) => ['vorn', 'hinten', 'links', 'rechts'].forEach((a, r) => SPALTEN.forEach((n, i) => { const h = HALTUNG[n], [f, blinzelt] = h ? [-1] : lauf[n] ?? [Number(n.at(-1))]; b.blit(z(a, f, blinzelt, { schicht, haltung: h }), i * 24, (s * 4 + r) * 36); })));
+  S.forEach((schicht, s) => ['vorn', 'hinten', 'links', 'rechts'].forEach((a, r) => SPALTEN.forEach((n, i) => { const h = HALTUNG[n], [f, blinzelt] = h ? [-1, h.zu] : lauf[n] ?? [Number(n.at(-1))]; b.blit(z(a, f, blinzelt, { schicht, haltung: h }), i * 24, (s * 4 + r) * 36); })));
   return b;
 }
 /** Wo die Hände in jeder Haltung sind, in Pixeln des Einzelbilds: { haltung: [vorn, hinten, links, rechts] } */

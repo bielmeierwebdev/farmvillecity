@@ -1,10 +1,10 @@
-import { animalById, ELVES, floorOf, HOUSES, LOOKS, monsterById, NPCS, PROPS, zoneOf, type Furn, type Season, type Tool } from '@fc/content';
+import { animalById, ELVES, floorOf, HOUSES, LOOKS, monsterById, NPCS, PROPS, RESIDENTS, zoneOf, type Furn, type Season, type Tool } from '@fc/content';
 import { dateOf, elfHere, gateOpen, introHidden, introStep, done, gone, grown, houseStands, inHome, isRain, isRipe, kidArrived, kidStage, mineLayout, stageOf, unwelcomed, type Kid, type Look, type SaveState } from '@fc/rules';
 import Phaser from 'phaser';
 import { act, isBusy, onEvents } from '../state/act';
 import { clock, DAY_END } from '../state/clock';
 import { useGame } from '../state/store';
-import { openPanel, useUi } from '../state/ui';
+import { openPanel, toast, useUi } from '../state/ui';
 import { leaveRoom, touch, useHand, enter, type Stage } from './actions';
 import { CHUNK, drawField, drawGround, hasWater, PX, type GroundSheet } from './ground';
 import { spritesIn, type Sprite } from './objects';
@@ -28,6 +28,8 @@ const WALK = 5.5, FAR = 3e6;
 const SEAT: Record<Dir, readonly [number, number, number]> = { down: [0, 35, -1], up: [0, 34, -1], right: [-4, 22, 1], left: [4, 22, 1] };
 /** Bild im Figurenbogen: 4 Laufbilder, Stand, Blinzeln. `pace` ist die Dauer eines Laufbilds in Millisekunden. */
 const pose = (dir: Dir, step: number, moving: boolean, blink: boolean, pace = 130) => ROW[dir] * FIGURE.cols + (moving ? Math.floor(step / pace) % 4 : blink ? 5 : 4);
+/** So viele Bildpunkte höher sitzt eine Figur, als sie steht */
+const SIT = 6;
 /** Bild eines Bewohners, auch im Sitzen */
 const folkPose = (dir: Dir, step: number, moving: boolean, blink: boolean, sits: boolean) => ROW[dir] * PEOPLE_COLS + (moving ? Math.floor(step / 150) % 4 : (sits ? 6 : 4) + (blink ? 1 : 0));
 /** Bild der Spielfigur in einer benannten Haltung */
@@ -61,6 +63,8 @@ export class WorldScene extends Phaser.Scene implements Stage {
   private inner: Phaser.GameObjects.GameObject[] = []; private innerSig = ''; private dark!: Phaser.GameObjects.Rectangle; private lamps: Phaser.GameObjects.Image[] = []; private sky!: Sky; private wild!: Wildlife; private arrow!: Phaser.GameObjects.Image; private skyG!: Phaser.GameObjects.Graphics; private mark!: Phaser.GameObjects.Graphics;
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>; private route: Cell[] = []; private aim: { x: number; y: number } | null = null; private stick: { x: number; y: number } | null = null; private lastCam = { x: 0, y: 0 }; private saved = 0; private off: (() => void)[] = []; private ready = false; private hurtUntil = 0; private step = 0;
   /** Haltung während einer Handlung, getragener Gegenstand, geplante Mahlzeit, Ende des Tanzes */
+  /** Kachel des Möbels, auf dem die Spielfigur sitzt */
+  private seat: Cell | null = null;
   private doing: string | null = null; private load2!: Phaser.GameObjects.Image; private meal: string | null = null; private danceUntil = 0; private over = false;
   /** Meldet der Oberfläche, dass alles geladen ist */
   onReady: () => void = () => {};
@@ -85,7 +89,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
     const drop = () => { this.over = true; this.off.forEach((f) => f()); this.off = []; }; this.events.once('shutdown', drop); this.events.once('destroy', drop); this.off.push(useGame.subscribe((a, b) => { if (a.state && a.state.profile.look !== b.state?.profile.look) void this.change(); }));
     this.off.push(useUi.subscribe((a, b) => { if (a.zoom !== b.zoom) this.fit(); })); this.ready = true; this.follow(true); this.onReady();
   }
-  private wake() { const r = this.place.room!, b = r.furn.find((f) => f.use === 'bett')!; this.px = b.x + b.w; this.py = b.y; this.dir = 'down'; if (this.place.blocked(this.s, this.px, this.py)) this.py++; }
+  private wake() { this.seat = null; const r = this.place.room!, b = r.furn.find((f) => f.use === 'bett')!; this.px = b.x + b.w; this.py = b.y; this.dir = 'down'; if (this.place.blocked(this.s, this.px, this.py)) this.py++; }
   private useSheet() { const plan = this.cache.json.get(`plan-${this.season}`) as { meta: { block: Record<string, number>; wall?: number; wand: number } }; this.sheet = { image: this.textures.get(`boden-${this.season}`).getSourceImage() as HTMLImageElement, block: plan.meta.block, wall: plan.meta.wand }; }
   /** Setzt die Figur aus ihren Schichten zusammen und legt sie als Textur ab */
   private async dress(l: Look): Promise<string | null> { const k = sheetKey(l); for (let n = 0; !this.textures.exists(k); n++) { try { const c = await sheet(l); if (this.over) return null; if (this.textures.exists(k)) break; const t = this.textures.addCanvas(k, c)!; for (let r = 0; r < 4; r++) for (let i = 0; i < COLS; i++) t.add(r * COLS + i, 0, i * FIGURE.w, r * FIGURE.h, FIGURE.w, FIGURE.h); } catch (e) { if (n > 4) throw e; await this.wait(1500); if (this.over) return null; } } return k; }
@@ -102,7 +106,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
 
   // ---- Ortswechsel ----
   async go(id: string, x: number, y: number, dir: Dir) {
-    this.busy = true; this.route = []; this.aim = null; sfx('tuer'); useUi.setState({ fade: true, riding: false }); await this.wait(220); this.danceUntil = 0; this.clearPlace(); this.place = placeOf(this.s, id); this.px = x; this.py = y; this.dir = dir; useUi.setState({ place: id }); this.follow(true); this.update(0, 0); await this.wait(60); useUi.setState({ fade: false }); this.busy = false;
+    this.busy = true; this.route = []; this.aim = null; sfx('tuer'); useUi.setState({ fade: true, riding: false }); await this.wait(220); this.danceUntil = 0; this.seat = null; this.clearPlace(); this.place = placeOf(this.s, id); this.px = x; this.py = y; this.dir = dir; useUi.setState({ place: id }); this.follow(true); this.update(0, 0); await this.wait(60); useUi.setState({ fade: false }); this.busy = false;
   }
   private wait(ms: number) { return new Promise<void>((ok) => setTimeout(ok, ms)); }
   private clearPlace() { this.wild.clear(); for (const c of this.chunks.values()) this.dropChunk(c); this.chunks.clear(); this.inner.forEach((o) => o.destroy()); this.inner = []; this.innerSig = ''; this.beasts.forEach((b) => b.o.destroy()); this.beasts = []; this.beastSig = ''; for (const p of this.people.values()) { p.body.destroy(); p.shade.destroy(); } this.people.clear(); this.stands.clear(); for (const k of this.kids.values()) { k.body.destroy(); k.shade.destroy(); } this.kids.clear(); this.elves.clear(); this.lamps.forEach((l) => l.destroy()); this.lamps = []; }
@@ -130,7 +134,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
   }
   /** Isst sichtbar, sobald kein Fenster mehr offen ist */
   private async dine(id: string) {
-    this.meal = null; this.busy = true; this.dir = 'down'; this.route = []; this.aim = null; const o = this.add.image(0, 0, 'symbole', (symbols.ids as Record<string, number>)[id] ?? 0).setScale(1.5), hold = (name: string) => { this.doing = name; this.draw(); const [a, b] = this.hands(name); o.setPosition(a, b - 2).setDepth(this.me.depth + 1); };
+    this.meal = null; this.busy = true; const sat = !!this.seat; if (!sat) this.dir = 'down'; this.route = []; this.aim = null; const o = this.add.image(0, 0, 'symbole', (symbols.ids as Record<string, number>)[id] ?? 0).setScale(1.5), hold = (what: string) => { const name = sat ? `sitz${what}` : what; this.doing = name; this.draw(); const [a, b] = this.hands(name); o.setPosition(a, b - 2).setDepth(this.me.depth + (this.dir === 'up' ? -1 : 1)); };
     try { for (let i = 0; i < 3; i++) { hold('halt'); await this.wait(230); if (this.over) return; hold('mund'); o.setScale(1.5 - i * 0.4); for (let k = 0; k < 3; k++) { const c = this.add.rectangle(o.x + (k - 1) * 5, o.y, 3, 3, k % 2 ? 0xf0c878 : 0xb87840).setDepth(FAR - 1); this.tweens.add({ targets: c, x: c.x + (k - 1) * 8, y: c.y + 22, alpha: 0, duration: 380, onComplete: () => c.destroy() }); } sfx('nehmen'); await this.wait(190); if (this.over) return; } } finally { this.doing = null; this.busy = false; if (!this.over) o.destroy(); }
   }
   /** Tanzt, bis die Zeit um ist oder man weiterläuft */
@@ -138,20 +142,28 @@ export class WorldScene extends Phaser.Scene implements Stage {
   private spark(x: number, y: number, tool: Tool) { const c = { giesskanne: [0x8cd4f4, 0x4c9ed6], hacke: [0x9c5c34, 0x6c3c24], spitzhacke: [0xc8c4d4, 0x8c8898], axt: [0xd8a05c, 0x9c6434], sense: [0x84d048, 0x44a83c], angel: [0xffffff, 0xa8d8f0], schwert: [0xffffff, 0xf0e8a0] }[tool]; for (let i = 0; i < 6; i++) { const o = this.add.rectangle((x + 0.5) * U, (y + 0.6) * U, 4, 4, c[i % 2]).setDepth(FAR - 1), a = Math.random() * 6.3; this.tweens.add({ targets: o, x: o.x + Math.cos(a) * 22, y: o.y - 8 + Math.sin(a) * 14, alpha: 0, duration: 320, onComplete: () => o.destroy() }); } }
   private struck(i: number, damage: number, dead: boolean) { const b = this.beasts.find((q) => q.foe === i); if (!b) return; const t = this.add.text(b.o.x, b.o.y - 40, String(damage), { fontFamily: "'Jersey 15'", fontSize: '26px', color: '#fff4b0', stroke: '#3a1f33', strokeThickness: 5 }).setOrigin(0.5).setDepth(FAR - 1); this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 700, onComplete: () => t.destroy() }); const a = Math.atan2(b.y - this.py, b.x - this.px); b.push = b.kind === 'moosgolem' ? 40 : 180; b.awake = true; b.tx = Math.cos(a); b.ty = Math.sin(a); b.o.setTintFill(0xffffff); this.time.delayedCall(90, () => b.o.active && b.o.clearTint()); if (dead) { this.beasts = this.beasts.filter((q) => q !== b); this.tweens.add({ targets: b.o, alpha: 0, scaleY: 0.4, duration: 260, onComplete: () => b.o.destroy() }); } }
 
+  // ---- Sitzen ----
+  sit(x: number, y: number, look: Dir) { if (this.seat?.[0] === x && this.seat[1] === y) { this.rise(); return; } this.seat = [x, y]; this.px = x; this.py = y; this.dir = look; this.route = []; this.aim = null; this.moving = false; }
+  /** Aufstehen, möglichst in die gewünschte Richtung. Ohne freie Kachel daneben bleibt man sitzen. */
+  private rise(to?: Cell) {
+    if (!this.seat) return; const [x, y] = this.seat, list: Cell[] = [...(to ? [to] : []), ...([this.dir, 'down', 'left', 'right', 'up'] as const).map((d): Cell => [x + STEP[d][0], y + STEP[d][1]])], c = list.find(([a, b]) => !this.place.blocked(this.s, a, b) && b < this.place.h && !this.npcAt(a, b)) ?? list.find(([a, b]) => !this.place.blocked(this.s, a, b) && b < this.place.h);
+    if (!c) return; this.seat = null; this.dir = c[0] > x ? 'right' : c[0] < x ? 'left' : c[1] < y ? 'up' : 'down'; this.px = c[0]; this.py = c[1];
+  }
+
   // ---- Eingabe ----
-  private face(x: number, y: number) { const dx = x - this.px, dy = y - this.py; if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) return; this.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; }
+  private face(x: number, y: number) { if (this.seat) return; const dx = x - this.px, dy = y - this.py; if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) return; this.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; }
   /** Kachel, auf die sich eine Aktion bezieht */
   target(): Cell { const [a, b] = STEP[this.dir]; return [Math.round(this.px) + a, Math.round(this.py) + b]; }
   joystick(v: { x: number; y: number } | null) { this.stick = v; if (v) this.route = []; }
   private click(p: Phaser.Input.Pointer) {
     if (this.paused()) return; const w = this.cameras.main.getWorldPoint(p.x, p.y), x = Math.floor(w.x / U), y = Math.floor(w.y / U), near = Math.max(Math.abs(x - this.px), Math.abs(y - this.py)) < 1.6;
-    if (near) { this.face(x, y); void this.act(x, y, true); return; }
+    if (near) { if (this.seat && !this.place.blocked(this.s, x, y) && !this.npcAt(x, y) && y < this.place.h) { this.rise([x, y]); return; } this.face(x, y); void this.act(x, y, true); return; }
     const from: Cell = [Math.round(this.px), Math.round(this.py)], solid = this.place.blocked(this.s, x, y) || !!this.npcAt(x, y), path = findPath((a, b) => this.place.blocked(this.s, a, b), from, [x, y], 9000); if (!path) return; if (solid) path.pop(); this.route = path; this.aim = { x, y };
   }
   /** Leertaste oder Tippen: erst anfassen, sonst Werkzeug oder Gegenstand benutzen */
   async act(x?: number, y?: number, tool = true) {
     if (this.busy || this.paused() || isBusy()) return; const [a, b] = x === undefined ? this.target() : [x, y!]; this.busy = true;
-    try { if (await touch(this, a, b)) return; if (x === undefined && (await touch(this, Math.round(this.px), Math.round(this.py)))) return; if (tool) await useHand(this, a, b); } finally { this.busy = false; }
+    try { if (await touch(this, a, b)) return; if (x === undefined && (await touch(this, Math.round(this.px), Math.round(this.py)))) return; if (tool && !(this.seat && 'tool' in useUi.getState().hand)) await useHand(this, a, b); } finally { this.busy = false; }
   }
   paused() { return !!useUi.getState().panel || useUi.getState().fade || document.hidden; }
 
@@ -174,6 +186,7 @@ export class WorldScene extends Phaser.Scene implements Stage {
   greet(id: number | 'pet' | 'horse') { const b = this.beasts.find((q) => q.id === id); if (b) this.voice(b); }
   private walk(dt: number) {
     const k = this.keys; let vx = (k.right.isDown || k.d.isDown ? 1 : 0) - (k.left.isDown || k.a.isDown ? 1 : 0), vy = (k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0); if (vx || vy) { this.route = []; this.aim = null; } if (this.stick) { vx = this.stick.x; vy = this.stick.y; }
+    if (this.seat) { const [x, y] = this.seat, n = this.route[0]; this.moving = false; if (Math.hypot(vx, vy) > 0.3) this.rise(Math.abs(vx) > Math.abs(vy) ? [x + Math.sign(vx), y] : [x, y + Math.sign(vy)]); else if (n) this.rise(n); else if (this.aim) this.arrive(); return; }
     if (!vx && !vy && this.route.length) { const [x, y] = this.route[0]!, dx = x - this.px, dy = y - this.py, d = Math.hypot(dx, dy); if (d < 0.09) { this.route.shift(); if (!this.route.length && this.aim) this.arrive(); return; } vx = dx / d; vy = dy / d; if (d < WALK * dt) { this.px = x; this.py = y; return; } } else if (!this.route.length && this.aim) this.arrive();
     const n = Math.hypot(vx, vy); this.moving = n > 0.15; if (!this.moving) return; const v = (WALK * (useUi.getState().riding ? 1.6 : 1) * dt) / Math.max(1, n); vx *= v; vy *= v;
     if (Math.abs(vx) > Math.abs(vy) * 1.05) this.dir = vx > 0 ? 'right' : 'left'; else if (Math.abs(vy) > Math.abs(vx) * 1.05) this.dir = vy > 0 ? 'down' : 'up';
@@ -200,13 +213,13 @@ export class WorldScene extends Phaser.Scene implements Stage {
   private draw() {
     const X = (this.px + 0.5) * U, Y = (this.py + 0.5) * U + 10, blink = this.step % 3600 < 130, ride = useUi.getState().riding;
     // Im Sattel: von vorn und hinten sitzt die Figur hinter Pferdekopf und Kruppe, von der Seite davor. Beim Traben hebt sie sich mit dem Pferd.
-    const seat = ride ? SEAT[this.dir] : [0, 0, 0] as const, trot = ride && this.moving && Math.floor(this.step / 150) % 2 ? 2 : 0;
-    const { hand } = useUi.getState(), item = 'slot' in hand && !ride && !this.doing && this.step >= this.danceUntil ? this.s.bag.slots[hand.slot]?.id : undefined, leg = Math.floor(this.step / 130) % 4;
-    const name = ride ? 'ritt' : this.doing ?? (this.step < this.danceUntil ? `tanz${Math.floor(this.step / 260) % 4}` : item ? (this.moving ? `trag${leg}` : 'trag') : this.moving ? `lauf${leg}` : blink ? 'blinzelt' : 'steht');
-    this.me.setPosition(Math.round(X) + seat[0], Math.round(Y) - seat[1] - trot).setDepth(Y + seat[2]).setFrame(frameOf(this.dir, name)).setAlpha(this.step < this.hurtUntil && Math.floor(this.step / 90) % 2 ? 0.4 : 1); this.meShade.setPosition(Math.round(X), Math.round(Y) - 2);
+    const seat = ride ? SEAT[this.dir] : this.seat ? [0, SIT, this.leans(this.dir, ...this.seat) ? 0 : 4] as const : [0, 0, 0] as const, trot = ride && this.moving && Math.floor(this.step / 150) % 2 ? 2 : 0;
+    const { hand } = useUi.getState(), item = 'slot' in hand && !ride && !this.seat && !this.doing && this.step >= this.danceUntil ? this.s.bag.slots[hand.slot]?.id : undefined, leg = Math.floor(this.step / 130) % 4;
+    const name = ride ? 'ritt' : this.doing ?? (this.seat ? (blink ? 'sitztzu' : 'sitzt') : this.step < this.danceUntil ? `tanz${Math.floor(this.step / 260) % 4}` : item ? (this.moving ? `trag${leg}` : 'trag') : this.moving ? `lauf${leg}` : blink ? 'blinzelt' : 'steht');
+    this.me.setPosition(Math.round(X) + seat[0], Math.round(Y) - seat[1] - trot).setDepth(Y + seat[2]).setFrame(frameOf(this.dir, name)).setAlpha(this.step < this.hurtUntil && Math.floor(this.step / 90) % 2 ? 0.4 : 1); this.meShade.setPosition(Math.round(X), Math.round(Y) - 2).setVisible(!this.seat);
     // Ein Gegenstand in der Hand wird über dem Kopf getragen
     this.load2.setVisible(!!item); if (item) { const [, b] = this.hands(name); this.load2.setFrame((symbols.ids as Record<string, number>)[item] ?? 0).setPosition(this.me.x, b - 12).setDepth(this.me.depth + 1).setAlpha(this.me.alpha); }
-    this.point(); this.mark.clear(); if (!this.paused() && !this.busy) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); }
+    this.point(); this.mark.clear(); if (!this.paused() && !this.busy && !this.seat) { const [x, y] = this.target(); this.mark.lineStyle(2, 0xfff4b0, 0.55).strokeRect(x * U + 1, y * U + 1, U - 2, U - 2); }
   }
 
   /** Hüpfender Pfeil über dem Ziel des nächsten ersten Schritts */
@@ -285,9 +298,12 @@ export class WorldScene extends Phaser.Scene implements Stage {
       const w = standOf(s, n.id, clock.minute), show = !!w && w.place === this.place.id; if (show) this.stands.set(n.id, w); let p = this.people.get(n.id); const X = show ? (w.x + 0.5) * U : 0, Y = show ? (w.y + 0.5) * U + 10 : 0;
       if (!show || !v.contains(X, Y) && !(X > v.x - 60 && X < v.right + 60 && Y > v.y - 20 && Y < v.bottom + 90)) { if (p) { p.body.destroy(); p.shade.destroy(); this.people.delete(n.id); } continue; }
       if (!p) { p = { body: this.figure(n.id), shade: this.shade() }; this.people.set(n.id, p); } const d = Math.hypot(w.x - this.px, w.y - this.py), dx = this.px - w.x, dy = this.py - w.y, dir: Dir = !w.moving && !w.sits && d < 2.4 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : w.dir;
-      /* Im Sitzen etwas höher und vor dem Möbel, nur eine Lehne zum Betrachter hin liegt davor */ const behind = w.sits && dir === 'up' && !!furnAt(s, this.place.room!, w.x, w.y)?.art.startsWith('stuhl'); p.body.setPosition(Math.round(X), Math.round(Y) - (w.sits ? 6 : 0)).setDepth(Y + (w.sits && !behind ? 4 : 0)); p.shade.setPosition(Math.round(X), Math.round(Y) - 2).setVisible(!w.sits); p.body.setFrame(folkPose(dir, this.step, w.moving && !this.paused(), (this.step + X * 37) % 3900 < 140, !!w.sits));
+      /* Kommt jemand zu seinem Stammplatz, macht die Spielfigur ihn frei */ if (w.sits && this.seat?.[0] === w.x && this.seat[1] === w.y) { this.rise(); if (!this.seat) toast({ text: `Hier sitzt sonst ${RESIDENTS.find((q) => q.id === n.id)?.name.split(' ')[0] ?? 'jemand'}. Du machst Platz.` }); }
+      const behind = w.sits && this.leans(dir, w.x, w.y); p.body.setPosition(Math.round(X), Math.round(Y) - (w.sits ? SIT : 0)).setDepth(Y + (w.sits && !behind ? 4 : 0)); p.shade.setPosition(Math.round(X), Math.round(Y) - 2).setVisible(!w.sits); p.body.setFrame(folkPose(dir, this.step, w.moving && !this.paused(), (this.step + X * 37) % 3900 < 140, !!w.sits));
     }
   }
+  /** Im Sitzen ist die Figur vor dem Möbel, nur eine Lehne zum Betrachter hin liegt davor */
+  private leans(dir: Dir, x: number, y: number) { return dir === 'up' && !!furnAt(this.s, this.place.room!, x, y)?.art.startsWith('stuhl'); }
   private company = new Map<string, Person>(); private asked = new Set<string>();
   private visitors(s: SaveState) {
     const list = this.place.kind === 'welt' ? guestStands(s) : []; for (const [id, p] of this.company) if (!list.some((g) => g.id === id)) { p.body.destroy(); p.shade.destroy(); p.food?.destroy(); this.company.delete(id); }

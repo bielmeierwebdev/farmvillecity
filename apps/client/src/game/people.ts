@@ -40,23 +40,29 @@ function indoor(s: SaveState, room: Room, house: string, id: string, minute: num
   const all = NPCS.filter((n) => !fav[n.id] && stopsOf(s, n.id).some(([, spot]) => spot === `in:${house}`)).sort((a, b) => rank(a) - rank(b)), list: Post[] = [...room.seats, ...room.spots.slice(COUNTERS[house] ? 1 : 0).map(([x, y]) => [x, y, 'down'] as Post)];
   const p: Post = fav[id] ?? list[Math.max(0, all.findIndex((n) => n.id === id)) % Math.max(1, list.length)] ?? [...room.spots[0]!, 'down']; posts.set(k, p); return p;
 }
+/** Weg innerhalb eines Raums, die Türschwelle liegt in Reihe h */
+function steps(s: SaveState, room: Room, a: Cell, b: Cell): Cell[] {
+  const k = `${room.id}:${a}>${b}`; let q = paths.get(k); if (!q) { const place = placeOf(s, room.id); q = findPath((x, y) => y > room.h || place.blocked(s, x, y), a, b, 4000) ?? []; paths.set(k, q); } return q;
+}
 export function standOf(s: SaveState, id: string, minute: number): Stand | null {
   const now = `${s.clock.dayIndex}|${['bruecke', 'hecke', 'moorpfad', 'felssturz'].map((g) => (gateOpen(s, g) ? 1 : 0)).join('')}|${s.world.done.length}|${Object.keys(s.farm.things).length}`; if (now !== sign) { sign = now; places = new Map(); paths = new Map(); posts = new Map(); shifts = new Map(); }
   const w = whereIs(s, id, Math.floor(minute)); if (!w) return null;
   const from = outdoor(s, id, w.from), to = outdoor(s, id, w.spot), inside = w.spot.startsWith('in:');
+  // Wer ein Haus verlässt, geht erst vom Platz zur Tür. Der Weg draußen beginnt danach.
+  let out = 0; const left = w.since > 0 && w.from !== w.spot && w.from.startsWith('in:') ? roomById.get(roomIdOf(s, w.from.slice(3))) : undefined;
+  if (left?.spots.length) { const old = indoor(s, left, w.from.slice(3), id, w.since - 1), p = steps(s, left, [old[0], old[1]], [left.door, left.h]), i = (minute - w.since) * PACE; out = p.length / PACE; if (i < p.length) return { id, place: left.id, ...between(i < 1 ? [old[0], old[1]] : p[Math.floor(i) - 1]!, p[Math.floor(i)]!, i - Math.floor(i)) }; }
   if (from[0] !== to[0] || from[1] !== to[1]) {
     const k = `${from}>${to}`; let p = paths.get(k);
     if (!p) { if (budget <= 0) return null; budget--; p = findPath((x, y) => blocked(s, x, y), from, to) ?? []; paths.set(k, p); }
-    const i = (minute - w.since) * PACE; if (i < p.length) { return { id, place: 'welt', ...between(i < 1 ? from : p[Math.floor(i) - 1]!, p[Math.floor(i)]!, i - Math.floor(i)) }; }
+    const i = (minute - w.since - out) * PACE; if (i < p.length) { return { id, place: 'welt', ...between(i < 1 ? from : p[Math.floor(i) - 1]!, p[Math.floor(i)]!, i - Math.floor(i)) }; }
   }
   if (!inside) return { id, place: 'welt', x: to[0], y: to[1], dir: 'down', moving: false };
-  const house = w.spot.slice(3), room = roomById.get(roomIdOf(s, house)); if (!room?.spots.length) return null; const goal = indoor(s, room, house, id, minute), place = placeOf(s, room.id);
+  const house = w.spot.slice(3), room = roomById.get(roomIdOf(s, house)); if (!room?.spots.length) return null; const goal = indoor(s, room, house, id, minute);
   // Drinnen wird auch gegangen: von der Tür zum Platz, und vom Sitz zur Theke, wenn der Laden öffnet oder schließt.
-  const come = w.since + (from[0] !== to[0] || from[1] !== to[1] ? (paths.get(`${from}>${to}`)?.length ?? 0) / PACE : 0); let start = come, a: readonly [number, number] | null = w.since > 0 ? [room.door, room.h - 1] : null;
+  const come = w.since + out + (from[0] !== to[0] || from[1] !== to[1] ? (paths.get(`${from}>${to}`)?.length ?? 0) / PACE : 0); let start = come, a: readonly [number, number] | null = w.since > 0 ? [room.door, room.h] : null;
   for (const q of shiftsOf(s, house, id).flat()) if (q > come && q <= minute && minute - q < 25) { const old = indoor(s, room, house, id, q - 1); start = q; a = [old[0], old[1]]; }
   if (a && minute - start < 25 && (a[0] !== goal[0] || a[1] !== goal[1])) {
-    const k = `${room.id}:${a[0]},${a[1]}>${goal[0]},${goal[1]}`; let q = paths.get(k); if (!q) { q = findPath((x, y) => y >= room.h || place.blocked(s, x, y), [a[0], a[1]], [goal[0], goal[1]], 4000) ?? []; paths.set(k, q); }
-    const i = (minute - start) * PACE; if (i >= 0 && i < q.length) return { id, place: room.id, ...between(i < 1 ? [a[0], a[1]] : q[Math.floor(i) - 1]!, q[Math.floor(i)]!, i - Math.floor(i)) };
+    const q = steps(s, room, [a[0], a[1]], [goal[0], goal[1]]), i = (minute - start) * PACE; if (i >= 0 && i < q.length) return { id, place: room.id, ...between(i < 1 ? [a[0], a[1]] : q[Math.floor(i) - 1]!, q[Math.floor(i)]!, i - Math.floor(i)) };
   }
   const seat = furnAt(s, room, goal[0], goal[1]); return { id, place: room.id, x: goal[0], y: goal[1], dir: goal[2], moving: false, ...(seat ? { sits: true } : {}) };
 }

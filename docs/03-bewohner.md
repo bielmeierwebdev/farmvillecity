@@ -316,4 +316,6 @@ Diese Termine finden auch ohne dich statt. Wer dabei ist, redet miteinander, und
 
 Ist ein Laden offen, steht jemand hinter der Theke. Wer vertritt, steht als `helper` in `packages/content/src/shops.ts`. Alle Theken und ihre Zeiten stehen dort in `COUNTERS`. `apps/client/test/theken.test.ts` prüft das für jeden Tag eines ganzen Jahres, bei Sonne und Regen, auch für verheiratete Ladenleute.
 
-In den Räumen hat jede Person für den Tag einen festen Platz: zuerst Stühle, Sessel und Hocker (`SITZE` in `packages/content/src/rooms.ts`), dann Stehplätze. Von der Tür zum Platz und vom Platz zur Theke wird gegangen. Die Sitzbilder sind die Spalten 6 und 7 der Bewohnerbögen, gezeichnet mit `SITZEND` in `figuren/grob/haltungen.mjs`.
+In den Räumen hat jede Person für den Tag einen festen Platz: zuerst Stühle, Sessel und Hocker (`SITZE` in `packages/content/src/rooms.ts`), dann Stehplätze. Von der Tür zum Platz, vom Platz zur Theke und am Ende wieder zur Tür hinaus wird gegangen. Die Sitzbilder sind die Spalten 6 und 7 der Bewohnerbögen, gezeichnet mit `SITZEND` in `figuren/grob/haltungen.mjs`.
+
+Die Spielfigur setzt sich auf jeden Stuhl, Sessel und Hocker (`seatAt` in `apps/client/src/game/places.ts`) und kann dort essen. Loslaufen steht auf. Kommt jemand zu seinem Stammplatz, macht sie ihn frei.

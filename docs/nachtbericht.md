@@ -40,6 +40,6 @@
 - **Tempo:** Mein Testfenster zeigt fast keine Bilder je Sekunde. Ob es flüssig läuft, siehst nur du.
 - **Spielgefühl** von Angeln, Tanz und Kampf in Echtzeit.
 - **Echtes Handy oder Tablet:** nur die schmale Ansicht ist geprüft, nicht das Tippen auf einem Gerät.
-- **Balance:** Preise und Fortschritt über ein ganzes Jahr hat noch niemand von Hand gespielt.
+- **Balance:** Ein ganzes Jahr ist durchgerechnet, siehe [09-spieljahr.md](09-spieljahr.md). Von Hand gespielt hat es noch niemand.
 
 Was gegenüber dem Plan fehlt, steht in [offen.md](offen.md).

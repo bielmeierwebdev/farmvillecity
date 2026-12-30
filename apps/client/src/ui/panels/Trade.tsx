@@ -1,4 +1,4 @@
-import { ANIMALS, animalById, BACKPACKS, BUILDINGS, DISHES, item, LAND, shopById, shopHouse, SWORDS, TOOL_NAMES, TOOL_TIERS, TOOL_UPGRADES, TOOLS, WEEKDAYS } from '@fc/content';
+import { ANIMALS, animalById, BACKPACKS, BUILDINGS, DISHES, item, LAND, shopById, shopHouse, SWORDS, TOOL_NAMES, TOOL_TIERS, TOOL_UPGRADES, toolGain, TOOLS, WEEKDAYS } from '@fc/content';
 import { animalHearts, animalPrice, capOf, done, hasAll, inHome, serving, shopOpen, slotsFor, stock, type SaveState } from '@fc/rules';
 import { useState } from 'react';
 import { act } from '../../state/act';
@@ -23,7 +23,7 @@ export function ShopPanel({ s, id }: { s: SaveState; id: string }) {
 }
 export function Smith({ s }: { s: SaveState }) {
   const [tab, setTab] = useState<'werkzeug' | 'waren'>('werkzeug'), m = useClock((c) => c.shown), open = shopOpen(s, shopById.get('schmiede')!, m);
-  return <Window title="Schmiede" wide><Keeper s={s} id="schmiede" /><Tabs list={[['werkzeug', 'Werkzeug verbessern'], ['waren', 'Erze und Kohle']]} now={tab} onPick={setTab} />{tab === 'waren' ? <Wares s={s} id="schmiede" /> : <ul className="list">{TOOLS.filter((t) => t !== 'schwert').map((t) => { const l = s.player.tools[t], u = TOOL_UPGRADES[l + 1]; return <Row key={t} icon={`${t}-${Math.min(4, l + 1)}`} title={`${TOOL_NAMES[t]}: ${u ? `${TOOL_TIERS[l]} zu ${TOOL_TIERS[l + 1]}` : TOOL_TIERS[l]}`} sub={u ? <Needs s={s} cost={u.needs} coins={u.coins} /> : 'Besser geht es nicht.'}>{u && <Button disabled={!open || !hasAll(s, u.needs) || s.wallet.coins < u.coins} onClick={() => void act('upgradeTool', { tool: t })}>Schmieden</Button>}</Row>; })}</ul>}</Window>;
+  return <Window title="Schmiede" wide><Keeper s={s} id="schmiede" /><Tabs list={[['werkzeug', 'Werkzeug verbessern'], ['waren', 'Erze und Kohle']]} now={tab} onPick={setTab} />{tab === 'waren' ? <Wares s={s} id="schmiede" /> : <ul className="list">{TOOLS.filter((t) => t !== 'schwert').map((t) => { const l = s.player.tools[t], u = TOOL_UPGRADES[l + 1]; return <Row key={t} icon={`${t}-${Math.min(4, l + 1)}`} title={`${TOOL_NAMES[t]}: ${u ? `${TOOL_TIERS[l]} zu ${TOOL_TIERS[l + 1]}` : TOOL_TIERS[l]}`} sub={u ? <><p>{toolGain(t, l + 1)}</p><Needs s={s} cost={u.needs} coins={u.coins} /></> : `${toolGain(t, l)} Besser geht es nicht.`}>{u && <Button disabled={!open || !hasAll(s, u.needs) || s.wallet.coins < u.coins} onClick={() => void act('upgradeTool', { tool: t })}>Schmieden</Button>}</Row>; })}</ul>}</Window>;
 }
 export function Carpenter({ s }: { s: SaveState }) {
   const m = useClock((c) => c.shown), open = shopOpen(s, shopById.get('zimmerei')!, m), site = s.farm.site;

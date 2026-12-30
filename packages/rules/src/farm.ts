@@ -8,7 +8,7 @@ const G = 'g:';
 export const tileKey = (x: number, y: number, green: boolean) => (green ? G : '') + key(x, y);
 export const inGreen = (k: string) => k.startsWith(G);
 /** Prüft Kacheln eines Werkzeugs gegen dessen Reichweite */
-function area(c: Ctx, tool: 'hacke' | 'giesskanne', tiles: Spot[]) { const [l, b] = TOOL_AREA[c.s.player.tools[tool]] ?? [1, 1]; need(tiles.length > 0 && tiles.length <= l * b, 'Dafür ist dein Werkzeug zu klein.'); const xs = tiles.map((t) => t[0]), ys = tiles.map((t) => t[1]), w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1; need(Math.max(w, h) <= Math.max(l, b) && Math.min(w, h) <= Math.min(l, b), 'So weit reicht das nicht.'); }
+function area(c: Ctx, tool: 'hacke' | 'giesskanne' | 'sense', tiles: Spot[]) { const [l, b] = TOOL_AREA[c.s.player.tools[tool]] ?? [1, 1]; need(tiles.length > 0 && tiles.length <= l * b, 'Dafür ist dein Werkzeug zu klein.'); const xs = tiles.map((t) => t[0]), ys = tiles.map((t) => t[1]), w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1; need(Math.max(w, h) <= Math.max(l, b) && Math.min(w, h) <= Math.min(l, b), 'So weit reicht das nicht.'); }
 export const usable = (s: SaveState, x: number, y: number, green: boolean) => (green ? s.world.done.includes('gewaechshaus') && inBeds(x, y) : farmable(s, x, y));
 export const canTill = (s: SaveState, x: number, y: number, green: boolean) => usable(s, x, y, green) && !s.farm.tiles[tileKey(x, y, green)] && (green || !s.farm.things[key(x, y)]);
 
@@ -54,16 +54,23 @@ export function harvest(c: Ctx, x: number, y: number, green: boolean) {
 }
 
 /** Räumt Bäume, Steine und Unkraut. Ein Befehl steht für alle Schläge zusammen. */
-export function clear(c: Ctx, x: number, y: number) {
+export function clear(c: Ctx, x: number, y: number, rested = false) {
   const d = decorAt(c.s, x, y), i = DECOR_INFO[d]; need(i && i.tier < 9, 'Hier gibt es nichts zu räumen.'); const farm = onFarm(x, y), zu = farm && landLocked(c.s, x, y);
   need(!zu, 'Dieser Teil der Farm gehört dir noch nicht. Adele verkauft ihn im Rathaus.');
   if (d === 'i' || d === 'h') need(berriesOn(d, seasonOf(c.s)), 'Gerade hängt nichts dran.');
   if (i.tool) need(c.s.player.tools[i.tool] >= i.tier, `Dafür brauchst du ein besseres Werkzeug (${['', 'Kupfer', 'Eisen'][i.tier]}).`);
-  tire(c, i.energy ? Math.max(1, i.energy - skill(c.s, i.tool === 'spitzhacke' ? 'bergbau' : 'sammeln') * 0.5) : 0); c.s.world.cut[key(x, y)] = c.s.clock.dayIndex;
+  if (!rested) tire(c, i.energy ? Math.max(1, i.energy - skill(c.s, i.tool === 'spitzhacke' ? 'bergbau' : 'sammeln') * 0.5) : 0); c.s.world.cut[key(x, y)] = c.s.clock.dayIndex;
   for (const [id, a, b] of i.drops) { const n = a + Math.floor(c.random() * (b - a + 1)); if (!n) continue; if (id === 'heu') { const cap = (c.s.farm.buildings.silo ?? 0) * 240; if (c.s.farm.hay < cap) c.s.farm.hay++; else if (c.random() < 0.25) give(c, 'faser'); } else give(c, id, n); }
   if (i.tree) { count(c, 'baeume'); if (c.s.farm.things[key(x, y)]?.k === 'zapfhahn') { delete c.s.farm.things[key(x, y)]; give(c, 'zapfhahn'); } } if (d === 'c' && farm && c.random() < 0.02) give(c, 'saat-' + (['spinat', 'gurke', 'aster', 'winterrettich'][Math.floor(c.s.clock.dayIndex / 28) % 4]!));
   if (d === 'S' && x === 146 && y === 91 && !c.s.world.flags.includes('zeitkapsel')) { setFlag(c.s, 'zeitkapsel'); give(c, 'zeitkapsel'); note(c, 'Unter dem Findling liegt der Grundstein des ersten Bauernhauses, und darin eine Zeitkapsel. Noor würde sie gern sehen.'); }
   gainXp(c, i.tool === 'spitzhacke' ? 'bergbau' : 'sammeln', Math.max(1, i.hits * 2));
+}
+/** Kacheln, auf denen die Sense etwas zu mähen findet */
+export const canMow = (s: SaveState, x: number, y: number) => DECOR_INFO[decorAt(s, x, y)]?.tool === 'sense' && !(onFarm(x, y) && landLocked(s, x, y));
+/** Mäht Unkraut und hohes Gras. Bessere Sensen erfassen mehr Kacheln und kosten dabei kaum mehr Kraft. */
+export function mow(c: Ctx, tiles: Spot[]) {
+  area(c, 'sense', tiles); const ok = tiles.filter(([x, y]) => canMow(c.s, x, y)); need(ok.length, 'Hier gibt es nichts zu mähen.');
+  const weeds = ok.filter(([x, y]) => DECOR_INFO[decorAt(c.s, x, y)]!.energy).length; tire(c, Math.ceil(weeds / 5)); for (const [x, y] of ok) clear(c, x, y, true);
 }
 export function pick(c: Ctx, x: number, y: number) {
   const f = forageOf(c.s).find((o) => o.x === x && o.y === y); need(f, 'Hier liegt nichts mehr.'); const l = power(c.s, 'sammeln');

@@ -1,5 +1,5 @@
 import { cropById, GATES, HOUSES, PROPS, roomById, TOOL_AREA, workshopById, type Tool } from '@fc/content';
-import { berriesOn, canTill, dateOf, DECOR_INFO, decorAt, done, elfFound, forageOf, gateAt, gone, houseStands, isRipe, isWater, key, liorAwake, mineLayout, placeable, seasonOf, thingReady, tileKey, waterKind, type SaveState, type Spot } from '@fc/rules';
+import { berriesOn, canMow, canTill, dateOf, DECOR_INFO, decorAt, done, elfFound, forageOf, gateAt, gone, houseStands, isRipe, isWater, key, liorAwake, mineLayout, placeable, seasonOf, thingReady, tileKey, waterKind, type SaveState, type Spot } from '@fc/rules';
 import { act } from '../state/act';
 import { clock } from '../state/clock';
 import { useGame } from '../state/store';
@@ -24,7 +24,7 @@ const state = () => useGame.getState().state!;
 const DELTA: Record<Dir, Spot> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 
 /** Felder, die ein ausgebautes Werkzeug in Blickrichtung erfasst */
-function area(tool: 'hacke' | 'giesskanne', s: SaveState, x: number, y: number, dir: Dir): Spot[] {
+function area(tool: 'hacke' | 'giesskanne' | 'sense', s: SaveState, x: number, y: number, dir: Dir): Spot[] {
   const [l, b] = TOOL_AREA[s.player.tools[tool]] ?? [1, 1], [dx, dy] = DELTA[dir], out: Spot[] = []; for (let i = 0; i < l; i++) for (let j = 0; j < b; j++) { const k = j - Math.floor(b / 2); out.push([x + dx * i + dy * k, y + dy * i + dx * k]); } return out;
 }
 const PANELS: Record<string, () => void> = {
@@ -88,9 +88,10 @@ export async function useHand(st: Stage, x: number, y: number): Promise<void> {
   }
   if (tool === 'giesskanne') { if (place.kind === 'welt' && isWater(x, y)) { await fill(st, x, y); return; } if (!field) return; await st.swing(tool, x, y); const all = area(tool, s, x, y, st.dir).filter(([a, b]) => s.farm.tiles[tileKey(a, b, green)]); await act('water', { tiles: all.length ? all : [[x, y]], green }); return; }
   if (tool === 'hacke') { if (!field) return; await st.swing(tool, x, y); const all = area(tool, s, x, y, st.dir).filter(([a, b]) => canTill(s, a, b, green)); await act('till', { tiles: all.length ? all : [[x, y]], green }); return; }
-  if (place.kind === 'mine') { if (tool !== 'spitzhacke') return; const r = mineLayout(place.seed!, place.level!).rocks.find((q) => q.x === x && q.y === y && !gone(s, `r${q.i}`, place.level)); await st.swing(tool, x, y, r ? 2 : 1); if (r) await act('rock', { i: r.i }); return; }
+  if (place.kind === 'mine') { if (tool !== 'spitzhacke') return; const r = mineLayout(place.seed!, place.level!).rocks.find((q) => q.x === x && q.y === y && !gone(s, `r${q.i}`, place.level)); await st.swing(tool, x, y, r && s.player.tools.spitzhacke < 3 ? 2 : 1); if (r) await act('rock', { i: r.i }); return; }
   if (!field) return;
   const d = decorAt(s, x, y), info = DECOR_INFO[d], t = s.farm.things[key(x, y)];
+  if (tool === 'sense') { const all = area(tool, s, x, y, st.dir).filter(([a, b]) => canMow(s, a, b)); if (all.length) { await st.swing(tool, x, y); await act('mow', { tiles: all }); return; } }
   if (info && (info.tool === tool || (!info.tool && tool === 'sense' && info.tier < 9))) { await st.swing(tool, x, y, Math.max(1, info.hits - s.player.tools[tool])); await act('clear', { x, y }); return; }
   if (t && (tool === 'axt' || tool === 'spitzhacke') && !(t.k === 'baum' && tool !== 'axt')) { await st.swing(tool, x, y, t.k === 'baum' ? 4 : 1); await act('unplace', { x, y }); return; }
   if (tool === 'spitzhacke' && s.farm.tiles[tileKey(x, y, green)]) { await st.swing(tool, x, y); await act('untill', { x, y, green }); return; }

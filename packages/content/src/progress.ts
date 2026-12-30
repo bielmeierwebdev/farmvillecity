@@ -4,14 +4,14 @@ import type { Cost } from './recipes';
 export interface Project { id: string; name: string; needs: Cost; coins: number; days: number; after: string[]; desc: string; done: string }
 const p = (id: string, name: string, after: string[], coins: number, days: number, needs: Cost, desc: string, done: string): Project => ({ id, name, after, coins, days, needs, desc, done });
 export const PROJECTS: readonly Project[] = [
-  p('bruecke', 'Haselbrücke', [], 3000, 2, { holz: 150, stein: 80, kupferbarren: 10 }, 'Der Weg über den Fluss zum Ostufer und zum See.', 'Die Haselbrücke steht wieder. Am Ostufer zieht Doktor Okoye mit ihren Kindern ein.'),
-  p('markt', 'Marktplatz', ['bruecke'], 5000, 2, { stein: 200, bretter: 30, blumenkohl: 5 }, 'Pflaster, Brunnen und Stände. Samstags kommt der Wochenmarkt.', 'Der Brunnen läuft, die Stände stehen. Adele hat „Tage seit dem letzten Fortschritt“ auf null gesetzt.'),
-  p('hafen', 'Hafen', ['bruecke'], 12000, 3, { balken: 10, eisenbarren: 10, stein: 250 }, 'Das Becken ausbaggern und die Anleger erneuern.', 'Die erste Fähre seit zwanzig Jahren legt an. Ein Mann mit gezwirbeltem Schnurrbart steigt aus.'),
-  p('gewaechshaus', 'Gewächshaus', ['bruecke'], 15000, 3, { glas: 20, eisenbarren: 8, bretter: 40 }, 'Ein Glasbau am Ostufer. Darin wächst alles zu jeder Jahreszeit.', 'Das Gewächshaus steht. Vierzig Beete warten, der Winter bleibt draußen.'),
-  p('theater', 'Theater', ['hafen'], 18000, 3, { stoff: 5, balken: 15, goldbarren: 5 }, 'Vorhang, Bühne und Musik.', 'Der Vorhang hängt. Valentin hat ihn eine halbe Stunde lang nur angesehen.'),
-  p('laternen', 'Straßenlaternen', ['markt'], 9000, 2, { eisenbarren: 12, glas: 12, lampenoel: 4 }, 'Licht für den ganzen Ort.', 'Abends leuchtet der Ort. Die Leute bleiben länger draußen.'),
-  p('leuchtturm', 'Leuchtturm', ['hafen', 'laternen'], 30000, 4, { goldbarren: 10, glas: 20, lampenoel: 10, diamant: 1 }, 'Das Licht, das in der Nacht der Flut ausging.', 'Der Strahl zieht über das Tal. Jemand auf dem Marktplatz hebt zum ersten Mal seit zwanzig Jahren den Kopf in die Sonne.'),
-  p('stadtrecht', 'Stadtrecht', ['theater', 'gewaechshaus', 'leuchtturm'], 50000, 3, { mondbarren: 3, papier: 10, opal: 3 }, 'Der Antrag an die Landeshauptstadt, mit allem, was dazugehört.', 'Auf dem Ortsschild steht wieder der ganze Name: Stadt Sonnental.'),
+  p('bruecke', 'Haselbrücke', [], 6000, 2, { holz: 150, stein: 80, kupferbarren: 10 }, 'Der Weg über den Fluss zum Ostufer und zum See.', 'Die Haselbrücke steht wieder. Am Ostufer zieht Doktor Okoye mit ihren Kindern ein.'),
+  p('markt', 'Marktplatz', ['bruecke'], 15000, 2, { stein: 200, bretter: 30, blumenkohl: 5 }, 'Pflaster, Brunnen und Stände. Samstags kommt der Wochenmarkt.', 'Der Brunnen läuft, die Stände stehen. Adele hat „Tage seit dem letzten Fortschritt“ auf null gesetzt.'),
+  p('hafen', 'Hafen', ['bruecke'], 35000, 3, { balken: 10, eisenbarren: 10, stein: 250 }, 'Das Becken ausbaggern und die Anleger erneuern.', 'Die erste Fähre seit zwanzig Jahren legt an. Ein Mann mit gezwirbeltem Schnurrbart steigt aus.'),
+  p('gewaechshaus', 'Gewächshaus', ['bruecke'], 40000, 3, { glas: 20, eisenbarren: 8, bretter: 40 }, 'Ein Glasbau am Ostufer. Darin wächst alles zu jeder Jahreszeit.', 'Das Gewächshaus steht. Vierzig Beete warten, der Winter bleibt draußen.'),
+  p('theater', 'Theater', ['hafen'], 60000, 3, { stoff: 5, balken: 15, goldbarren: 5 }, 'Vorhang, Bühne und Musik.', 'Der Vorhang hängt. Valentin hat ihn eine halbe Stunde lang nur angesehen.'),
+  p('laternen', 'Straßenlaternen', ['markt'], 30000, 2, { eisenbarren: 12, glas: 12, lampenoel: 4 }, 'Licht für den ganzen Ort.', 'Abends leuchtet der Ort. Die Leute bleiben länger draußen.'),
+  p('leuchtturm', 'Leuchtturm', ['hafen', 'laternen'], 90000, 4, { goldbarren: 10, glas: 20, lampenoel: 10, diamant: 1 }, 'Das Licht, das in der Nacht der Flut ausging.', 'Der Strahl zieht über das Tal. Jemand auf dem Marktplatz hebt zum ersten Mal seit zwanzig Jahren den Kopf in die Sonne.'),
+  p('stadtrecht', 'Stadtrecht', ['theater', 'gewaechshaus', 'leuchtturm'], 150000, 3, { mondbarren: 3, papier: 10, opal: 3 }, 'Der Antrag an die Landeshauptstadt, mit allem, was dazugehört.', 'Auf dem Ortsschild steht wieder der ganze Name: Stadt Sonnental.'),
 ];
 export const projectById = new Map(PROJECTS.map((x) => [x.id, x]));
 

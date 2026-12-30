@@ -39,7 +39,7 @@ Berechnet auf dem Kartenentwurf, mit 5,5 Kacheln je Sekunde zu Fuß. Ein Pferd i
 | Nr. | Hindernis | So öffnet es sich | Frühestens |
 |---|---|---|---|
 | 1 | Felssturz zu den Bergen | Egon und Ines sprengen ihn. Man hilft beim Wegräumen | 5. Frühling |
-| 2 | Haselbrücke über den Fluss | Stadtprojekt: 150 Holz, 80 Stein, 10 Kupferbarren, 3.000 Münzen. Jaro baut zwei Nächte | etwa Ende Frühling |
+| 2 | Haselbrücke über den Fluss | Stadtprojekt: 150 Holz, 80 Stein, 10 Kupferbarren, 6.000 Münzen. Jaro baut zwei Nächte | Mitte bis Ende Frühling |
 | 3 | Dornenhecke zum Zauberhain | fünf Elfen als Freunde | etwa Sommer |
 | 4 | Moorpfad | sechs Herzen bei Jaro, dann sein Brief an Juna | etwa Sommer |
 | 5 | Hafenbecken und Fähre | Stadtprojekt nach der Brücke: Becken ausbaggern, Anleger erneuern | etwa Herbst |

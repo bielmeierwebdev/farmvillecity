@@ -1,6 +1,6 @@
-import { FEAST_PLANS, FEASTS, HOUSES, ROOMS, SCENES, SEASONS, WORKSHOPS, CRAFTS, DISHES, findItem, PROJECTS, npcById } from '@fc/content';
+import { FEAST_PLANS, FEASTS, HOUSES, ROOMS, SCENES, SEASONS, WORKSHOPS, CRAFTS, DISHES, FARM, findItem, PROJECTS, npcById, toolGain, TOOLS } from '@fc/content';
 import { describe, expect, it } from 'vitest';
-import { applyCommand, blocked, feastNow, hearts, houseAt, mineLayout, newSave, partnerOf, rivals, RuleError, SaveSchema, sceneFor, shaftAt, stillNeeded, whereIs, type Args, type Command, type CommandType, type SaveState } from '../src';
+import { applyCommand, blocked, canMow, feastNow, hearts, houseAt, mineLayout, newSave, partnerOf, rivals, RuleError, SaveSchema, sceneFor, shaftAt, stillNeeded, whereIs, type Args, type Command, type CommandType, type SaveState } from '../src';
 
 const start = () => { const s = newSave({ playerName: 'Mia', farmName: 'Testhof', birthday: { season: 'sommer', day: 3 } }, () => 0.1); s.wallet.coins = 1e6; return s; };
 const run = <K extends CommandType>(s: SaveState, type: K, args: Args<K>, at = 0, random = () => 0.5) => { const r = applyCommand(s, { type, at, ...args } as unknown as Command, random).state; const p = SaveSchema.safeParse(r); if (!p.success) throw new Error(`${type}: ${p.error.message}`); return r; };
@@ -25,6 +25,15 @@ describe('Werkstatt, Küche und Bau', () => {
     let s = start(); for (const p of PROJECTS) { Object.entries(p.needs).forEach(([k, n]) => { s.bag.slots = [{ id: k, q: 0, n }, ...Array<null>(11).fill(null)]; s = run(s, 'donate', { id: p.id }); }); expect(stillNeeded(s, p.id).every(([, n]) => n === 0), p.id).toBe(true); s = run(s, 'startProject', { id: p.id }); for (let d = 0; d < p.days; d++) s = night(s); expect(s.world.done, p.id).toContain(p.id); }
     for (const h of HOUSES) if (!h.farm) { expect(ROOMS.some((r) => r.id === h.id), h.id).toBe(true); expect(blocked(s, h.x + h.door, h.y + h.h), `Tür ${h.id}`).toBe(false); expect(houseAt(h.x, h.y)?.id).toBe(h.id); }
   });
+});
+describe('Kochen und Werkzeuge', () => {
+  it('macht mit einer goldenen Zutat nur ein goldenes Gericht', () => { let s = start(); s.farm.buildings.haus = 2; bag(s, 'ei', 19); bag(s, 'ei', 1, 2); s = run(s, 'cook', { id: 'spiegelei', n: 20 }); const made = (q: number) => s.bag.slots.reduce((a, x) => a + (x?.id === 'spiegelei' && x.q === q ? x.n : 0), 0); expect([made(0), made(1), made(2)]).toEqual([19, 0, 1]); expect(has(s, 'ei')).toBe(0); expect(() => run(s, 'cook', { id: 'spiegelei', n: 1 })).toThrow('Dir fehlt'); });
+  it('lässt die bessere Sense mehrere Kacheln auf einmal mähen', () => {
+    const s = start(); let at: [number, number] | null = null; for (let y = FARM.y; y < FARM.y + FARM.h && !at; y++) for (let x = FARM.x; x < FARM.x + FARM.w && !at; x++) if (canMow(s, x, y) && canMow(s, x + 1, y)) at = [x, y]; const [x, y] = at!, tiles: [number, number][] = [[x, y], [x + 1, y]];
+    expect(() => run(s, 'mow', { tiles })).toThrow('zu klein'); s.player.tools.sense = 1; const r = run(s, 'mow', { tiles }); expect(tiles.some(([a, b]) => canMow(r, a, b))).toBe(false); expect(s.player.energy - r.player.energy).toBeLessThanOrEqual(1); expect(() => run(r, 'mow', { tiles })).toThrow('nichts zu mähen');
+  });
+  it('lässt beim Angeln Zeit vergehen, mit besserer Angel weniger, und nie über den Tag hinaus', () => { const s = start(); expect(run(s, 'cast', { water: 'fluss' }, 100).clock.minute).toBe(115); s.player.tools.angel = 4; expect(run(s, 'cast', { water: 'fluss' }, 100).clock.minute).toBe(110); expect(run(s, 'cast', { water: 'fluss' }, 1198).clock.minute).toBe(1200); });
+  it('verspricht für jede Ausbaustufe eine Wirkung', () => { for (const t of TOOLS) if (t !== 'schwert') for (let i = 1; i < 5; i++) expect(toolGain(t, i), `${t} ${i}`).not.toBe(toolGain(t, i - 1)); });
 });
 describe('Angeln und Mine', () => {
   it('gibt den Fisch erst nach dem Tauziehen', () => { let s = start(); expect(() => run(s, 'reel', { won: true, perfect: true })).toThrow('nichts am Haken'); s = run(s, 'cast', { water: 'fluss' }, 100, () => 0.1); const h = s.player.hook!; expect(has(s, h.id)).toBe(0); expect(() => run(s, 'cast', { water: 'fluss' })).toThrow('schon einen Biss'); const lost = run(s, 'reel', { won: false, perfect: false }); expect(has(lost, h.id)).toBe(0); s = run(s, 'reel', { won: true, perfect: false }); expect(has(s, h.id)).toBe(1); });

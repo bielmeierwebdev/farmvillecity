@@ -59,3 +59,5 @@ form.line { display: flex; flex-direction: row; justify-content: flex-start; ali
 .wear { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 330px; overflow: auto; padding: 4px; } .wear button { overflow-wrap: anywhere; hyphens: auto; min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 4px solid var(--wood-dark); background: var(--paper-dark); font-size: 17px; line-height: 1.05; } .wear button[aria-pressed=true] { background: var(--wood-dark); color: #fff2cc; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 18px; margin: 0; } .facts dt { color: var(--ink-soft); font-size: 18px; } .facts dd { margin: 0; }
 .dancer { display: flex; gap: 16px; align-items: flex-end; justify-content: center; }
+.elf-area { margin-top: 12px; } .elf-area h3 small { font-size: 18px; color: var(--ink-soft); } .choices .button[aria-pressed=true] { background: #ffe08a; border-color: var(--red); }
+.elf-button { background: #d8f4c8; }

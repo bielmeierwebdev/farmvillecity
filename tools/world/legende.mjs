@@ -5,5 +5,5 @@ export const BEWUCHS = [['e', 'Eiche', 'eiche'], ['b', 'Birke', 'birke'], ['n', 
 export const WAND = '#^~a', HINDERNIS = 'ebnkpSlLsuiha';
 export const T = 16, BREIT = 256, HOCH = 192;
 /** Aktionen, die ein Ding auf der Karte haben darf. Jede muss mindestens einmal vorkommen. */
-export const AKTIONEN = { sockel: 'Sockel der Statue', brett: 'Schwarzes Brett', marktstand: 'Wochenmarkt', eigenstand: 'eigener Marktstand', faehre: 'Fährplan', mine: 'Eingang der Mine' };
+export const AKTIONEN = { sockel: 'Sockel der Statue', brett: 'Schwarzes Brett', marktstand: 'Wochenmarkt', eigenstand: 'eigener Marktstand', faehre: 'Fährplan', mine: 'Eingang der Mine', brunnen: 'Brunnen zum Wasserschöpfen' };
 export const EBENEN = { boden: 'Boden', bewuchs: 'Bewuchs', haeuser: 'Häuser', dinge: 'Dinge', punkte: 'Treffpunkte', sperren: 'Sperren', funde: 'Fundgebiete', fest: 'Fest (nur Ansicht)' };

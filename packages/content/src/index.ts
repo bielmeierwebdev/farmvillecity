@@ -14,6 +14,7 @@ export * from './family';
 export * from './shops';
 export * from './progress';
 export * from './npcs';
+export * from './elves';
 export * from './rooms';
 export * from './world/places';
 export * from './world/terrain';

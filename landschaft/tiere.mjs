@@ -4,6 +4,7 @@
 import { umriss } from './bauteile.mjs';
 import { misch, rampe } from './farben.mjs';
 import { Blatt, hash } from './leinwand.mjs';
+import { HOFTIERE } from './hoftiere.mjs';
 import { HAUSTIERE } from './haustiere.mjs';
 import { JUNGTIERE } from './jungtiere.mjs';
 import { MINENWESEN } from './minenwesen.mjs';
@@ -36,6 +37,10 @@ export const TIERE = {
 Object.assign(TIERE, MINENWESEN, JUNGTIERE);
 // Hund und Katze ganz, Kuh und Ziege von vorn und hinten von Hand gezeichnet
 for (const [id, [w, h, z]] of Object.entries(HAUSTIERE)) { const seite = TIERE[id][2]; TIERE[id] = [w, h, id === 'hund' || id === 'katze' ? z : (b, x, y, r, f) => (r === 2 ? seite : z)(b, x, y, r, f)]; }
+// Schwein, Schaf und Alpaka ganz, die Kuh von der Seite
+for (const [id, [w, h, z]] of Object.entries(HOFTIERE)) { const sonst = TIERE[id][2]; TIERE[id] = [w, h, id === 'kuh' ? (b, x, y, r, f) => (r === 2 ? z : sonst)(b, x, y, r, f) : z]; }
 export function tierblatt(id) { const [w, h, z] = TIERE[id], b = new Blatt(w * 4, h * 3); for (let r = 0; r < 3; r++) for (let f = 0; f < 4; f++) { const c = new Blatt(w, h); z(c, r === 2 ? (w >> 1) - 2 : w >> 1, h - 2, r, f); b.blit(umriss(c, '#24121c'), f * w, r * h); } return b; }
+/** Glitzern über einem Versteck, sechs Bilder: ein großer Stern geht auf und zu, zwei kleine folgen */
+export function glitzer(f) { const b = new Blatt(20, 22), stern = (x, y, r) => { if (r < 0) return; for (let i = -r; i <= r; i++) { const c = Math.abs(i) === r && r ? '#ffd848' : '#fff8c8'; b.set(x + i, y, c); b.set(x, y + i, c); } if (r > 2) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.set(x + i, y + j, '#ffe88c'); b.set(x, y, WS); }; stern(10, 9, [0, 2, 4, 3, 1, -1][f]); stern(4, 16, [1, -1, -1, 0, 2, 2][f]); stern(16, 15, [-1, 0, 2, 2, 1, -1][f]); return umriss(b, '#8c5c1c'); }
 /** Elfen: 24 mit eigener Farbe, Mütze und Haarfarbe. Zwei Flügelbilder. */
 export function elfe(i, f) { const b = new Blatt(20, 26), H = ['#e84c5c', '#f08838', '#fcc838', '#6cc04c', '#34b0a0', '#4c8ce0', '#8c60d8', '#e070b8'], F = rampe(H[i % 8]), G = rampe(['#7c4420', '#f4cc60', '#e06830', '#ece4f4', '#4c3438', '#a8d870'][(i * 5 + (i >> 3)) % 6]), S = rampe(['#f8d0a8', '#dca070', '#a86c48', '#f0bc98'][(i * 3) % 4]), W = rampe(['#c8f0fc', '#fce0f4', '#e0fcc8'][i % 3]), art = (i >> 1) % 4; for (const k of [-1, 1]) { E(b, 10 + k * (6 - f), 12 - f, 3 - f * 0.8, 4.4, W); E(b, 10 + k * (5 - f), 17, 2.2, 2.4, W); } b.rect(7, 21, 2, 3, S[2]).rect(11, 21, 2, 3, S[2]).rect(7, 23, 2, 1, F[1]).rect(11, 23, 2, 1, F[1]); E(b, 9.5, 18, 3, 3.6, F); E(b, 9.5, 11, 4, 3.6, S); b.rect(4, 11, 2, 1, S[3]).rect(14, 11, 2, 1, S[1]); b.rect(6, 8, 8, 2, G[3]).rect(5, 9, 1, 4, G[2]).rect(14, 9, 1, 4, G[1]); if (art === 0) b.poly([[5, 8], [14, 8], [12, 1], [15, 0]], F[2]).rect(5, 7, 9, 1, F[4]); else if (art === 1) { E(b, 9.5, 6.5, 5, 2.6, F); b.set(7, 6, WS).set(11, 5, WS).set(9, 7, WS); } else if (art === 2) { for (const x of [6, 9, 12]) E(b, x, 6, 1.6, 1.6, F); } else b.rect(9, 2, 1, 5, '#48a83c').rect(6, 3, 3, 2, '#6cd048').rect(10, 2, 3, 2, '#48a83c').rect(6, 7, 8, 1, G[4]); b.rect(7, 11, 1, 2, K).rect(11, 11, 1, 2, K).set(9, 13, '#c0504c'); return umriss(b, '#24121c'); }

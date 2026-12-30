@@ -1,4 +1,4 @@
-import { FEASTS, item, SPOTS, TOOL_NAMES, TOOLS, WEATHER_NAMES } from '@fc/content';
+import { ELVES, FEASTS, item, SPOTS, TOOL_NAMES, TOOLS, WEATHER_NAMES } from '@fc/content';
 import { dateOf, farmLevel, feastNow, feastRunning, formatDate, maxEnergy, maxHealth, playerLevel, type SaveState } from '@fc/rules';
 import { stage } from '../game/stage';
 import { timeText, useClock } from '../state/clock';
@@ -15,7 +15,7 @@ export function Hud({ s }: { s: SaveState }) {
   return (
     <div className="hud">
       <section className={`panel clock ${season}`} aria-label="Zeit"><b>{timeText(m)} Uhr</b><span>{formatDate(s.clock.dayIndex)}</span><span>{WEATHER_NAMES[s.clock.weather]}</span><span className="money"><Icon id="z-muenze" k={1.5} />{s.wallet.coins.toLocaleString('de-DE')}</span></section>
-      <nav className="menu-bar" aria-label="Menü">{MENU.map(([id, icon, label]) => <button key={id} type="button" className="slot" title={label} aria-label={label} onClick={() => openPanel({ id } as Panel)}><Icon id={icon} k={2} /></button>)}{unread > 0 && <button type="button" className="slot new" title="Post" aria-label={`Post, ${unread} neu`} onClick={() => openPanel({ id: 'post' })}><Icon id="z-brief" k={2} n={unread} /></button>}</nav>
+      <nav className="menu-bar" aria-label="Menü">{MENU.map(([id, icon, label]) => <button key={id} type="button" className="slot" title={label} aria-label={label} onClick={() => openPanel({ id } as Panel)}><Icon id={icon} k={2} /></button>)}{(s.world.flags.includes('elfenliste') || Object.keys(s.world.elves).length > 0) && <button type="button" className="slot elf-button" title="Elfenliste" aria-label={`Elfenliste, ${Object.keys(s.world.elves).length} von ${ELVES.length} gefunden`} onClick={() => openPanel({ id: 'elfen' })}><Icon id="z-elfe" k={2} n={Object.keys(s.world.elves).length} /></button>}{unread > 0 && <button type="button" className="slot new" title="Post" aria-label={`Post, ${unread} neu`} onClick={() => openPanel({ id: 'post' })}><Icon id="z-brief" k={2} n={unread} /></button>}</nav>
       <Note s={s} />
       {feast && feastRunning(s, m) && <button type="button" className="button feast-button" onClick={() => { const w = stage.scene, [x, y] = SPOTS[feast.spot]!; if (w?.place.kind === 'welt' && Math.hypot(w.px - x, w.py - y) < 13) openPanel({ id: 'fest' }); else toast({ text: `${FEASTS.find((f) => f.id === feast.id)!.name}: ${PLACE_NAMES[feast.spot] ?? 'im Dorf'}, bis ${timeText(feast.to)} Uhr. Geh hin und mach mit!` }); }}>{FEASTS.find((f) => f.id === feast.id)!.name}</button>}
       <section className="bars" aria-label="Zustand">{(s.player.health < h || place.startsWith('mine')) && <Bar kind="life" icon="z-leben" v={s.player.health} max={h} label="Leben" />}<Bar kind="energy" icon="z-energie" v={s.player.energy} max={e} label="Energie" /><small>Stufe {playerLevel(s)}, Hof {farmLevel(s)}</small></section>

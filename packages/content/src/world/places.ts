@@ -33,12 +33,16 @@ export const START = { x: 131, y: 63 } as const;
 
 /** Freundschaftsbaum neben dem Haus */
 export const TREE = { x: 125, y: 64 } as const;
+/** Brunnen vor dem Haus, zwei Kacheln breit. Diese Kacheln sind auf jedem Hof belegt. */
+export const WELL = { x: 132, y: 68 } as const;
+export const WELL_TILES = [[131, 68], [132, 68]] as const;
 
 /** Dinge mit festem Platz. `solid` in Kacheln breit, tief 1. */
 export interface Prop { id: string; art: string; x: number; y: number; solid?: number; after?: string; before?: string; use?: string }
 const p = (id: string, art: string, x: number, y: number, o: Partial<Prop> = {}): Prop => ({ id, art, x, y, ...o });
 export const HOF_DINGE: readonly Prop[] = [
   p('briefkasten', 'briefkasten', 128, 64, { solid: 1, use: 'post' }), p('versand', 'versandkiste', 137, 64, { solid: 2, use: 'versand' }), p('freundschaftsbaum', 'freundschaftsbaum', TREE.x, TREE.y, { solid: 1, use: 'freundesbaum' }),
+  p('hofbrunnen', 'hofbrunnen', WELL.x, WELL.y, { solid: 2, use: 'brunnen' }),
 ];
 export const PROPS: readonly Prop[] = [...HOF_DINGE, ...ORTE.dinge];
 

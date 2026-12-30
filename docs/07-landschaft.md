@@ -48,7 +48,7 @@ Boden liegt auf den Ecken der Kacheln: 16 Formen reichen für jeden Verlauf, die
 |---|---|
 | `boden.mjs`, `fels.mjs`, `acker.mjs`, `zaun.mjs`, `pflanzen.mjs`, `bauteile.mjs`, `haus.mjs`, `stall.mjs` | zeichnen die Teile |
 | `szene.mjs`, `hof.mjs` | setzen das Schaubild zusammen |
-| `gebaeude.mjs`, `geraete.mjs`, `raum.mjs`, `nutzpflanzen.mjs`, `tiere.mjs`, `jungtiere.mjs`, `wildtiere.mjs`, `symbole.mjs` | zeichnen Dorf, Werkstätten, Innenräume, Pflanzen, Tiere und Symbole |
+| `gebaeude.mjs`, `geraete.mjs`, `raum.mjs` (Mine), `nutzpflanzen.mjs`, `tiere.mjs`, `jungtiere.mjs`, `wildtiere.mjs`, `symbole.mjs` | zeichnen Dorf, Werkstätten, Innenräume, Pflanzen, Tiere und Symbole |
 | `ausgeben.mjs` | schreibt Vorschaubilder des Frühlings nach `assets`. Das Spiel baut seine Blätter mit `tools/assets` direkt aus den Programmen |
 | `pruefen.mjs` | prüft Nähte, Farben, Ränder, Türhöhen und ob die Dateien aktuell sind |
 | `alt/` | frühere Fassungen, nur zum Nachschlagen |
@@ -56,3 +56,17 @@ Boden liegt auf den Ecken der Kacheln: 16 Formen reichen für jeden Verlauf, die
 ## Noch nicht gezeichnet
 
 Windbewegung der Bäume und Tore in senkrechten Zäunen.
+
+## Innenräume
+
+Seit dem 30.12.2026 neu, Richtschnur ist Stardew Valley. Die Möbel sind selbst gezeichnet.
+
+| Datei | Aufgabe |
+|---|---|
+| `packages/content/src/rooms.ts` | Grundriss als Zeichenkarte, Einrichtung, Plätze der Bewohner, Kinderbetten |
+| `landschaft/zimmer.mjs` | Böden, Tapeten, Täfelungen, Holzarten |
+| `landschaft/moebel.mjs` | Wohnmöbel, Küche, Pflanzen, Teppiche, Kleinigkeiten auf Tischen |
+| `landschaft/einrichtung.mjs` | Läden, Werkstätten, Ställe, Hafen, Turm und Elfenbaum |
+| `landschaft/raumbild.mjs` | setzt Boden, Wände, Holzrahmen, Wandstücke und Schatten zu einem Bild zusammen |
+
+Ein Möbel heißt wie seine Beschreibung, zum Beispiel `bett/nuss/3c74c0/karo`. Nur was in einem Raum steht, landet in `raeume.png`. Übereinander liegende Zimmer brauchen vier Reihen Abstand. `packages/rules/test/raeume.test.ts` prüft Laufwege, Doppelbelegung und Plätze. Fenster, Lampen und Feuer leuchten im Spiel je nach Tageszeit.

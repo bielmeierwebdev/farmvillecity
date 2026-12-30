@@ -35,7 +35,7 @@ export function standOf(s: SaveState, id: string, minute: number): Stand | null 
     const i = (minute - w.since) * PACE; if (i < p.length) { const a = i < 1 ? from : p[Math.floor(i) - 1]!, b = p[Math.floor(i)]!, f = i - Math.floor(i), dx = b[0] - a[0], dy = b[1] - a[1]; return { id, place: 'welt', x: a[0] + dx * f, y: a[1] + dy * f, dir: dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down', moving: true }; }
   }
   if (!inside) return { id, place: 'welt', x: to[0], y: to[1], dir: 'down', moving: false };
-  const room = roomById.get(roomIdOf(s, w.spot.slice(3))); if (!room?.spots.length) return null; const same = NPCS.filter((n) => whereIs(s, n.id, Math.floor(minute))?.spot === w.spot), [x, y] = room.spots[Math.max(0, same.findIndex((n) => n.id === id)) % room.spots.length]!;
+  const room = roomById.get(roomIdOf(s, w.spot.slice(3))); if (!room?.spots.length) return null; const /* Wer hier wohnt, steht am ersten Platz, also hinter der Theke */ same = NPCS.filter((n) => whereIs(s, n.id, Math.floor(minute))?.spot === w.spot).sort((a, b) => Number(b.home === w.spot.slice(3)) - Number(a.home === w.spot.slice(3))), [x, y] = room.spots[Math.max(0, same.findIndex((n) => n.id === id)) % room.spots.length]!;
   return { id, place: room.id, x, y, dir: 'down', moving: false };
 }
 export const feastSpot = (s: SaveState): Cell | null => { const f = feastNow(s); return f ? ((SPOTS[f.spot] ?? null) as Cell | null) : null; };

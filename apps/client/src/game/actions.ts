@@ -1,5 +1,5 @@
-import { cropById, ELVES, GATES, HOUSES, PROPS, roomById, TOOL_AREA, workshopById, type Tool } from '@fc/content';
-import { berriesOn, canTill, dateOf, DECOR_INFO, decorAt, done, forageOf, gateAt, gone, houseStands, isRipe, isWater, key, liorAwake, mineLayout, placeable, seasonOf, thingReady, tileKey, waterKind, type SaveState, type Spot } from '@fc/rules';
+import { cropById, GATES, HOUSES, PROPS, roomById, TOOL_AREA, workshopById, type Tool } from '@fc/content';
+import { berriesOn, canTill, dateOf, DECOR_INFO, decorAt, done, elfFound, forageOf, gateAt, gone, houseStands, isRipe, isWater, key, liorAwake, mineLayout, placeable, seasonOf, thingReady, tileKey, waterKind, type SaveState, type Spot } from '@fc/rules';
 import { act } from '../state/act';
 import { clock } from '../state/clock';
 import { useGame } from '../state/store';
@@ -15,7 +15,7 @@ export interface Stage {
   go(place: string, x: number, y: number, dir: Dir): Promise<void>;
   /** Werkzeug schwingen, n Schläge */
   swing(tool: Tool, x: number, y: number, n?: number): Promise<void>;
-  npcAt(x: number, y: number): string | null; animalAt(x: number, y: number): number | 'pet' | 'horse' | null; foeAt(x: number, y: number): number | null; guestAt(x: number, y: number): Guest | null; kidAt(x: number, y: number): number | null; greet(id: number | 'pet' | 'horse'): void;
+  npcAt(x: number, y: number): string | null; animalAt(x: number, y: number): number | 'pet' | 'horse' | null; foeAt(x: number, y: number): number | null; guestAt(x: number, y: number): Guest | null; kidAt(x: number, y: number): number | null; elfAt(x: number, y: number): number | null; greet(id: number | 'pet' | 'horse'): void;
 }
 const say = (text: string, title?: string) => openPanel({ id: 'text', text, ...(title ? { title } : {}) });
 const state = () => useGame.getState().state!;
@@ -29,6 +29,9 @@ const PANELS: Record<string, () => void> = {
   bett: () => openPanel({ id: 'schlafen' }), kueche: () => openPanel({ id: 'kueche' }), projekte: () => openPanel({ id: 'projekte' }), freunde: () => openPanel({ id: 'freunde' }), schmiede: () => openPanel({ id: 'schmiede' }), museum: () => openPanel({ id: 'museum' }), tiere: () => openPanel({ id: 'tiere' }), bauen: () => openPanel({ id: 'bauen' }), kostueme: () => openPanel({ id: 'aussehen' }), freundesbaum: () => openPanel({ id: 'freundesbaum' }), kleider: () => openPanel({ id: 'aussehen', home: true }),
   post: () => openPanel({ id: 'post' }), versand: () => openPanel({ id: 'versand' }), brett: () => openPanel({ id: 'kalender' }), marktstand: () => openPanel({ id: 'laden', shop: 'marktstand' }), eigenstand: () => openPanel({ id: 'versand' }), faehre: () => openPanel({ id: 'faehre' }), tagebuch: () => { void act('diary'); },
 };
+/** Eine Elfe finden oder besuchen */
+async function meet(id: number) { const s = state(), first = !elfFound(s, id); if (first || s.world.elves[id] !== s.clock.dayIndex) { if (!(await act('elf', { id }))) return; if (first) sfx('kichern'); } openPanel({ id: 'elfe', elf: id, here: true, first }); }
+const fill = async (st: Stage, x: number, y: number) => { await st.swing('giesskanne', x, y); sfx('platsch'); if (await act('refill')) toast({ text: 'Die Gießkanne ist voll.' }); };
 /** Anfassen, ansprechen, ernten: alles, was ohne Werkzeug geht. Gibt zurück, ob etwas geschah. */
 export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
   const s = state(), { place } = st, npc = st.npcAt(x, y); if (npc) { openPanel({ id: 'gespraech', npc }); return true; }
@@ -43,10 +46,10 @@ export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
     const l = mineLayout(place.seed!, place.level!); if (l.start[0] === x && l.start[1] === y) { openPanel({ id: 'aufzug' }); return true; }
     const g = s.mine.gone.find((k) => k === `${place.level}:s${x},${y}`); if (g) { const next = place.level! + 1; if (await act('mine', { level: next })) { const n = mineLayout(state().mine.seed, next); await st.go(`mine:${next}`, n.start[0], n.start[1] + 1, 'down'); } return true; }
     if (l.chest?.[0] === x && l.chest[1] === y) { await act('mineChest'); return true; }
-    const e = ELVES.find((q) => q.level === place.level && q.x === x && q.y === y); if (e) { await act('elf', { id: e.id }); say(e.text, e.name); return true; } return false;
+    const e = st.elfAt(x, y); if (e !== null) { await meet(e); return true; } return false;
   }
   if (tableAt(s, x, y)) { openPanel({ id: 'festtafel' }); return true; }
-  const elf = ELVES.find((e) => !e.level && e.x === x && e.y === y); if (elf && s.world.elves[elf.id] !== s.clock.dayIndex) { const first = !(elf.id in s.world.elves); if (await act('elf', { id: elf.id })) say(first ? elf.text : 'Es kichert, und weg ist es.', elf.name); return true; }
+  const elf = st.elfAt(x, y); if (elf !== null) { await meet(elf); return true; }
   if (forageOf(s).some((f) => f.x === x && f.y === y)) { await act('pick', { x, y }); return true; }
   const t = s.farm.tiles[key(x, y)]; if (t && isRipe(t)) { await act('harvest', { x, y, green: false }); return true; }
   const thing = s.farm.things[key(x, y)];
@@ -54,6 +57,7 @@ export async function touch(st: Stage, x: number, y: number): Promise<boolean> {
   const prop = PROPS.find((p) => { const n = p.solid ?? 1, l = p.x - Math.floor(n / 2); return p.use && (!p.after || done(s, p.after)) && !(p.before && done(s, p.before)) && y === p.y && x >= l && x < l + n; });
   if (prop?.use === 'mine') { if (!s.world.flags.includes('felssturz')) { say('Der Eingang ist verschüttet.'); return true; } openPanel({ id: 'aufzug' }); return true; }
   if (prop?.use === 'sockel') { if (!s.world.flags.includes('lior')) await act('wakeLior'); else say(liorAwake(s, clock.minute) ? 'Der Sockel ist leer. Lior ist unterwegs.' : 'Lior schläft als Stein. Bei Dämmerung wacht er auf.'); return true; }
+  if (prop?.use === 'brunnen') { await fill(st, x, y); return true; }
   if (prop) { PANELS[prop.use!]?.(); return true; }
   const d = decorAt(s, x, y); if ((d === 'i' || d === 'h') && berriesOn(d, seasonOf(s))) { await act('clear', { x, y }); return true; } if (d === 'z') { await act('clear', { x, y }); return true; }
   const g = gateAt(s, x, y); if (g) { if (g.id === 'felssturz' && s.clock.dayIndex >= 4) await act('gate', { id: g.id }); else say(GATES.find((q) => q.id === g.id)!.hint, g.name); return true; }
@@ -80,7 +84,7 @@ export async function useHand(st: Stage, x: number, y: number): Promise<void> {
     const pond = place.kind === 'mine' && mineLayout(place.seed!, place.level!).pond.some((p) => p[0] === x && p[1] === y), w = pond ? 'mine' : place.kind === 'welt' ? waterKind(x, y) : null; if (!w) { toast({ text: 'Die Angel braucht Wasser vor sich.', kind: 'fehler' }); return; }
     await st.swing('angel', x, y); const e = await act('cast', { water: w }), b = e?.find((q) => q.type === 'bite'); if (b?.type === 'bite') openPanel({ id: 'angeln', hard: b.hard }); return;
   }
-  if (tool === 'giesskanne') { if (place.kind === 'welt' && isWater(x, y)) { await st.swing(tool, x, y); await act('refill'); toast({ text: 'Die Gießkanne ist voll.' }); return; } if (!field) return; await st.swing(tool, x, y); const all = area(tool, s, x, y, st.dir).filter(([a, b]) => s.farm.tiles[tileKey(a, b, green)]); await act('water', { tiles: all.length ? all : [[x, y]], green }); return; }
+  if (tool === 'giesskanne') { if (place.kind === 'welt' && isWater(x, y)) { await fill(st, x, y); return; } if (!field) return; await st.swing(tool, x, y); const all = area(tool, s, x, y, st.dir).filter(([a, b]) => s.farm.tiles[tileKey(a, b, green)]); await act('water', { tiles: all.length ? all : [[x, y]], green }); return; }
   if (tool === 'hacke') { if (!field) return; await st.swing(tool, x, y); const all = area(tool, s, x, y, st.dir).filter(([a, b]) => canTill(s, a, b, green)); await act('till', { tiles: all.length ? all : [[x, y]], green }); return; }
   if (place.kind === 'mine') { if (tool !== 'spitzhacke') return; const r = mineLayout(place.seed!, place.level!).rocks.find((q) => q.x === x && q.y === y && !gone(s, `r${q.i}`, place.level)); await st.swing(tool, x, y, r ? 2 : 1); if (r) await act('rock', { i: r.i }); return; }
   if (!field) return;

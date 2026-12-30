@@ -9,6 +9,7 @@ export { canTill, inGreen, isRipe, needDays, placeable, stageOf, thingReady, til
 export { knows, sellPrice, workshopReady, shopOpen, stock, valueOf, workMinutes } from './work';
 export { around, giftLeft, HEART, hearts, isBirthday, liorAwake, relation, sceneFor, taste, whereIs, type Taste, type Where } from './social';
 export { museumTakes, openProjects, receiveGift, stillNeeded } from './town';
+export { crewOf, elfFound, elfHearts, elfHere, elvesOnFarm } from './elves';
 export { fishHere } from './fishing';
 export { gone, M_H, M_W, mineLayout, shaftAt, type Foe, type Layout, type Rock } from './mine';
 export { feastNow, feastRunning, juryTakes, partnerOf, rivals } from './feast';

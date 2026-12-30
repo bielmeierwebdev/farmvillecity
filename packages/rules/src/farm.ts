@@ -22,7 +22,7 @@ export function till(c: Ctx, tiles: Spot[], green: boolean) {
 }
 export function untill(c: Ctx, x: number, y: number, green: boolean) { const k = tileKey(x, y, green), t = c.s.farm.tiles[k]; need(t, 'Hier ist kein Beet.'); delete c.s.farm.tiles[k]; }
 export function water(c: Ctx, tiles: Spot[], green: boolean) {
-  area(c, 'giesskanne', tiles); need(c.s.player.water > 0, 'Die Gießkanne ist leer. Füll sie am Wasser auf.');
+  area(c, 'giesskanne', tiles); need(c.s.player.water > 0, 'Die Gießkanne ist leer. Füll sie am Brunnen auf.');
   const dry = tiles.map(([x, y]) => c.s.farm.tiles[tileKey(x, y, green)]).filter((t): t is Tile => !!t && !t.w).slice(0, c.s.player.water); need(dry.length, 'Hier gibt es nichts zu gießen.');
   tire(c, effort(c.s, 'landwirtschaft', 1.6) * (1 + (dry.length - 1) * 0.2)); for (const t of dry) t.w = true; c.s.player.water -= dry.length; count(c, 'gegossen', dry.length);
 }
@@ -40,12 +40,17 @@ export const needDays = (crop: Crop, t: Tile) => (t.f === 'wachstumsduenger' ? M
 export const isRipe = (t: Tile) => { const c = t.crop && cropById.get(t.crop.id); return !!c && t.crop!.age >= needDays(c, t); };
 /** Bildnummer: 0 Saat, 1 Keim, 2 jung, 3 fast reif, 4 reif, 5 abgeerntet */
 export function stageOf(t: Tile): number { const c = t.crop && cropById.get(t.crop.id); if (!c) return 0; const d = needDays(c, t), a = t.crop!.age; return a >= d ? 4 : t.crop!.cut ? 5 : a === 0 ? 0 : a < d * 0.4 ? 1 : a < d * 0.75 ? 2 : 3; }
-export function harvest(c: Ctx, x: number, y: number, green: boolean) {
-  const t = c.s.farm.tiles[tileKey(x, y, green)], crop = t?.crop && cropById.get(t.crop.id); need(t && crop && isRipe(t), 'Hier ist noch nichts reif.');
-  const f = t.f === 'guter-duenger' ? 6 : t.f === 'duenger' ? 3 : 0, q = rollQuality(c, power(c.s, 'landwirtschaft'), f), n = (crop.yield ?? 1) + (c.random() < 0.05 ? 1 : 0);
-  give(c, crop.id, 1, q); if (n > 1) give(c, crop.id, n - 1);
+/** Nimmt eine reife Pflanze vom Feld. Wohin sie kommt, entscheidet `put`. */
+export function reap(c: Ctx, t: Tile, bonus: number, put: (id: string, n: number, q: number) => void): Crop {
+  const crop = cropById.get(t.crop!.id)!;
+  const f = t.f === 'guter-duenger' ? 6 : t.f === 'duenger' ? 3 : 0, q = rollQuality(c, bonus, f), n = (crop.yield ?? 1) + (c.random() < 0.05 ? 1 : 0);
+  put(crop.id, 1, q); if (n > 1) put(crop.id, n - 1, 0);
   if (crop.regrow) t.crop = { id: crop.id, age: needDays(crop, t) - crop.regrow, cut: true }; else delete t.crop;
-  count(c, 'geerntet'); see(c, 'sorten', crop.id); gainXp(c, 'landwirtschaft', Math.max(4, Math.round(6 + crop.price / 12)));
+  see(c, 'sorten', crop.id); return crop;
+}
+export function harvest(c: Ctx, x: number, y: number, green: boolean) {
+  const t = c.s.farm.tiles[tileKey(x, y, green)]; need(t && isRipe(t), 'Hier ist noch nichts reif.'); const crop = reap(c, t, power(c.s, 'landwirtschaft'), (id, n, q) => give(c, id, n, q));
+  count(c, 'geerntet'); gainXp(c, 'landwirtschaft', Math.max(4, Math.round(6 + crop.price / 12)));
 }
 
 /** Räumt Bäume, Steine und Unkraut. Ein Befehl steht für alle Schläge zusammen. */

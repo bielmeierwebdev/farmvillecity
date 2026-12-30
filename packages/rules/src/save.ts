@@ -1,4 +1,4 @@
-import { DECOR, findItem, LOOKS, SEASONS, SKILLS, START_COINS, TOOLS, TREE, WEATHERS } from '@fc/content';
+import { DECOR, ELF_JOB_IDS, findItem, LOOKS, SEASONS, SKILLS, START_COINS, TOOLS, TREE, WEATHERS, WELL_TILES } from '@fc/content';
 import { z } from 'zod';
 import { rollWeather, type Random } from './weather';
 
@@ -6,7 +6,7 @@ import { rollWeather, type Random } from './weather';
  * Format des Spielstands. Ändert sich der Aufbau, wird SAVE_VERSION um eins erhöht und in UPGRADES
  * ein Schritt ergänzt, der einen alten Stand in den neuen verwandelt. So bleiben auch alte Sicherungen lesbar.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export const nameRule = (label: string) => z.string().transform((s) => s.normalize('NFC').trim().replace(/\s+/g, ' ')).pipe(
   z.string().min(2, `${label} braucht mindestens 2 Zeichen.`).max(16, `${label} darf höchstens 16 Zeichen haben.`)
@@ -42,6 +42,8 @@ export type Relation = z.infer<typeof RelationSchema>;
 /** Kind im Haushalt. born = Tag der Ankunft, hugged = Tag der letzten Umarmung */
 export const KidSchema = z.object({ id: int, name: z.string(), skin: z.enum(LOOKS.skin), hairColor: z.enum(LOOKS.hairColor), top: z.enum(LOOKS.top), hair: z.enum(['kurz', 'zopf', 'locken']), born: int, love: z.int().min(0).max(1000), hugged: z.int() });
 export type Kid = z.infer<typeof KidSchema>;
+export const ElfSchema = z.object({ love: z.int().min(0).max(500), job: z.enum(ELF_JOB_IDS).nullable(), days: int, rest: int, gift: z.int() });
+export type ElfState = z.infer<typeof ElfSchema>;
 export const LetterSchema = z.object({ id: z.string(), from: z.string(), title: z.string(), text: z.string(), day: int, read: z.boolean(), items: z.array(StackSchema), coins: int });
 export type Letter = z.infer<typeof LetterSchema>;
 
@@ -57,7 +59,7 @@ export const SaveSchema = z.object({
   animals: z.object({ list: z.array(AnimalSchema), nextId: int, pet: z.object({ kind: z.enum(['hund', 'katze']), name: z.string(), love: int, petted: z.boolean() }).nullable(), horse: z.string().nullable() }),
   social: z.object({ people: z.record(z.string(), RelationSchema), married: z.string().nullable(), wedding: z.object({ who: z.string(), day: int }).nullable(), /** Tag der Hochzeit */ since: int.nullable(), kids: z.array(KidSchema).max(2), /** Tag, an dem das nächste Kind kommt */ expect: int.nullable() }),
   /** cut: gefällt oder geräumt am Tag. taken: heute gesammelte Funde. given: Material für das laufende Projekt */
-  world: z.object({ cut: z.record(z.string(), int), taken: z.array(z.string()), done: z.array(z.string()), given: z.record(z.string(), int), site: z.object({ id: z.string(), days: int }).nullable(), flags: z.array(z.string()), elves: z.record(z.string(), int), museum: z.array(z.string()) }),
+  world: z.object({ cut: z.record(z.string(), int), taken: z.array(z.string()), done: z.array(z.string()), given: z.record(z.string(), int), site: z.object({ id: z.string(), days: int }).nullable(), flags: z.array(z.string()), elves: z.record(z.string(), int), /** gefundene Elfen: Zuneigung, Aufgabe auf dem Hof, übrige Arbeits- oder Ruhetage, Tag des letzten Geschenks */ crew: z.record(z.string(), ElfSchema), museum: z.array(z.string()) }),
   mine: z.object({ deepest: int, level: int, seed: int, gone: z.array(z.string()), hurt: z.record(z.string(), int) }),
   stats: z.object({ counts: z.record(z.string(), int), seen: z.record(z.string(), z.array(z.string())), done: z.array(z.string()) }),
   mail: z.array(LetterSchema),
@@ -73,13 +75,24 @@ const fresh = (): Omit<SaveState, 'version' | 'profile' | 'clock' | 'wallet'> =>
   bag: { slots: [{ id: 'saat-pastinake', q: 0, n: 15 }, ...Array<null>(START_SLOTS - 1).fill(null)], bin: [], recipes: [] },
   farm: { tiles: {}, things: {}, buildings: { haus: 1 }, site: null, land: [], hay: 0 },
   animals: { list: [], nextId: 1, pet: null, horse: null }, social: { people: {}, married: null, wedding: null, since: null, kids: [], expect: null },
-  world: { cut: {}, taken: [], done: [], given: {}, site: null, flags: [], elves: {}, museum: [] }, mine: { deepest: 0, level: 0, seed: 1, gone: [], hurt: {} }, stats: { counts: {}, seen: {}, done: [] },
+  world: { cut: {}, taken: [], done: [], given: {}, site: null, flags: [], elves: {}, crew: {}, museum: [] }, mine: { deepest: 0, level: 0, seed: 1, gone: [], hurt: {} }, stats: { counts: {}, seen: {}, done: [] },
   mail: [{ id: 'willkommen', from: 'Adele Winterstein, Bürgermeisterin', title: 'Willkommen!', text: 'Schön, dass du da bist. Der Hof gehört jetzt dir, samt Unkraut. Fünfzehn Pastinakensamen liegen in deinem Rucksack: Boden hacken, säen, jeden Tag gießen, nach vier Tagen ernten. Was du verkaufen willst, legst du in die Kiste neben dem Haus. Und sag den Leuten im Dorf Guten Tag. Sie tun, als wären sie nicht neugierig.', day: 0, read: false, items: [], coins: 0 }], feast: null,
 });
 export function newSave(profile: Profile & { look?: Look }, random: Random): SaveState {
   return { version: SAVE_VERSION, profile: { ...profile, look: profile.look ?? START_LOOK }, clock: { dayIndex: 0, weather: 'sonnig', tomorrow: rollWeather(1, random), minute: 0, rolls: 0 }, wallet: { coins: START_COINS, tokens: 0 }, ...fresh() };
 }
 
+/** Macht Kacheln auf dem Hof frei. Werkstätten ziehen samt Auftrag um, alles andere kommt mit der Post zurück. */
+function vacate(farm: { tiles: Record<string, unknown>; things: Record<string, Thing> }, spots: readonly (readonly [number, number])[]) {
+  const things = { ...farm.things }, tiles = { ...farm.tiles }, items: Stack[] = [], taken = new Set([...spots, [TREE.x, TREE.y], ...WELL_TILES].map((p) => p.join()));
+  for (const p of spots) {
+    const k = p.join(), thing = things[k]; delete things[k]; const crop = (tiles[k] as Tile | undefined)?.crop; delete tiles[k]; if (crop && findItem(`saat-${crop.id}`)) items.push({ id: `saat-${crop.id}`, q: 0, n: 1 }); if (!thing) continue;
+    const free = thing.t === undefined ? undefined : Array.from({ length: 60 }, (_, i) => [124 - (i % 8), 65 + Math.floor(i / 8)] as const).find(([x, y]) => !things[`${x},${y}`] && !tiles[`${x},${y}`] && !taken.has(`${x},${y}`) && DECOR[y]![x] === ' ');
+    if (free) { things[free.join()] = thing; continue; }
+    const id = thing.k === 'baum' ? `setzling-${thing.tree}` : thing.k; if (findItem(id)) items.push({ id, q: 0, n: 1 }); items.push(...(thing.items ?? []).filter((x) => x !== null));
+  }
+  return { farm: { ...farm, tiles, things }, items };
+}
 export type Upgrade = (old: Record<string, unknown>) => Record<string, unknown>;
 /** UPGRADES[1] macht aus Version 1 die Version 2 und so weiter. */
 export const UPGRADES: Record<number, Upgrade> = {
@@ -87,11 +100,13 @@ export const UPGRADES: Record<number, Upgrade> = {
   1: (old) => ({ ...fresh(), ...old, profile: { ...(old.profile as object), look: START_LOOK }, clock: { ...(old.clock as object), minute: 0, rolls: 0 }, wallet: { ...(old.wallet as object), tokens: 0 } }),
   // Version 3 bringt Hüte, Zubehör, Kinder und den Freundschaftsbaum. Was auf dem Platz des Baums stand, kommt mit der Post zurück.
   2: (old) => {
-    const profile = old.profile as { look?: object }, social = old.social as { married: string | null }, clock = old.clock as { dayIndex: number }, farm = old.farm as { tiles: Record<string, unknown>; things: Record<string, Thing> }, mail = old.mail as Letter[], at = `${TREE.x},${TREE.y}`, thing = farm.things[at], { [at]: _t, ...rest } = farm.things, { [at]: _f, ...tiles } = farm.tiles;
-    // Eine Werkstatt zieht samt Auftrag auf das nächste freie Feld um
-    const works = thing?.t !== undefined, free = works ? Array.from({ length: 60 }, (_, i) => [124 - (i % 8), 65 + Math.floor(i / 8)] as const).find(([x, y]) => !rest[`${x},${y}`] && !tiles[`${x},${y}`] && DECOR[y]![x] === ' ') : undefined, things = free ? { ...rest, [free.join()]: thing! } : rest;
-    const items: Stack[] = thing && !works ? [...(thing.k !== 'baum' && findItem(thing.k) ? [{ id: thing.k, q: 0, n: 1 }] : thing.tree && findItem(`setzling-${thing.tree}`) ? [{ id: `setzling-${thing.tree}`, q: 0, n: 1 }] : []), ...(thing.items ?? []).filter((x) => x !== null)] : [];
-    return { ...old, profile: { ...profile, look: { ...START_LOOK, ...profile.look } }, social: { ...social, since: social.married ? clock.dayIndex : null, kids: [], expect: null }, farm: { ...farm, tiles, things }, mail: items.length ? [{ id: 'baumplatz', from: 'Jaro Lindner', title: 'Dein Freundschaftsbaum', text: 'Neben deinem Haus steht jetzt ein junger Baum. Für jeden Menschen, der dir nah ist und auf seinem Hof werkelt, macht er eine Blüte auf. Was dort stand, liegt bei.', day: clock.dayIndex, read: false, items, coins: 0 }, ...mail] : mail };
+    const profile = old.profile as { look?: object }, social = old.social as { married: string | null }, clock = old.clock as { dayIndex: number }, mail = old.mail as Letter[], { farm, items } = vacate(old.farm as Parameters<typeof vacate>[0], [[TREE.x, TREE.y]]);
+    return { ...old, profile: { ...profile, look: { ...START_LOOK, ...profile.look } }, social: { ...social, since: social.married ? clock.dayIndex : null, kids: [], expect: null }, farm, mail: items.length ? [{ id: 'baumplatz', from: 'Jaro Lindner', title: 'Dein Freundschaftsbaum', text: 'Neben deinem Haus steht jetzt ein junger Baum. Für jeden Menschen, der dir nah ist und auf seinem Hof werkelt, macht er eine Blüte auf. Was dort stand, liegt bei.', day: clock.dayIndex, read: false, items, coins: 0 }, ...mail] : mail };
+  },
+  // Version 4 bringt den Brunnen vor dem Haus und Elfen, die auf dem Hof helfen. Wer schon gefunden ist, bleibt gefunden.
+  3: (old) => {
+    const world = old.world as { elves: Record<string, number> }, clock = old.clock as { dayIndex: number }, mail = old.mail as Letter[], { farm, items } = vacate(old.farm as Parameters<typeof vacate>[0], WELL_TILES);
+    return { ...old, farm, world: { ...world, crew: Object.fromEntries(Object.keys(world.elves).map((k) => [k, { love: 100, job: null, days: 0, rest: 0, gift: -1 }])) }, mail: [{ id: 'brunnen', from: 'Jaro Lindner', title: 'Dein Brunnen', text: `Vor deinem Haus steht jetzt ein Brunnen. Gießkanne in die Hand, hingehen, voll.${items.length ? ' Was dort stand, liegt bei.' : ''} Ich bin auf Wasser gestoßen, als ich eigentlich etwas anderes gesucht habe.`, day: clock.dayIndex, read: false, items, coins: 0 }, ...mail] };
   },
 };
 

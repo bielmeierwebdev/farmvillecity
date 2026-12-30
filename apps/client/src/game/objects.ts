@@ -1,7 +1,7 @@
 import { FRUIT_TREES, HOUSES, LOOKS, PROPS, workshopById } from '@fc/content';
-import { berriesOn, dateOf, decorAt, done, forageOf, gateOpen, hash, houseStands, isRipe, key, liorAwake, stageOf, thingReady, treeStage, workshopReady, type SaveState } from '@fc/rules';
+import { berriesOn, blocked, dateOf, decorAt, done, forageOf, gateOpen, hash, houseStands, isRipe, key, liorAwake, stageOf, thingReady, treeStage, workshopReady, type SaveState } from '@fc/rules';
 import { feastSprites, guests } from './feast';
-import { CHUNK } from './ground';
+import { CHUNK, turf } from './ground';
 
 /** Kleines Bild, das an einem Sprite hängt: Blüten im Baum, Speisen auf der Tafel. x und y wie dort */
 export interface Deco { sheet: 'fest' | 'symbole'; frame: string; x: number; y: number }
@@ -16,7 +16,7 @@ const at = (frame: string, x: number, y: number, o: Partial<Sprite> = {}): Sprit
 export function spritesIn(s: SaveState, cx: number, cy: number, night: boolean): Sprite[] {
   const out: Sprite[] = [], X = cx * CHUNK, Y = cy * CHUNK, { season } = dateOf(s.clock.dayIndex), inside = (x: number, y: number) => x >= X && y >= Y && x < X + CHUNK && y < Y + CHUNK, winter = season === 'winter';
   for (let y = Y; y < Y + CHUNK; y++) for (let x = X; x < X + CHUNK; x++) {
-    const d = decorAt(s, x, y), v = hash(x, y, 3); if (d === ' ') continue;
+    const d = decorAt(s, x, y), v = hash(x, y, 3); if (d === ' ') { const g = turf(x, y) && !s.farm.tiles[key(x, y)] && !s.farm.things[key(x, y)] && !blocked(s, x, y) ? hash(x, y, 63) : 1; if (g < 0.3 && !(winter && g < 0.18)) out.push(at(g < 0.06 ? 'margerite' : g < 0.11 ? 'butterblume' : g < 0.18 ? 'klee' : GRASSES[Math.floor(g * 100) % 3]!, x, y, { shadow: false })); continue; }
     if (TREE[d]) out.push(at(`${TREE[d]}-${v > 0.5 ? 1 : 0}`, x, y, { tall: true }));
     else if (d === 'i') out.push(at(berriesOn(d, season) ? 'beerenbusch' : 'busch', x, y)); else if (d === 'h') out.push(at('hasel', x, y));
     else if (SMALL[d]) out.push(at(SMALL[d]!, x, y)); else if (d === 'c') out.push(at(WEEDS[Math.floor(v * 3)]!, x, y)); else if (d === 'G') out.push(at(GRASSES[Math.floor(v * 3)]!, x, y, { shadow: false }));
@@ -27,7 +27,7 @@ export function spritesIn(s: SaveState, cx: number, cy: number, night: boolean):
   const blossoms = (x: number, y: number): Deco[] => guests.list.filter((g) => g.active).slice(0, 30).map((g, i, all) => { const d = Math.sqrt((i + 0.6) / Math.max(12, all.length)), a = i * 2.4 + 0.5; return { sheet: 'fest', frame: `bluete-${Math.max(0, (LOOKS.top as readonly string[]).indexOf(g.look.top))}`, x: Math.round(x + Math.cos(a) * d * 23), y: Math.round(y - 45 + Math.sin(a) * d * 18) }; });
   for (const p of PROPS) {
     if (!inside(p.x, p.y) || (p.after && !done(s, p.after)) || (p.before && done(s, p.before))) continue; const n = p.solid ?? 1, x = (p.x - Math.floor(n / 2) + n / 2) * 16, lit = night && p.art === 'strassenlaterne'; if (p.art === 'freundschaftsbaum') { const b = at('freundschaftsbaum-0', p.x, p.y, { tall: true }); out.push({ ...b, deco: blossoms(b.x, b.y) }); continue; }
-    out.push({ sheet: 'dinge', frame: lit ? `${p.art}-an` : p.id === 'briefkasten' && s.mail.some((m) => !m.read) ? 'briefkasten-an' : p.id === 'versand' && s.bag.bin.length > 0 ? 'versandkiste-an' : p.art, x, y: p.y * 16 + 13, shadow: true, ...(lit ? { light: 92 } : {}), ...(p.art === 'mine' ? { tall: true } : {}) });
+    out.push({ sheet: 'dinge', frame: lit ? `${p.art}-an` : p.id === 'briefkasten' && s.mail.some((m) => !m.read) ? 'briefkasten-an' : p.id === 'versand' && s.bag.bin.length > 0 ? 'versandkiste-an' : p.art, x, y: p.y * 16 + 13, shadow: true, ...(lit ? { light: 92 } : {}), ...(p.art === 'mine' || p.art === 'hofbrunnen' ? { tall: true } : {}) });
     if (p.id === 'sockel' && !(liorAwake(s, s.clock.minute) && s.world.flags.includes('lior'))) out.push({ sheet: 'fest', frame: 'steinfigur', x, y: p.y * 16 - 4, z: p.y * 16 + 14 });
   }
   for (const [k, t] of Object.entries(s.farm.things)) {

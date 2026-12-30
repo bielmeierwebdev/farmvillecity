@@ -1,10 +1,10 @@
-import { ACHIEVEMENTS, ELVES, FISH, HOUSES, item, ITEMS, MUSEUM_EXTRA, PROJECTS, projectById, SKILL_NAMES, SKILLS, TERRAIN, WORLD_H, WORLD_W } from '@fc/content';
+import { ACHIEVEMENTS, FISH, HOUSES, item, ITEMS, MUSEUM_EXTRA, PROJECTS, projectById, SKILL_NAMES, SKILLS, TERRAIN, WORLD_H, WORLD_W } from '@fc/content';
 import { done, dateOf, farmLevel, formatDate, gateOpen, houseStands, mineLayout, MAX_LEVEL, museumTakes, openProjects, playerLevel, skill, stillNeeded, xpFor, type SaveState } from '@fc/rules';
 import { useEffect, useRef, useState } from 'react';
 import { stage } from '../../game/stage';
 import { act } from '../../state/act';
 import { useGame } from '../../state/store';
-import { closePanel } from '../../state/ui';
+import { closePanel, openPanel } from '../../state/ui';
 import { Calendar } from '../Calendar';
 import { Icon } from '../Icon';
 import { Button } from '../parts';
@@ -24,15 +24,14 @@ export function Museum({ s }: { s: SaveState }) {
 }
 export function Mail({ s }: { s: SaveState }) {
   const [id, setId] = useState<string | null>(null), l = s.mail.find((m) => m.id === id);
-  if (l) return <Window title={l.title}><p className="letter">{l.text}</p><p className="sub">{l.from}, {formatDate(l.day)}</p><Button kind="quiet" onClick={() => setId(null)}>Alle Briefe</Button></Window>;
+  if (l) return <Window title={l.title}><p className="letter">{l.text}</p><p className="sub">{l.from}, {formatDate(l.day)}</p>{l.id === 'elfenliste' && <Button onClick={() => openPanel({ id: 'elfen' })}>Liste ansehen</Button>}<Button kind="quiet" onClick={() => setId(null)}>Alle Briefe</Button></Window>;
   return <Window title="Post"><ul className="list">{s.mail.map((m) => <Row key={m.id} icon="z-brief" title={m.read ? m.title : <mark>{m.title}</mark>} sub={`${m.from}, ${formatDate(m.day)}`}><Button kind={m.read ? 'quiet' : 'main'} onClick={() => { setId(m.id); if (!m.read) void act('read', { id: m.id }); }}>{m.items.length ? 'Öffnen' : 'Lesen'}</Button></Row>)}{!s.mail.length && <li className="sub">Der Kasten ist leer.</li>}</ul></Window>;
 }
 export function Progress({ s }: { s: SaveState }) {
-  const [tab, setTab] = useState<'koennen' | 'erfolge' | 'elfen' | 'flut'>('koennen'), found = Object.keys(s.world.elves).length, flut = s.world.flags.filter((f) => f.startsWith('flut')).length;
-  return <Window title="Fortschritt" wide><Tabs list={[['koennen', 'Können'], ['erfolge', `Erfolge (${s.stats.done.length} von ${ACHIEVEMENTS.length})`], ['elfen', `Elfen (${found} von ${ELVES.length})`], ['flut', `Flutnacht (${flut} von 9)`]]} now={tab} onPick={setTab} />
+  const [tab, setTab] = useState<'koennen' | 'erfolge' | 'flut'>('koennen'), flut = s.world.flags.filter((f) => f.startsWith('flut')).length;
+  return <Window title="Fortschritt" wide><Tabs list={[['koennen', 'Können'], ['erfolge', `Erfolge (${s.stats.done.length} von ${ACHIEVEMENTS.length})`], ['flut', `Flutnacht (${flut} von 9)`]]} now={tab} onPick={setTab} />
     {tab === 'koennen' && <><p>{s.profile.playerName} ist Stufe {playerLevel(s)}, {s.profile.farmName} ist Hofstufe {farmLevel(s)}.</p><ul className="list">{SKILLS.map((k) => { const l = skill(s, k), xp = s.player.xp[k], a = l ? xpFor(l) : 0, b = xpFor(l + 1); return <li key={k} className="skill"><b>{SKILL_NAMES[k]}</b><span>{l}</span><span className="meter"><i style={{ width: `${l >= MAX_LEVEL ? 100 : ((xp - a) / (b - a)) * 100}%` }} /></span></li>; })}</ul></>}
     {tab === 'erfolge' && <ul className="list">{ACHIEVEMENTS.map((a) => { const ok = s.stats.done.includes(a.id), v = Math.min(a.goal, s.stats.counts[a.stat] ?? 0); return <Row key={a.id} icon="z-pokal" title={ok ? <mark>{a.name}</mark> : a.name} sub={`${a.desc} ${v.toLocaleString('de-DE')} von ${a.goal.toLocaleString('de-DE')}, Belohnung ${a.coins.toLocaleString('de-DE')} Münzen`} />; })}</ul>}
-    {tab === 'elfen' && <ul className="list">{ELVES.map((e) => <Row key={e.id} icon="z-elfe" title={e.id in s.world.elves ? e.name : '???'} sub={e.id in s.world.elves ? `${e.area}. ${e.text}` : `${e.area}. ${e.hint}`} />)}</ul>}
     {tab === 'flut' && <p>{flut ? `Du kennst ${flut} von neun Bruchstücken der Flutnacht. Die Szenen kannst du bei den Bewohnern noch einmal erleben.` : 'Vor zwanzig Jahren kam die Flut. Wer dich gut kennt, erzählt vielleicht davon.'}</p>}
   </Window>;
 }

@@ -2,6 +2,7 @@ import type { SaveState } from '@fc/rules';
 import { useUi } from '../state/ui';
 import { Bag, Chest, Shipping } from './panels/Bag';
 import { Morning, Options, Sleep } from './panels/Day';
+import { ElfList, ElfPanel } from './panels/Elves';
 import { KidPanel, Naming } from './panels/Family';
 import { FeastPanel } from './panels/Feast';
 import { Fishing } from './panels/Fish';
@@ -24,6 +25,7 @@ export function Panels({ s }: { s: SaveState }) {
     case 'projekte': return <Projects s={s} />; case 'museum': return <Museum s={s} />; case 'post': return <Mail s={s} />; case 'erfolge': return <Progress s={s} />; case 'kalender': return <CalendarPanel s={s} />; case 'karte': return <MapPanel s={s} />; case 'faehre': return <Ferry s={s} />; case 'aufzug': return <Lift s={s} />;
     case 'angeln': return <Fishing hard={p.hard} />; case 'fest': return <FeastPanel s={s} />; case 'freunde': return <Friends s={s} />; case 'aussehen': return <Wardrobe s={s} home={!!p.home} />;
     case 'gast': return <GuestPanel s={s} id={p.guest} />; case 'festtafel': return <FeastTable s={s} />; case 'freundesbaum': return <FriendTree />; case 'freund': return <FriendCard friend={p.friend} />; case 'kind': return <KidPanel s={s} id={p.kid} />; case 'taufe': return <Naming s={s} />;
+    case 'elfen': return <ElfList s={s} />; case 'elfe': return <ElfPanel key={p.elf} s={s} id={p.elf} here={!!p.here} first={!!p.first} />;
     case 'willkommen': return <Welcome s={s} />; case 'hilfe': return <HelpPanel s={s} />; case 'schlafen': return <Sleep />; case 'morgen': return <Morning s={s} day={p.day} />; case 'einstellungen': return <Options s={s} />;
     default: return null;
   }

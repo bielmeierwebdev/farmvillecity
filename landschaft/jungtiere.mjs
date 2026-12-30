@@ -4,7 +4,7 @@ const S = [0, 1, 0, -1], K = '#1c1020', a = '#ffffff';
  * o.P Farben, o.bein [hell, dunkel, Huf hell, Huf dunkel, Breite, Länge, Reihen Huf], o.vx Beine von vorn, o.sx Beine von der Seite (hinten fern, vorn fern, hinten nah, vorn nah),
  * vorn, hinten, seite: Teile [dx, Höhe der Oberkante über dem Boden, Zeilen, hüpft der Kopf versetzt] in Malreihenfolge
  */
-const jung = (w, h, o) => [w, h, (b, x, y, r, f) => {
+export const jung = (w, h, o) => [w, h, (b, x, y, r, f) => {
   const s = S[f], hop = f % 2, [c1, c2, h1, h2, bw, len, n] = o.bein, bein = (X, y1, fern) => b.rect(X, y - len, bw, y1 - y + len, (_, Y, i) => (Y >= y1 - n ? (fern || i === bw - 1 ? h2 : h1) : fern || (i === bw - 1 && bw > 1) ? c2 : c1));
   if (r === 2) { const [a0, a1, a2, a3] = o.sx; bein(x + a0 - s, y - (s > 0 ? 1 : 0), true); bein(x + a1 + s, y - (s < 0 ? 1 : 0), true); bein(x + a2 + s, y - (s < 0 ? 1 : 0)); bein(x + a3 - s, y - (s > 0 ? 1 : 0)); }
   else o.vx.forEach((X, i) => bein(x + X, y - (s * (i ? 1 : -1) > 0 ? 1 : 0)));

@@ -9,7 +9,7 @@ import { gunzipSync, inflateSync } from 'node:zlib';
 import { BESONDERE } from '../../landschaft/gebaeude.mjs';
 import { GERAETE } from '../../landschaft/geraete.mjs';
 import { DINGE } from '../../landschaft/pflanzen.mjs';
-import { ELVES } from '../../packages/content/src/npcs.ts';
+import { ELVES } from '../../packages/content/src/elves.ts';
 import { PROJECTS } from '../../packages/content/src/progress.ts';
 import { doorOf, FARM, HOF_DINGE, HOUSES, ORT_NAMEN, START } from '../../packages/content/src/world/places.ts';
 import { AKTIONEN, BEWUCHS, BODEN, BREIT, EBENEN, HINDERNIS, HOCH, T, WAND } from './legende.mjs';

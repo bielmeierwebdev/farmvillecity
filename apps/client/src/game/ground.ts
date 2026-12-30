@@ -1,4 +1,4 @@
-import { cropById, DECOR, GATES, TERRAIN, WORLD_H, WORLD_W } from '@fc/content';
+import { cropById, DECOR, FARM, GATES, TERRAIN, WORLD_H, WORLD_W } from '@fc/content';
 import { done, gateOpen, hash, houseAt, houseStands, tileKey, type SaveState } from '@fc/rules';
 
 /**
@@ -14,9 +14,14 @@ const river = is('a'), sea = is('~'), water = is('~a='), pier = is('=');
 /** Steht an dieser Stelle Wasser aus dem Meer oder aus dem Fluss? Stege zählen zum Wasser darunter. */
 function salty(x: number, y: number) { for (let r = 0; r < 8; r++) for (const [a, b] of [[0, r], [r, 0], [-r, 0], [0, -r]] as const) { if (sea(x + a, y + b)) return true; if (river(x + a, y + b)) return false; } return false; }
 type Layer = [block: string, inside: (x: number, y: number) => boolean];
+/** Weiches Rauschen: Werte an einem Gitter mit fünf Kacheln Abstand, dazwischen gleitend */
+const noise = (x: number, y: number) => { const a = x / 5, b = y / 5, i = Math.floor(a), j = Math.floor(b), s = (t: number) => t * t * (3 - 2 * t), u = s(a - i), v = s(b - j), q = (p: number, r: number) => hash(p, r, 61); return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
+/** Grasflecken auf der offenen Hoferde. Nur fürs Auge: Hier darf man genauso hacken und bauen. */
+export const turf = (x: number, y: number) => at(x, y) === 'e' && x >= FARM.x && y >= FARM.y && x < FARM.x + FARM.w && y < FARM.y + FARM.h && noise(x, y) + (hash(x, y, 62) - 0.5) * 0.08 > 0.51;
+const soil = (x: number, y: number) => 'e.'.includes(at(x, y)) && !turf(x, y);
 const wood = is('w#'), layers = (s: SaveState): Layer[] => {
   const paved = done(s, 'markt') ? is('p') : () => false;
-  return [['lichtgras', is('gb')], ['schattengras', wood], ['moor', is('m')], ['hain', is('z')], ['sand', (x, y) => at(x, y) === 's' || (water(x, y) && y > 164)], ['berg', is('r')], ['gipfel', is('^')], ['dickicht', is('#')], ['erde', is(done(s, 'markt') ? 'e.' : 'e.p')], ['platten', paved]];
+  return [['lichtgras', is('gb')], ['schattengras', wood], ['moor', is('m')], ['hain', is('z')], ['sand', (x, y) => at(x, y) === 's' || (water(x, y) && y > 164)], ['berg', is('r')], ['gipfel', is('^')], ['dickicht', is('#')], ['erde', (x, y) => soil(x, y) || (!done(s, 'markt') && at(x, y) === 'p')], ['platten', paved]];
 };
 const mask = (f: (x: number, y: number) => boolean, x: number, y: number) => (f(x, y) ? 1 : 0) | (f(x + 1, y) ? 2 : 0) | (f(x, y + 1) ? 4 : 0) | (f(x + 1, y + 1) ? 8 : 0);
 const pat = (x: number, y: number) => (((x % 4) + 4) % 4) + 4 * (((y % 4) + 4) % 4);
@@ -31,7 +36,7 @@ export function drawGround(g: CanvasRenderingContext2D, sheet: GroundSheet, s: S
   const put = (name: string, col: number, row: number, x: number, y: number, w = T, h = T) => { const b = block[name]!; g.drawImage(image, (b % 4) * 256 + col * T, Math.floor(b / 4) * 256 + row * T, w, h, x, y, w, h); };
   g.clearRect(0, 0, PX, PX);
   for (let y = 0; y < CHUNK; y++) for (let x = 0; x < CHUNK; x++) put('sonst', pat(X0 + x, Y0 + y), 0, x * T, y * T);
-  const all = layers(s), earth = is('e.');
+  const all = layers(s), earth = soil;
   for (let y = -1; y < CHUNK; y++) for (let x = -1; x < CHUNK; x++) {
     const wx = X0 + x, wy = Y0 + y, px = x * T + 8, py = y * T + 8, p = pat(wx, wy);
     for (const [name, f] of all) { const m = mask(f, wx, wy); if (m) put(name, p, m, px, py); }

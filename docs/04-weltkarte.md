@@ -60,7 +60,7 @@ Rathaus, Post, Schmiede, Kramladen, Bäckerei, Wirtshaus und Bibliothek mit Muse
 - **Geheimnis:** Im Bibliothekskeller endet ein zugemauerter Gang in Richtung Berge.
 
 ### Marktplatz
-Anfangs leer bis auf den Sockel mit der Steinfigur. Mit jedem Stadtprojekt kommt ein Stand dazu.
+Anfangs stehen nur der Sockel mit der Steinfigur, Bänke, Bäume und Blumenbeete. Kübel, Karren und Vorräte kommen mit dem Pflaster. Mit jedem Stadtprojekt kommt ein Stand dazu.
 - **Aktivität:** samstags Wochenmarkt, eigener Stand ab Farmlevel 5, fahrende Händler.
 - **Geheimnis:** nach 20 Uhr ist der Sockel leer.
 
@@ -174,7 +174,11 @@ Zwei Bauplätze und das leere Haus bleiben für spätere Erweiterungen frei.
 | Hafen | 2 | Hochmoor | 1 |
 | | | Leuchtturminsel | 1 |
 
-14 davon leben an Orten, die ab Tag 1 offen sind. Für die Dornenhecke braucht man fünf. Die Elfen selbst werden noch ausgearbeitet.
+14 davon leben an Orten, die ab Tag 1 offen sind. Für die Dornenhecke braucht man fünf.
+
+Ab dem vierten Tag liegt eine Liste mit einem Hinweis je Elfe im Briefkasten. Danach öffnet ein eigener Knopf links oben die Elfenliste. Sechs Elfen sind einfach zu finden. Die anderen zeigen sich nur als Glitzern, zu bestimmten Zeiten, bei bestimmtem Wetter, gegen ein Mitbringsel oder erst, wenn man zwölf andere kennt. Verstecke und Bedingungen stehen in `packages/content/src/elves.ts`.
+
+Gefundene Elfen helfen auf dem Hof: Felder gießen, Ernte einholen oder Tiere versorgen, für 1, 3 oder 7 Tage. Höchstens sechs gleichzeitig, danach ruhen sie sich aus. Mit mehr Herzen schaffen sie mehr.
 
 ## Jahreszeiten und Wetter
 
@@ -191,5 +195,5 @@ Zwei Bauplätze und das leere Haus bleiben für spätere Erweiterungen frei.
 ## Technische Eckdaten
 
 - 192 Chunks zu 16 × 16 Kacheln. Geladen wird rund um die Kamera.
-- Innenräume: 23, je einer für jedes benannte Gebäude auf der Karte außer Mine und Sockel.
+- Innenräume: 29 mit den drei Größen des Wohnhauses, je einer für jedes benannte Gebäude auf der Karte außer Mine und Sockel.
 - `konzept/karte.mjs` zeichnet diesen Entwurf und prüft, dass jeder Ort erreichbar ist und kein Haus auf einem Weg steht. Die fertige Karte entsteht in Phase 4 und 5 im Editor Tiled.

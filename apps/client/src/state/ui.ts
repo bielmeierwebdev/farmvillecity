@@ -5,8 +5,8 @@ import { create } from 'zustand';
 export type Hand = { tool: Tool } | { slot: number };
 /** Offenes Fenster. Es gibt höchstens eines, währenddessen steht die Spielzeit. */
 export type Panel =
-  | { id: 'rucksack' | 'werkbuch' | 'versand' | 'post' | 'karte' | 'kalender' | 'freunde' | 'leute' | 'erfolge' | 'einstellungen' | 'projekte' | 'museum' | 'kueche' | 'bauen' | 'schmiede' | 'tiere' | 'schlafen' | 'fest' | 'aufzug' | 'faehre' | 'hilfe' | 'land' | 'festtafel' | 'freundesbaum' | 'taufe' | 'willkommen' }
-  | { id: 'gast'; guest: string } | { id: 'freund'; friend: string } | { id: 'kind'; kid: number }
+  | { id: 'rucksack' | 'werkbuch' | 'versand' | 'post' | 'karte' | 'kalender' | 'freunde' | 'leute' | 'erfolge' | 'einstellungen' | 'projekte' | 'museum' | 'kueche' | 'bauen' | 'schmiede' | 'tiere' | 'schlafen' | 'fest' | 'aufzug' | 'faehre' | 'hilfe' | 'land' | 'festtafel' | 'freundesbaum' | 'taufe' | 'willkommen' | 'elfen' }
+  | { id: 'elfe'; elf: number; /** man steht vor ihr */ here?: boolean; /** gerade gefunden */ first?: boolean } | { id: 'gast'; guest: string } | { id: 'freund'; friend: string } | { id: 'kind'; kid: number }
   | { id: 'aussehen'; home?: boolean } | { id: 'laden'; shop: string } | { id: 'werkstatt'; x: number; y: number } | { id: 'truhe'; x: number; y: number }
   | { id: 'gespraech'; npc: string } | { id: 'szene'; npc: string } | { id: 'text'; title?: string; text: string; face?: string } | { id: 'tier'; animal: number } | { id: 'angeln'; hard: number }
   | { id: 'morgen'; day: Extract<GameEvent, { type: 'dayStarted' }> };

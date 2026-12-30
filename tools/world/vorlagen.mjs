@@ -9,7 +9,7 @@ import { png } from '../../figuren/pinsel.mjs';
 import { gras, kachel, steg, wasser } from '../../landschaft/boden.mjs';
 import { Blatt } from '../../landschaft/leinwand.mjs';
 import { BAEUME, baum, DINGE, ding } from '../../landschaft/pflanzen.mjs';
-import { ELVES } from '../../packages/content/src/npcs.ts';
+import { ELVES } from '../../packages/content/src/elves.ts';
 import { FARM, FORAGE_AREAS, GATES, HOF_DINGE, HOUSES, PROPS, SPOTS, START } from '../../packages/content/src/world/places.ts';
 import { DECOR, TERRAIN } from '../../packages/content/src/world/terrain.ts';
 import { BEWUCHS, BODEN, BREIT, EBENEN, HOCH, T } from './legende.mjs';
